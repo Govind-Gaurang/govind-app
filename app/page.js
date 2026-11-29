@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 
 export default function HomePage() {
-  const [lang, setLang] = useState('gu');
+  const [lang, setLang] = useState('en');
   const [cities, setCities] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedCity, setSelectedCity] = useState('');
