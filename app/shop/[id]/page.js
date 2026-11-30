@@ -7,134 +7,97 @@ export default function ShopPublicPage({ params }) {
   const [shop, setShop] = useState(null);
   const [items, setItems] = useState([]);
   const [reviews, setReviews] = useState([]);
-  const [orderItem, setOrderItem] = useState(null);
-  const [custName, setCustName] = useState('');
-  const [custPhone, setCustPhone] = useState('');
-  const [custAddr, setCustAddr] = useState('');
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState('');
+  const [cart, setCart] = useState([]);
+  const [checkout, setCheckout] = useState(false);
+  const [form, setForm] = useState({ name: '', phone: '', alt: '', pin: '', addr: '', landmark: '', slot: '' });
+  const [gps, setGps] = useState(null);
+  const [rev, setRev] = useState({ rating: 5, comment: '' });
   const [msg, setMsg] = useState('');
 
-  useEffect(() => {
-    if (shopId) loadShopData();
-  }, [shopId]);
-
-  async function loadShopData() {
+  useEffect(() => { if (shopId) load(); }, [shopId]);
+  async function load() {
     const { data: s } = await supabase.from('shops').select('*').eq('id', shopId).single();
     const { data: it } = await supabase.from('listings').select('*').eq('shop_id', shopId);
     const { data: rv } = await supabase.from('reviews').select('*').eq('shop_id', shopId).order('created_at', { ascending: false });
-    if (s) setShop(s);
-    if (it) setItems(it);
-    if (rv) setReviews(rv);
+    if (s) setShop(s); if (it) setItems(it); if (rv) setReviews(rv);
   }
 
-  async function placeOrder(e) {
+  function getGPS() {
+    navigator.geolocation?.getCurrentPosition((p) => { setGps({ lat: p.coords.latitude, lng: p.coords.longitude }); alert('📍 GPS Captured!'); }, () => alert('Allow GPS'));
+  }
+
+  const sub = cart.reduce((a, b) => a + Number(b.price), 0);
+  const fee = shop ? (sub >= Number(shop.free_delivery_above || 500) ? 0 : Number(shop.delivery_fee || 0)) : 0;
+
+  async function order(e) {
     e.preventDefault();
+    const otp = Math.floor(1000 + Math.random() * 9000).toString();
     const { error } = await supabase.from('orders').insert([{
-      shop_id: shopId,
-      customer_name: custName,
-      customer_phone: custPhone,
-      customer_address: custAddr,
-      item_title: orderItem.title_en,
-      price: orderItem.price,
-      status: 'Pending'
+      shop_id: shopId, customer_name: form.name, customer_phone: form.phone, alt_phone: form.alt, pincode: form.pin,
+      customer_address: form.addr, landmark: form.landmark, service_slot: form.slot, cust_lat: gps?.lat, cust_lng: gps?.lng,
+      item_title: `${cart.length} Items: ${cart.map((c) => c.title_en).join(', ')}`, price: sub + fee, delivery_charge: fee, delivery_pin: otp, status: 'Order Placed'
     }]);
     if (error) setMsg(error.message);
-    else {
-      setMsg('✅ Order Placed Successfully! Vendor will assign a Delivery Boy soon.');
-      setOrderItem(null);
-      setCustName('');
-      setCustPhone('');
-      setCustAddr('');
-    }
+    else { setMsg(`🎉 Order Placed! Security PIN: ${otp}`); setCart([]); setCheckout(false); }
   }
 
-  async function submitReview(e) {
+  async function addRev(e) {
     e.preventDefault();
-    const { error } = await supabase.from('reviews').insert([{
-      shop_id: shopId,
-      customer_name: custName || 'Customer',
-      rating: Number(rating),
-      comment
-    }]);
-    if (!error) {
-      setComment('');
-      setMsg('⭐ Thank you for your review!');
-      loadShopData();
-    }
+    await supabase.from('reviews').insert([{ shop_id: shopId, customer_name: form.name || 'Customer', rating: Number(rev.rating), comment: rev.comment }]);
+    setRev({ rating: 5, comment: '' }); setMsg('⭐ Review Added!'); load();
   }
 
-  if (!shop) return <div style={{ padding: '20px', textAlign: 'center' }}>Loading Shop...</div>;
+  if (!shop) return <div style={{ padding: 20 }}>Loading...</div>;
+  const inp = { width: '100%', padding: 10, marginBottom: 8, borderRadius: 8, border: '1px solid #ccc', boxSizing: 'border-box' };
 
   return (
-    <div style={{ maxWidth: '480px', margin: '0 auto', minHeight: '100vh', backgroundColor: '#FFFBEB', padding: '16px', paddingBottom: '50px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-        <a href="/" style={{ textDecoration: 'none', color: '#B45309', fontWeight: 'bold' }}>← All Shops</a>
-        <a href="tel:9327335649" style={{ backgroundColor: '#16A34A', color: 'white', padding: '6px 12px', borderRadius: '20px', textDecoration: 'none', fontSize: '12px', fontWeight: 'bold' }}>
-          📞 Help: 9327335649
-        </a>
+    <div style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FFFBEB', padding: 16, paddingBottom: 80 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
+        <a href="/" style={{ color: '#B45309', fontWeight: 'bold', textDecoration: 'none' }}>← Back</a>
+        <a href="tel:9327335649" style={{ background: '#16A34A', color: '#fff', padding: '6px 12px', borderRadius: 20, fontSize: 12, textDecoration: 'none' }}>📞 Help: 9327335649</a>
       </div>
-
-      <div style={{ backgroundColor: 'white', padding: '18px', borderRadius: '16px', marginBottom: '16px', border: '1px solid #FDE68A' }}>
-        <h1 style={{ margin: '0 0 6px 0', fontSize: '20px', color: '#78350F' }}>🏪 {shop.shop_name_en}</h1>
-        <p style={{ margin: '0 0 10px 0', fontSize: '14px', color: '#4B5563' }}>📞 Vendor Contact: {shop.whatsapp_number}</p>
-        <a href={`https://wa.me{shop.whatsapp_number}`} target="_blank" style={{ display: 'inline-block', backgroundColor: '#25D366', color: 'white', padding: '8px 14px', borderRadius: '10px', textDecoration: 'none', fontWeight: 'bold', fontSize: '13px' }}>
-          💬 Chat on WhatsApp
-        </a>
+      <div style={{ background: '#fff', padding: 16, borderRadius: 16, marginBottom: 14, border: '1px solid #FDE68A' }}>
+        <h1 style={{ margin: 0, fontSize: 20, color: '#78350F' }}>🏪 {shop.shop_name_en}</h1>
+        <p style={{ margin: '6px 0', fontSize: 13 }}>📍 {shop.area_text || 'Local'} ({shop.pincode || 'All'}) • Free Delivery ₹{shop.free_delivery_above || 500}+</p>
+        <a href={`https://wa.me{shop.whatsapp_number}`} target="_blank" style={{ background: '#25D366', color: '#fff', padding: '8px 14px', borderRadius: 10, textDecoration: 'none', fontSize: 13, fontWeight: 'bold', display: 'inline-block' }}>💬 WhatsApp</a>
       </div>
-
-      {msg && <p style={{ backgroundColor: '#DCFCE7', color: '#166534', padding: '12px', borderRadius: '10px', fontWeight: 'bold' }}>{msg}</p>}
-
-      {orderItem && (
-        <form onSubmit={placeOrder} style={{ backgroundColor: '#FEF3C7', padding: '16px', borderRadius: '16px', marginBottom: '16px', border: '2px solid #F59E0B' }}>
-          <h3 style={{ marginTop: 0 }}>🛒 Order: {orderItem.title_en} (₹{orderItem.price})</h3>
-          <input type="text" placeholder="Your Full Name" value={custName} onChange={(e) => setCustName(e.target.value)} required style={{ width: '100%', padding: '10px', marginBottom: '8px', borderRadius: '8px', border: '1px solid #D1D5DB', boxSizing: 'border-box' }} />
-          <input type="tel" placeholder="Your Mobile Number" value={custPhone} onChange={(e) => setCustPhone(e.target.value)} required style={{ width: '100%', padding: '10px', marginBottom: '8px', borderRadius: '8px', border: '1px solid #D1D5DB', boxSizing: 'border-box' }} />
-          <input type="text" placeholder="Full Delivery Address" value={custAddr} onChange={(e) => setCustAddr(e.target.value)} required style={{ width: '100%', padding: '10px', marginBottom: '10px', borderRadius: '8px', border: '1px solid #D1D5DB', boxSizing: 'border-box' }} />
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button type="submit" style={{ flex: 1, padding: '10px', backgroundColor: '#D97706', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold' }}>Confirm Order (COD)</button>
-            <button type="button" onClick={() => setOrderItem(null)} style={{ padding: '10px', backgroundColor: '#9CA3AF', color: 'white', border: 'none', borderRadius: '8px' }}>Cancel</button>
-          </div>
+      {msg && <div style={{ background: '#DCFCE7', color: '#166534', padding: 12, borderRadius: 10, fontWeight: 'bold', marginBottom: 12 }}>{msg}</div>}
+      {checkout && (
+        <form onSubmit={order} style={{ background: '#FEF3C7', padding: 16, borderRadius: 16, marginBottom: 16, border: '2px solid #F59E0B' }}>
+          <h3 style={{ marginTop: 0 }}>🛒 Cart ({cart.length}) • Total: ₹{sub + fee}</h3>
+          <button type="button" onClick={getGPS} style={{ ...inp, background: gps ? '#16A34A' : '#2563EB', color: '#fff', fontWeight: 'bold', border: 'none' }}>{gps ? '✅ GPS Attached' : '📍 Share Live GPS Location'}</button>
+          <input placeholder="Full Name *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required style={inp} />
+          <input placeholder="Mobile *" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required style={inp} />
+          <input placeholder="Alt Mobile" value={form.alt} onChange={(e) => setForm({ ...form, alt: e.target.value })} style={inp} />
+          <input placeholder="Pincode *" value={form.pin} onChange={(e) => setForm({ ...form, pin: e.target.value })} required style={inp} />
+          <input placeholder="House/Street Address *" value={form.addr} onChange={(e) => setForm({ ...form, addr: e.target.value })} required style={inp} />
+          <input placeholder="Nearby Landmark *" value={form.landmark} onChange={(e) => setForm({ ...form, landmark: e.target.value })} required style={inp} />
+          <input placeholder="Service Time Slot (Optional)" value={form.slot} onChange={(e) => setForm({ ...form, slot: e.target.value })} style={inp} />
+          <button type="submit" style={{ width: '100%', padding: 12, background: '#D97706', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>Confirm Order (₹{sub + fee})</button>
         </form>
       )}
-
-      <h2 style={{ fontSize: '17px', color: '#78350F' }}>🛍️ Products & Services ({items.length})</h2>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '24px' }}>
-        {items.map((item) => (
-          <div key={item.id} style={{ backgroundColor: 'white', padding: '14px', borderRadius: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}>
-            <div>
-              <div style={{ fontWeight: 'bold', fontSize: '15px' }}>{item.title_en}</div>
-              <div style={{ color: '#16A34A', fontWeight: 'bold', marginTop: '4px' }}>₹{item.price}</div>
-            </div>
-            <button onClick={() => setOrderItem(item)} style={{ backgroundColor: '#D97706', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '10px', fontWeight: 'bold' }}>
-              Order Now
-            </button>
+      <h2 style={{ fontSize: 17 }}>🛍️ Items ({items.length})</h2>
+      {items.map((i) => (
+        <div key={i.id} style={{ background: '#fff', padding: 12, borderRadius: 14, marginBottom: 10, display: 'flex', gap: 10, alignItems: 'center' }}>
+          {i.image_url && <img src={i.image_url} alt="" style={{ width: 56, height: 56, borderRadius: 8, objectFit: 'cover' }} />}
+          <div style={{ flex: 1 }}>
+            <strong>{i.title_en}</strong>
+            <div style={{ color: '#16A34A', fontWeight: 'bold' }}>₹{i.price} {i.mrp > i.price && <span style={{ textDecoration: 'line-through', color: '#999', fontSize: 12 }}>₹{i.mrp}</span>}</div>
           </div>
-        ))}
-      </div>
-
-      <div style={{ backgroundColor: 'white', padding: '16px', borderRadius: '16px' }}>
-        <h3 style={{ marginTop: 0 }}>⭐ Customer Reviews ({reviews.length})</h3>
-        <form onSubmit={submitReview} style={{ marginBottom: '16px' }}>
-          <input type="text" placeholder="Your Name" value={custName} onChange={(e) => setCustName(e.target.value)} required style={{ width: '100%', padding: '8px', marginBottom: '8px', borderRadius: '8px', border: '1px solid #D1D5DB', boxSizing: 'border-box' }} />
-          <select value={rating} onChange={(e) => setRating(e.target.value)} style={{ width: '100%', padding: '8px', marginBottom: '8px', borderRadius: '8px', border: '1px solid #D1D5DB' }}>
-            <option value="5">⭐⭐⭐⭐⭐ (5 - Excellent)</option>
-            <option value="4">⭐⭐⭐⭐ (4 - Good)</option>
-            <option value="3">⭐⭐⭐ (3 - Average)</option>
-            <option value="2">⭐⭐ (2 - Poor)</option>
-            <option value="1">⭐ (1 - Bad)</option>
-          </select>
-          <input type="text" placeholder="Write your review..." value={comment} onChange={(e) => setComment(e.target.value)} required style={{ width: '100%', padding: '8px', marginBottom: '8px', borderRadius: '8px', border: '1px solid #D1D5DB', boxSizing: 'border-box' }} />
-          <button type="submit" style={{ width: '100%', padding: '10px', backgroundColor: '#1F2937', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold' }}>Submit Review</button>
+          {i.in_stock === false ? <span style={{ color: 'red', fontSize: 12 }}>Out of Stock</span> : <button onClick={() => { setCart([...cart, i]); setMsg(`✅ Added ${i.title_en}`); }} style={{ background: '#D97706', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: 8, fontWeight: 'bold' }}>+ Add</button>}
+        </div>
+      ))}
+      <div style={{ background: '#fff', padding: 16, borderRadius: 16, marginTop: 16 }}>
+        <h3 style={{ marginTop: 0 }}>⭐ Reviews ({reviews.length})</h3>
+        <form onSubmit={addRev}>
+          <input placeholder="Your Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required style={inp} />
+          <select value={rev.rating} onChange={(e) => setRev({ ...rev, rating: e.target.value })} style={inp}><option value="5">⭐⭐⭐⭐⭐ (5)</option><option value="4">⭐⭐⭐⭐ (4)</option><option value="3">⭐⭐⭐ (3)</option><option value="2">⭐⭐ (2)</option><option value="1">⭐ (1)</option></select>
+          <input placeholder="Write review..." value={rev.comment} onChange={(e) => setRev({ ...rev, comment: e.target.value })} required style={inp} />
+          <button type="submit" style={{ width: '100%', padding: 10, background: '#1F2937', color: '#fff', border: 'none', borderRadius: 8 }}>Submit Review</button>
         </form>
-
-        {reviews.map((r) => (
-          <div key={r.id} style={{ padding: '8px 0', borderTop: '1px solid #F3F4F6' }}>
-            <strong>{r.customer_name}</strong> {'⭐'.repeat(r.rating)}
-            <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#4B5563' }}>{r.comment}</p>
-          </div>
-        ))}
+        {reviews.map((r) => <div key={r.id} style={{ borderTop: '1px solid #eee', padding: '8px 0' }}><strong>{r.customer_name}</strong> {'⭐'.repeat(r.rating)}<p style={{ margin: 0, fontSize: 13 }}>{r.comment}</p></div>)}
       </div>
+      {cart.length > 0 && !checkout && <div style={{ position: 'fixed', bottom: 12, left: '5%', width: '90%', maxWidth: 440, background: '#16A34A', color: '#fff', padding: 14, borderRadius: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><strong>{cart.length} Items • ₹{sub}</strong><button onClick={() => setCheckout(true)} style={{ background: '#fff', color: '#16A34A', border: 'none', padding: '8px 14px', borderRadius: 8, fontWeight: 'bold' }}>View Cart →</button></div>}
     </div>
   );
 }
