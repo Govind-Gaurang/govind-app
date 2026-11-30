@@ -8,7 +8,7 @@ export default function VendorAddItem({ shopId, items, setItems, onMsg }) {
   const inp = { width: '100%', padding: 9, marginBottom: 7, borderRadius: 8, border: '1px solid #ccc', fontSize: 13, boxSizing: 'border-box' };
 
   function handlePhoto(e) {
-    const file = e.target.files?.;
+    const file = e.target.files && e.target.files.item(0);
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -33,7 +33,7 @@ export default function VendorAddItem({ shopId, items, setItems, onMsg }) {
   }
 
   return (
-    <div>
+    <section>
       <form onSubmit={add} style={{ background: '#fff', padding: 12, borderRadius: 12, marginBottom: 12 }}>
         <h4 style={{ margin: '0 0 8px' }}>+ Add New Item / Service</h4>
         <input placeholder="Name (e.g. Toughened Glass / AC Repair) *" value={item.title} onChange={(e) => setItem({ ...item, title: e.target.value })} required style={inp} />
@@ -44,24 +44,20 @@ export default function VendorAddItem({ shopId, items, setItems, onMsg }) {
         {item.img && <img src={item.img} alt="" style={{ width: 60, height: 60, borderRadius: 8, objectFit: 'cover', marginBottom: 7 }} />}
         <button type="submit" style={{ width: '100%', padding: 10, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>Save to Menu</button>
       </form>
-      <div style={{ background: '#fff', padding: 12, borderRadius: 12 }}>
+      <section style={{ background: '#fff', padding: 12, borderRadius: 12 }}>
         <h4 style={{ margin: '0 0 8px' }}>📋 My Menu & Live Edit ({items.length})</h4>
         {items.map((x) => (
-          <div key={x.id} style={{ padding: 8, borderBottom: '1px solid #eee', fontSize: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
-              <strong>{x.title_en}</strong>
-              <div style={{ display: 'flex', gap: 4 }}>
-                <button onClick={async () => { await supabase.from('listings').update({ in_stock: !x.in_stock }).eq('id', x.id); setItems(items.map((i) => (i.id === x.id ? { ...i, in_stock: !x.in_stock } : i))); }} style={{ background: x.in_stock ? '#DCFCE7' : '#FEE2E2', border: 'none', borderRadius: 6, padding: '2px 6px', fontSize: 10 }}>{x.in_stock ? '🟢 In' : '🔴 Out'}</button>
-                <button onClick={async () => { await supabase.from('listings').delete().eq('id', x.id); setItems(items.filter((i) => i.id !== x.id)); }} style={{ background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: 6, padding: '2px 6px', fontSize: 10 }}>🗑️</button>
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 6 }}>
+          <p key={x.id} style={{ padding: 8, borderBottom: '1px solid #eee', fontSize: 12, margin: 0 }}>
+            <b>{x.title_en}</b> • ₹{x.price}
+            <button onClick={async () => { await supabase.from('listings').update({ in_stock: !x.in_stock }).eq('id', x.id); setItems(items.map((i) => (i.id === x.id ? { ...i, in_stock: !x.in_stock } : i))); }} style={{ marginLeft: 6, background: x.in_stock ? '#DCFCE7' : '#FEE2E2', border: 'none', borderRadius: 6, padding: '2px 6px', fontSize: 10 }}>{x.in_stock ? '🟢 In' : '🔴 Out'}</button>
+            <button onClick={async () => { await supabase.from('listings').delete().eq('id', x.id); setItems(items.filter((i) => i.id !== x.id)); }} style={{ marginLeft: 4, background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: 6, padding: '2px 6px', fontSize: 10 }}>🗑️</button>
+            <span style={{ display: 'flex', gap: 6, marginTop: 5 }}>
               <input type="number" defaultValue={x.price} onChange={(e) => setEditP({ ...editP, [x.id]: e.target.value })} style={{ ...inp, marginBottom: 0, padding: 6, flex: 1 }} />
               <button onClick={async () => { const p = Number(editP[x.id] ?? x.price); await supabase.from('listings').update({ price: p }).eq('id', x.id); setItems(items.map((i) => (i.id === x.id ? { ...i, price: p } : i))); onMsg(`✅ Updated ₹${p}`); }} style={{ background: '#2563EB', color: '#fff', border: 'none', borderRadius: 6, padding: '0 10px', fontWeight: 'bold' }}>Update ₹</button>
-            </div>
-          </div>
+            </span>
+          </p>
         ))}
-      </div>
-    </div>
+      </section>
+    </section>
   );
 }
