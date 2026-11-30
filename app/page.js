@@ -2,6 +2,16 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 
+const PIN_MAP = {
+  '364': 'Bhavnagar, Gujarat', '380': 'Ahmedabad, Gujarat', '395': 'Surat, Gujarat',
+  '390': 'Vadodara, Gujarat', '360': 'Rajkot, Gujarat', '361': 'Jamnagar, Gujarat',
+  '362': 'Junagadh, Gujarat', '370': 'Kutch / Bhuj, Gujarat', '382': 'Gandhinagar, Gujarat',
+  '384': 'Mehsana, Gujarat', '385': 'Palanpur, Gujarat', '387': 'Nadiad, Gujarat',
+  '388': 'Anand, Gujarat', '392': 'Bharuch, Gujarat', '396': 'Valsad / Vapi, Gujarat',
+  '400': 'Mumbai, Maharashtra', '411': 'Pune, Maharashtra', '110': 'New Delhi, Delhi',
+  '302': 'Jaipur, Rajasthan', '452': 'Indore, Madhya Pradesh', '560': 'Bengaluru, Karnataka'
+};
+
 export default function HomePage() {
   const [lang, setLang] = useState('en');
   const [pin, setPin] = useState('');
@@ -18,18 +28,11 @@ export default function HomePage() {
     supabase.from('shops').select('*').eq('status', 'approved').then(({ data }) => data && setShops(data));
   }, []);
 
-  async function handlePin(val) {
+  function handlePin(val) {
     setPin(val);
     if (val.length === 6) {
-      setCityInfo('Searching...');
-      try {
-        const res = await fetch(`https://zippopotam.us{val}`);
-        if (res.ok) {
-          const json = await res.json();
-          const p = json.places;
-          setCityInfo(`${p?.['place name']}, ${p?.state}`);
-        } else setCityInfo('Pincode not found');
-      } catch { setCityInfo('Showing All Cities'); }
+      const prefix = val.slice(0, 3);
+      setCityInfo(PIN_MAP[prefix] || `Pincode ${val} (All India Active)`);
     } else setCityInfo('');
   }
 
@@ -62,7 +65,7 @@ export default function HomePage() {
         <div style={{ background: '#fff', padding: 14, borderRadius: 16, marginBottom: 14, border: '1px solid #FDE68A' }}>
           <label style={{ fontWeight: 'bold', fontSize: 14, color: '#92400E', display: 'block', marginBottom: 6 }}>📍 6-Digit Pincode (All India):</label>
           <input type="tel" maxLength={6} placeholder="e.g. 364001 (Bhavnagar)" value={pin} onChange={(e) => handlePin(e.target.value)} style={{ ...inp, marginBottom: 8 }} />
-          {cityInfo && <div style={{ fontSize: 12, color: '#16A34A', fontWeight: 'bold', marginBottom: 8 }}>✅ {cityInfo}</div>}
+          {cityInfo && <div style={{ fontSize: 13, color: '#16A34A', fontWeight: 'bold', marginBottom: 8 }}>✅ {cityInfo}</div>}
           <input type="text" placeholder="🔍 Search Shop, Grocery, Clothes..." value={search} onChange={(e) => setSearch(e.target.value)} style={{ ...inp, borderColor: '#D1D5DB' }} />
         </div>
         <h2 style={{ fontSize: 16, color: '#78350F', marginBottom: 8 }}>🗂️ Services ({cats.length})</h2>
