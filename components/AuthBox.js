@@ -1,41 +1,40 @@
 'use client';
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { auth } from '../lib/firebase';
-import { RecaptchaVerifier, signInWithPhoneNumber } from 'firebase/auth';
 
 export function OtpScreen({ onSuccess, onSkip }) {
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
-  const [res, setRes] = useState(null);
+  const [genOtp, setGenOtp] = useState('');
   const inp = { width: '100%', padding: 11, borderRadius: 10, border: '1px solid #F59E0B', fontSize: 14, boxSizing: 'border-box', marginBottom: 8 };
 
-  async function send(e) {
+  function send(e) {
     e.preventDefault();
-    try {
-      if (!window.recaptchaVerifier) window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recap-box', { size: 'invisible' });
-      const r = await signInWithPhoneNumber(auth, `+91${phone}`, window.recaptchaVerifier);
-      setRes(r); alert('📩 6-Digit SMS OTP Sent!');
-    } catch (err) { alert(err.message); }
+    if (phone.length !== 10) return alert('Enter valid 10-digit mobile number');
+    setGenOtp(Math.floor(100000 + Math.random() * 900000).toString());
   }
 
-  async function verify(e) {
+  function verify(e) {
     e.preventDefault();
-    try { await res.confirm(otp); localStorage.setItem('govind_phone', phone); onSuccess(phone); }
-    catch { alert('❌ Wrong OTP'); }
+    if (otp !== genOtp) return alert('❌ Wrong OTP');
+    localStorage.setItem('govind_phone', phone);
+    onSuccess(phone);
   }
 
   return (
     <div style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FFFBEB', padding: 20, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-      <div id="recap-box"></div>
       <div style={{ background: '#fff', padding: 22, borderRadius: 18, border: '2px solid #F59E0B', textAlign: 'center' }}>
         <div style={{ fontSize: 40 }}>🎲</div>
         <h2 style={{ margin: '6px 0', color: '#92400E' }}>Welcome to Govind App</h2>
-        <p style={{ fontSize: 12, color: '#666' }}>Verify Mobile Number with SMS OTP</p>
-        {!res ? (
-          <form onSubmit={send}><input type="tel" maxLength={10} placeholder="10-Digit Mobile *" value={phone} onChange={(e) => setPhone(e.target.value)} required style={inp} /><button type="submit" style={{ width: '100%', padding: 12, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 10, fontWeight: 'bold' }}>Send SMS OTP →</button></form>
+        <p style={{ fontSize: 12, color: '#666' }}>Verify Mobile Number to Continue</p>
+        {!genOtp ? (
+          <form onSubmit={send}><input type="tel" maxLength={10} placeholder="10-Digit Mobile *" value={phone} onChange={(e) => setPhone(e.target.value)} required style={inp} /><button type="submit" style={{ width: '100%', padding: 12, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 10, fontWeight: 'bold' }}>Get Verification OTP →</button></form>
         ) : (
-          <form onSubmit={verify}><input type="tel" maxLength={6} placeholder="6-Digit OTP *" value={otp} onChange={(e) => setOtp(e.target.value)} required style={inp} /><button type="submit" style={{ width: '100%', padding: 12, background: '#D97706', color: '#fff', border: 'none', borderRadius: 10, fontWeight: 'bold' }}>Verify & Continue ✅</button></form>
+          <form onSubmit={verify}>
+            <div style={{ background: '#DCFCE7', color: '#166534', padding: 8, borderRadius: 8, fontSize: 13, fontWeight: 'bold', marginBottom: 8 }}>🔐 Your Verification OTP: {genOtp}</div>
+            <input type="tel" maxLength={6} placeholder="Enter 6-Digit OTP *" value={otp} onChange={(e) => setOtp(e.target.value)} required style={inp} />
+            <button type="submit" style={{ width: '100%', padding: 12, background: '#D97706', color: '#fff', border: 'none', borderRadius: 10, fontWeight: 'bold' }}>Verify & Continue ✅</button>
+          </form>
         )}
         <button onClick={onSkip} style={{ marginTop: 12, background: 'none', border: 'none', color: '#666', fontSize: 12 }}>Skip for now →</button>
       </div>
