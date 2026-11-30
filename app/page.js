@@ -23,12 +23,11 @@ export default function HomePage() {
     if (val.length === 6) {
       setCityInfo('Searching...');
       try {
-        const res = await fetch(`https://postalpincode.in{val}`);
-        const json = await res.json();
-        const first = Array.isArray(json) ? json : json;
-        if (first?.Status === 'Success' && first?.PostOffice?.length > 0) {
-          const po = first.PostOffice;
-          setCityInfo(`${po.Name}, ${po.District}, ${po.State}`);
+        const res = await fetch(`https://zippopotam.us{val}`);
+        if (res.ok) {
+          const json = await res.json();
+          const p = json.places;
+          setCityInfo(`${p?.['place name']}, ${p?.state}`);
         } else setCityInfo('Pincode not found');
       } catch { setCityInfo('Showing All Cities'); }
     } else setCityInfo('');
