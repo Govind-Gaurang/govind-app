@@ -22,10 +22,8 @@ export default function HomePage() {
   async function handlePin(val) {
     setPin(val);
     if (val.length === 6) {
-      setCityInfo('Checking...');
-      const r = await fetch(`/api/pin?code=${val}`);
-      const d = await r.json();
-      setCityInfo(d.text);
+      const { data } = await supabase.from('pincodes').select('city_name').eq('code', val).single();
+      setCityInfo(data?.city_name || `Pincode ${val} Active`);
     } else setCityInfo('');
   }
 
@@ -58,7 +56,7 @@ export default function HomePage() {
       </header>
       <main style={{ padding: 14 }}>
         <div style={{ background: '#fff', padding: 12, borderRadius: 14, marginBottom: 14, border: '1px solid #FDE68A' }}>
-          <input type="tel" maxLength={6} placeholder="📍 Enter 6-Digit Pincode (e.g. 364001, 360530)" value={pin} onChange={(e) => handlePin(e.target.value)} style={{ ...inp, marginBottom: 6 }} />
+          <input type="tel" maxLength={6} placeholder="📍 Enter 6-Digit Pincode (e.g. 360530, 364001)" value={pin} onChange={(e) => handlePin(e.target.value)} style={{ ...inp, marginBottom: 6 }} />
           {cityInfo && <div style={{ fontSize: 12, color: '#16A34A', fontWeight: 'bold', marginBottom: 6 }}>✅ {cityInfo}</div>}
           <input type="text" placeholder="🔍 Search 103 Services or Shops..." value={search} onChange={(e) => setSearch(e.target.value)} style={{ ...inp, borderColor: '#D1D5DB' }} />
         </div>
