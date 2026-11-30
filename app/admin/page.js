@@ -4,130 +4,71 @@ import { supabase } from '../../lib/supabase';
 
 export default function AdminPage() {
   const [pin, setPin] = useState('');
-  const [unlocked, setUnlocked] = useState(false);
-  const [cityEn, setCityEn] = useState('');
-  const [areaEn, setAreaEn] = useState('');
-  const [catEn, setCatEn] = useState('');
-  const [catType, setCatType] = useState('product');
-  const [cities, setCities] = useState([]);
-  const [categories, setCategories] = useState([]);
+  const [ok, setOk] = useState(false);
+  const [cat, setCat] = useState({ name: '', icon: '🛍️', mode: 'product' });
+  const [cats, setCats] = useState([]);
   const [shops, setShops] = useState([]);
+  const [orders, setOrders] = useState([]);
   const [msg, setMsg] = useState('');
 
-  useEffect(() => {
-    if (unlocked) loadAll();
-  }, [unlocked]);
-
-  async function loadAll() {
-    const { data: c } = await supabase.from('cities').select('*').order('created_at', { ascending: false });
-    const { data: cat } = await supabase.from('categories').select('*');
+  useEffect(() => { if (ok) load(); }, [ok]);
+  async function load() {
+    const { data: c } = await supabase.from('categories').select('*');
     const { data: s } = await supabase.from('shops').select('*').order('created_at', { ascending: false });
-    if (c) setCities(c);
-    if (cat) setCategories(cat);
-    if (s) setShops(s);
+    const { data: o } = await supabase.from('orders').select('*').order('created_at', { ascending: false });
+    if (c) setCats(c); if (s) setShops(s); if (o) setOrders(o);
   }
 
-  async function addCity(e) {
+  async function addCat(e) {
     e.preventDefault();
-    const { error } = await supabase.from('cities').insert([{
-      city_name_en: cityEn,
-      city_name_gu: cityEn,
-      area_name_en: areaEn,
-      area_name_gu: areaEn,
-      is_active: true
-    }]);
-    if (error) setMsg(error.message);
-    else {
-      setCityEn('');
-      setAreaEn('');
-      setMsg('✅ City Added!');
-      loadAll();
-    }
+    await supabase.from('categories').insert([{ name_en: cat.name, name_gu: cat.name, icon: cat.icon, booking_mode: cat.mode, type: cat.mode }]);
+    setCat({ name: '', icon: '🛍️', mode: 'product' }); setMsg('✅ Service/Category Added!'); load();
   }
 
-  async function addCategory(e) {
-    e.preventDefault();
-    const { error } = await supabase.from('categories').insert([{
-      name_en: catEn,
-      name_gu: catEn,
-      type: catType
-    }]);
-    if (error) setMsg(error.message);
-    else {
-      setCatEn('');
-      setMsg('✅ Category Added!');
-      loadAll();
-    }
-  }
+  const inp = { width: '100%', padding: 10, marginBottom: 8, borderRadius: 8, border: '1px solid #ccc', boxSizing: 'border-box' };
 
-  async function approveShop(id) {
-    await supabase.from('shops').update({ status: 'approved' }).eq('id', id);
-    loadAll();
-  }
-
-  if (!unlocked) {
-    return (
-      <div style={{ maxWidth: '480px', margin: '0 auto', minHeight: '100vh', backgroundColor: '#FFFBEB', padding: '20px' }}>
-        <a href="/" style={{ textDecoration: 'none', color: '#B45309', fontWeight: 'bold' }}>← Home</a>
-        <div style={{ backgroundColor: 'white', padding: '24px', borderRadius: '16px', marginTop: '20px', textAlign: 'center', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
-          <h2 style={{ marginTop: 0 }}>⚙️ Super Admin Login</h2>
-          <p style={{ fontSize: '14px', color: '#4B5563' }}>Enter Admin PIN (Default: 1234)</p>
-          <input type="password" placeholder="Enter PIN" value={pin} onChange={(e) => setPin(e.target.value)} style={{ width: '100%', padding: '12px', marginBottom: '12px', borderRadius: '8px', border: '1px solid #D1D5DB', textAlign: 'center', fontSize: '18px', boxSizing: 'border-box' }} />
-          <button onClick={() => pin === '1234' ? setUnlocked(true) : alert('Wrong PIN')} style={{ width: '100%', padding: '12px', backgroundColor: '#1F2937', color: 'white', border: 'none', borderRadius: '10px', fontWeight: 'bold' }}>
-            Unlock Admin Panel
-          </button>
-        </div>
+  if (!ok) return (
+    <div style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FFFBEB', padding: 20 }}>
+      <a href="/" style={{ color: '#B45309', fontWeight: 'bold', textDecoration: 'none' }}>← Home</a>
+      <div style={{ background: '#fff', padding: 20, borderRadius: 16, marginTop: 20, textAlign: 'center' }}>
+        <h3>⚙️ Super Admin Login</h3>
+        <input type="password" placeholder="Admin PIN (1234)" value={pin} onChange={(e) => setPin(e.target.value)} style={{ ...inp, textAlign: 'center' }} />
+        <button onClick={() => (pin === '1234' ? setOk(true) : alert('Wrong PIN'))} style={{ width: '100%', padding: 12, background: '#1F2937', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>Unlock</button>
       </div>
-    );
-  }
+    </div>
+  );
 
   return (
-    <div style={{ maxWidth: '480px', margin: '0 auto', minHeight: '100vh', backgroundColor: '#FFFBEB', padding: '16px', paddingBottom: '40px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-        <a href="/" style={{ textDecoration: 'none', color: '#B45309', fontWeight: 'bold' }}>← Home</a>
-        <h1 style={{ margin: 0, fontSize: '18px' }}>⚙️ Govind Admin</h1>
+    <div style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FFFBEB', padding: 16, paddingBottom: 40 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 14 }}>
+        <a href="/" style={{ color: '#B45309', fontWeight: 'bold', textDecoration: 'none' }}>← Home</a>
+        <strong>⚙️ Govind Super Admin</strong>
       </div>
-
-      {msg && <p style={{ backgroundColor: '#DCFCE7', color: '#166534', padding: '10px', borderRadius: '8px', fontWeight: 'bold' }}>{msg}</p>}
-
-      <form onSubmit={addCity} style={{ backgroundColor: 'white', padding: '16px', borderRadius: '16px', marginBottom: '16px' }}>
-        <h3 style={{ marginTop: 0, fontSize: '16px' }}>📍 Add City / Area (All India)</h3>
-        <input type="text" placeholder="City Name (e.g. Bhavnagar, Mumbai)" value={cityEn} onChange={(e) => setCityEn(e.target.value)} required style={{ width: '100%', padding: '10px', marginBottom: '8px', borderRadius: '8px', border: '1px solid #D1D5DB', boxSizing: 'border-box' }} />
-        <input type="text" placeholder="Area Name (e.g. Waghawadi Road, All Areas)" value={areaEn} onChange={(e) => setAreaEn(e.target.value)} style={{ width: '100%', padding: '10px', marginBottom: '10px', borderRadius: '8px', border: '1px solid #D1D5DB', boxSizing: 'border-box' }} />
-        <button type="submit" style={{ width: '100%', padding: '10px', backgroundColor: '#D97706', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold' }}>
-          + Add City
-        </button>
-        <p style={{ fontSize: '12px', color: '#6B7280', marginTop: '8px' }}>Active Cities: {cities.length}</p>
-      </form>
-
-      <form onSubmit={addCategory} style={{ backgroundColor: 'white', padding: '16px', borderRadius: '16px', marginBottom: '16px' }}>
-        <h3 style={{ marginTop: 0, fontSize: '16px' }}>🗂️ Add Category</h3>
-        <input type="text" placeholder="Category Name (e.g. Grocery, Salon, Plumber)" value={catEn} onChange={(e) => setCatEn(e.target.value)} required style={{ width: '100%', padding: '10px', marginBottom: '8px', borderRadius: '8px', border: '1px solid #D1D5DB', boxSizing: 'border-box' }} />
-        <select value={catType} onChange={(e) => setCatType(e.target.value)} style={{ width: '100%', padding: '10px', marginBottom: '10px', borderRadius: '8px', border: '1px solid #D1D5DB' }}>
-          <option value="product">Product Shop</option>
-          <option value="service">Service Provider</option>
+      {msg && <div style={{ background: '#DCFCE7', color: '#166534', padding: 10, borderRadius: 8, marginBottom: 10, fontWeight: 'bold' }}>{msg}</div>}
+      <form onSubmit={addCat} style={{ background: '#fff', padding: 14, borderRadius: 14, marginBottom: 14 }}>
+        <h4 style={{ margin: '0 0 8px' }}>🗂️ Add 100+ Services / Categories ({cats.length})</h4>
+        <input placeholder="Service Name (e.g. Grocery, Clothes, AC Repair)" value={cat.name} onChange={(e) => setCat({ ...cat, name: e.target.value })} required style={inp} />
+        <input placeholder="Emoji Icon (e.g. 👕, 🥦, 🔧, 💇)" value={cat.icon} onChange={(e) => setCat({ ...cat, icon: e.target.value })} style={inp} />
+        <select value={cat.mode} onChange={(e) => setCat({ ...cat, mode: e.target.value })} style={inp}>
+          <option value="product">🛍️ Product Store</option>
+          <option value="service">🛠️ Home Service (Time Slot)</option>
         </select>
-        <button type="submit" style={{ width: '100%', padding: '10px', backgroundColor: '#2563EB', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold' }}>
-          + Add Category
-        </button>
-        <p style={{ fontSize: '12px', color: '#6B7280', marginTop: '8px' }}>Total Categories: {categories.length}</p>
+        <button type="submit" style={{ width: '100%', padding: 10, background: '#2563EB', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>+ Add Service</button>
       </form>
-
-      <div style={{ backgroundColor: 'white', padding: '16px', borderRadius: '16px' }}>
-        <h3 style={{ marginTop: 0, fontSize: '16px' }}>🏪 Shops Approval ({shops.length})</h3>
+      <div style={{ background: '#fff', padding: 14, borderRadius: 14, marginBottom: 14 }}>
+        <h4 style={{ margin: '0 0 8px' }}>🏪 Manage Stores ({shops.length})</h4>
         {shops.map((s) => (
-          <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #F3F4F6' }}>
-            <div>
-              <strong>{s.shop_name_en}</strong><br />
-              <span style={{ fontSize: '12px', color: '#6B7280' }}>{s.whatsapp_number} • {s.status}</span>
+          <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #eee', fontSize: 13 }}>
+            <div><strong>{s.shop_name_en}</strong><br /><small>{s.pincode || 'All'} • {s.status}</small></div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {s.status !== 'approved' && <button onClick={async () => { await supabase.from('shops').update({ status: 'approved' }).eq('id', s.id); load(); }} style={{ background: '#16A34A', color: '#fff', border: 'none', padding: '6px 10px', borderRadius: 6 }}>Approve</button>}
+              <button onClick={async () => { await supabase.from('shops').update({ is_featured: !s.is_featured }).eq('id', s.id); load(); }} style={{ background: s.is_featured ? '#F59E0B' : '#E5E7EB', border: 'none', padding: '6px 8px', borderRadius: 6 }}>⭐</button>
             </div>
-            {s.status !== 'approved' && (
-              <button onClick={() => approveShop(s.id)} style={{ backgroundColor: '#16A34A', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '8px', fontWeight: 'bold' }}>
-                Approve
-              </button>
-            )}
           </div>
         ))}
+      </div>
+      <div style={{ background: '#fff', padding: 14, borderRadius: 14 }}>
+        <h4 style={{ margin: '0 0 8px' }}>📊 Total All-India Orders: {orders.length}</h4>
       </div>
     </div>
   );
