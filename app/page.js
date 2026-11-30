@@ -1,13 +1,12 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import { OtpScreen } from '../components/AuthBox';
+import { OtpScreen, ProfileBox } from '../components/AuthBox';
 import BottomBar from '../components/BottomBar';
 import SideDrawer from '../components/SideDrawer';
 import GovindLogo from '../components/GovindLogo';
 import SosModal from '../components/SosModal';
 import SocialEarnModal from '../components/SocialEarnModal';
-import AccountTab from '../components/AccountTab';
 import FloatingHub from '../components/FloatingHub';
 
 export default function HomePage() {
@@ -17,6 +16,7 @@ export default function HomePage() {
   const [earn, setEarn] = useState(false);
   const [userPhone, setUserPhone] = useState('');
   const [otpStep, setOtpStep] = useState(true);
+  const [edit, setEdit] = useState(false);
   const [prof, setProf] = useState({ full_name: '', pincode: '', area_text: '', address: '', landmark: '', wallet_balance: 0 });
   const [search, setSearch] = useState('');
   const [cats, setCats] = useState([]);
@@ -79,12 +79,16 @@ export default function HomePage() {
           <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 6px' }}><strong>Top Services</strong><span onClick={() => setTab('cats')} style={{ fontSize: 12, color: '#16A34A', fontWeight: 'bold' }}>See All ({cats.length}) →</span></p>
           <p style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, margin: '0 0 10px' }}>{fCats.slice(0, 6).map((c) => <button key={c.id} onClick={() => setSelCat(selCat === c.name_en ? '' : c.name_en)} style={{ padding: '10px 6px', borderRadius: 14, border: selCat === c.name_en ? '2px solid #16A34A' : '1px solid #E5E7EB', background: '#F3F4F6' }}><span style={{ fontSize: 26, display: 'block' }}>{c.icon || '🛍️'}</span><b style={{ fontSize: 11 }}>{c.name_en}</b></button>)}</p>
           <p style={{ display: 'flex', gap: 5, overflowX: 'auto', margin: '0 0 12px' }}>{['Buy New', 'Repairing', 'Parts', 'Rental'].map((t) => <button key={t} onClick={() => setSubF(subF === t ? '' : t)} style={{ padding: '5px 10px', borderRadius: 14, border: '1px solid #D1D5DB', background: subF === t ? '#111' : '#fff', color: subF === t ? '#fff' : '#111', fontSize: 11, fontWeight: 'bold', whiteSpace: 'nowrap' }}>{t}</button>)}{['Male', 'Female'].map((g) => <button key={g} onClick={() => setGenF(genF === g ? '' : g)} style={{ padding: '5px 10px', borderRadius: 14, border: '1px solid #D1D5DB', background: genF === g ? '#2563EB' : '#fff', color: genF === g ? '#fff' : '#111', fontSize: 11, fontWeight: 'bold' }}>{g}</button>)}</p>
-          <strong style={{ display: 'block', marginBottom: 8 }}>🏪 Stores & Industries ({fShops.length}) {selCat && <button onClick={() => setSelCat('')} style={{ color: 'red', border: 'none', background: 'none', fontSize: 11 }}>✖ Clear</button>}</strong>
+          <strong style={{ display: 'block', marginBottom: 8 }}>🏪 Stores & Industries ({fShops.length})</strong>
           {fShops.map((s) => <a key={s.id} href={`/shop/${s.id}`} style={{ background: '#fff', padding: 12, borderRadius: 14, border: '1px solid #E5E7EB', textDecoration: 'none', color: '#111', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}><span><b>{s.shop_name_en}</b><br /><small style={{ color: '#666' }}>{s.category_name} • 📍 {s.area_text}</small></span><span style={{ background: '#16A34A', color: '#fff', padding: '5px 10px', borderRadius: 8, fontSize: 11 }}>Open →</span></a>)}
         </>}
         {tab === 'cats' && <p style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>{fCats.map((c) => <button key={c.id} onClick={() => { setSelCat(c.name_en); setTab('home'); }} style={{ padding: '10px 6px', borderRadius: 12, border: '1px solid #E5E7EB', background: '#fff' }}><span style={{ fontSize: 24, display: 'block' }}>{c.icon || '🛍️'}</span><b style={{ fontSize: 11 }}>{c.name_en}</b></button>)}</p>}
-        {tab === 'account' && <AccountTab userPhone={userPhone} prof={prof} setProf={setProf} orders={orders} reload={() => loadUser(userPhone)} onLogin={() => setOtpStep(true)} />}
-        {tab === 'cart' && <p style={{ background: '#fff', padding: 18, borderRadius: 14, textAlign: 'center' }}>🛒 Your Cart is empty. <button onClick={() => setTab('home')} style={{ background: '#16A34A', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: 8 }}>Browse Stores</button></p>}
+        {tab === 'account' && <>
+          <p style={{ background: '#fff', padding: 14, borderRadius: 14, margin: '0 0 10px', border: '1px solid #E5E7EB', display: 'flex', justifyContent: 'space-between' }}><span><b>Hey, {prof.full_name || userPhone || 'Guest'}</b> • 💰 ₹{Number(prof.wallet_balance || 0).toFixed(2)}</span>{userPhone ? <button onClick={() => setEdit(!edit)} style={{ background: '#FEF9C3', border: 'none', padding: '5px 10px', borderRadius: 10 }}>Edit</button> : <button onClick={() => setOtpStep(true)} style={{ background: '#16A34A', color: '#fff', border: 'none', padding: '5px 10px', borderRadius: 10 }}>Login</button>}</p>
+          {edit && userPhone && <ProfileBox phone={userPhone} prof={prof} setProf={setProf} onSaved={() => { setEdit(false); loadUser(userPhone); }} />}
+          <p style={{ background: '#fff', padding: 12, borderRadius: 14 }}><b>📦 Orders ({orders.length})</b>{orders.map((o) => <span key={o.id} style={{ display: 'block', marginTop: 6, fontSize: 12 }}><b>{o.item_title}</b> • ₹{o.price} • {o.status} • PIN: <b>{o.delivery_pin}</b></span>)}</p>
+        </>}
+        {tab === 'cart' && <p style={{ background: '#fff', padding: 18, borderRadius: 14, textAlign: 'center' }}>🛒 Your Cart is empty.</p>}
       </section>
       <FloatingHub isCer={selCat === 'CERAMIC'} onCer={() => { setSelCat(selCat === 'CERAMIC' ? '' : 'CERAMIC'); setTab('home'); }} wallet={prof.wallet_balance} onEarn={() => setEarn(true)} onSos={() => setSos(true)} />
       <BottomBar tab={tab} setTab={setTab} cartCount={0} />
