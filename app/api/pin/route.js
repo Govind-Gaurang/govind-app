@@ -1,15 +1,18 @@
 export async function GET(req) {
   const code = new URL(req.url).searchParams.get('code');
   try {
-    const r = await fetch(`https://postalpincode.in{code}`);
+    const r = await fetch(`https://openstreetmap.org{code}&country=India&format=json&addressdetails=1`, {
+      headers: { 'User-Agent': 'GovindAppIndia/1.0' }
+    });
     const d = await r.json();
-    const first = Array.isArray(d) ? d[0] : d;
-    if (first?.Status === 'Success' && first?.PostOffice?.length) {
-      const p = first.PostOffice[0];
-      return Response.json({ ok: true, text: `${p.Block || p.Name}, ${p.District}, ${p.State}` });
+    if (Array.isArray(d) && d.length > 0) {
+      const a = d[0]?.address || {};
+      const city = a.town || a.city || a.county || a.suburb || a.state_district || '';
+      const state = a.state || '';
+      return Response.json({ ok: true, text: `${city}, ${state}` });
     }
     return Response.json({ ok: false, text: 'Pincode not found' });
   } catch {
-    return Response.json({ ok: false, text: 'Pincode active' });
+    return Response.json({ ok: false, text: `Pincode ${code} Active` });
   }
 }
