@@ -1,118 +1,91 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabase';
+import { supabase } from '../../lib/supabase';
 
-export default function HomePage() {
-  const [lang, setLang] = useState('en');
-  const [pin, setPin] = useState('');
-  const [cityInfo, setCityInfo] = useState('');
-  const [search, setSearch] = useState('');
-  const [cats, setCats] = useState([]);
-  const [shops, setShops] = useState([]);
-  const [selCat, setSelCat] = useState('');
-  const [showAllCats, setShowAllCats] = useState(false);
-  const [trackPhone, setTrackPhone] = useState('');
-  const [orders, setOrders] = useState([]);
+export default function DeliveryPage() {
+  const [tab, setTab] = useState('login');
+  const [cfg, setCfg] = useState({ upi_id: '9327335649@ybl', delivery_fee_join: 199, boy_cash_limit: 2500 });
+  const [phone, setPhone] = useState('');
+  const [boy, setBoy] = useState(null);
+  const [myOrders, setMyOrders] = useState([]);
+  const [pool, setPool] = useState([]);
+  const [reg, setReg] = useState({ name: '', phone: '', email: '', pin: '', area: '', vehicle: 'Bike', aadhaar: '', pan: '', utr: '' });
+  const [otps, setOtps] = useState({});
+  const [msg, setMsg] = useState('');
 
-  useEffect(() => {
-    supabase.from('categories').select('*').then(({ data }) => data && setCats(data));
-    supabase.from('shops').select('*').eq('status', 'approved').then(({ data }) => data && setShops(data));
-  }, []);
+  useEffect(() => { supabase.from('app_settings').select('*').eq('id', 1).maybeSingle().then(({ data }) => data && setCfg(data)); }, []);
 
-  async function handlePin(val) {
-    setPin(val);
-    if (val.length === 6) {
-      const { data } = await supabase.from('pincodes').select('city_name').eq('code', val).maybeSingle();
-      setCityInfo(data?.city_name || `Pincode ${val} Active`);
-    } else setCityInfo('');
+  async function login(e) {
+    if (e) e.preventDefault();
+    const { data: b } = await supabase.from('delivery_boys').select('*').eq('phone', phone).maybeSingle();
+    if (!b) return setMsg('❌ Number not registered. Click "New Partner Register" above.');
+    if (b.status !== 'approved') return setMsg('⏳ Account Pending Approval by Admin.');
+    setBoy(b); setMsg('');
+    const { data: mo } = await supabase.from('orders').select('*').eq('delivery_boy_phone', phone).order('created_at', { ascending: false });
+    const { data: po } = await supabase.from('orders').select('*').eq('status', 'Order Placed').is('delivery_boy_phone', null).order('created_at', { ascending: false });
+    setMyOrders(mo || []); setPool(po || []);
   }
 
-  async function track(e) {
+  async function registerBoy(e) {
     e.preventDefault();
-    const { data } = await supabase.from('orders').select('*').eq('customer_phone', trackPhone).order('created_at', { ascending: false });
-    setOrders(data || []);
+    const { error } = await supabase.from('delivery_boys').insert([{ name: reg.name, phone: reg.phone, email: reg.email, pincode: reg.pin, area_text: reg.area, vehicle: reg.vehicle, aadhaar_no: reg.aadhaar, pan_no: reg.pan, payment_utr: reg.utr, status: 'pending' }]);
+    if (error) setMsg(error.message);
+    else { setMsg('✅ Application Submitted! Admin will approve after KYC & UTR check.'); setTab('login'); }
   }
 
-  const isGu = lang === 'gu';
-  const filteredCats = cats.filter((c) => !search || c.name_en?.toLowerCase().includes(search.toLowerCase()) || c.name_gu?.includes(search));
-  const visibleCats = showAllCats || search ? filteredCats : filteredCats.slice(0, 12);
-  const filteredShops = shops.filter((s) => {
-    if (selCat && s.category_name && s.category_name !== selCat) return false;
-    const ok = !search || s.shop_name_en?.toLowerCase().includes(search.toLowerCase()) || s.area_text?.toLowerCase().includes(search.toLowerCase()) || s.category_name?.toLowerCase().includes(search.toLowerCase());
-    if (!ok) return false;
-    if (pin.length === 6 && s.delivery_scope !== 'city') return s.pincode === pin;
-    return true;
-  });
-
-  const inp = { width: '100%', padding: 10, borderRadius: 10, border: '1px solid #F59E0B', fontSize: 13, boxSizing: 'border-box' };
+  const cashInHand = myOrders.filter((o) => o.status === 'Delivered' && o.payment_mode !== 'UPI').reduce((a, b) => a + Number(b.price || 0), 0);
+  const limitReached = cashInHand >= Number(cfg.boy_cash_limit || 2500);
+  const inp = { width: '100%', padding: 9, marginBottom: 7, borderRadius: 8, border: '1px solid #ccc', fontSize: 13, boxSizing: 'border-box' };
 
   return (
-    <div style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FFFBEB', paddingBottom: 30 }}>
-      <header style={{ background: 'linear-gradient(135deg, #F59E0B, #D97706)', color: '#fff', padding: '14px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 38, height: 38, background: '#FDE047', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>🎲</div>
-          <div><h1 style={{ margin: 0, fontSize: 19 }}>{isGu ? 'ગોવિંદ (Govind)' : 'Govind'}</h1><p style={{ margin: 0, fontSize: 11 }}>{isGu ? '૧૦૦+ સેવાઓ અને દુકાનો' : 'All India 100+ Services'}</p></div>
+    <div style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#EFF6FF', padding: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}><a href="/" style={{ color: '#1D4ED8', fontWeight: 'bold', textDecoration: 'none' }}>← Home</a><strong>🛵 Delivery Partner</strong></div>
+      {msg && <div style={{ background: '#FEF3C7', color: '#92400E', padding: 10, borderRadius: 8, marginBottom: 10, fontSize: 13, fontWeight: 'bold' }}>{msg}</div>}
+      {!boy ? (
+        <div style={{ background: '#fff', padding: 16, borderRadius: 14 }}>
+          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+            <button onClick={() => setTab('login')} style={{ flex: 1, padding: 8, background: tab === 'login' ? '#2563EB' : '#E5E7EB', color: tab === 'login' ? '#fff' : '#000', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>Partner Login</button>
+            <button onClick={() => setTab('reg')} style={{ flex: 1, padding: 8, background: tab === 'reg' ? '#16A34A' : '#E5E7EB', color: tab === 'reg' ? '#fff' : '#000', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>New Partner Register</button>
+          </div>
+          {tab === 'login' ? (
+            <form onSubmit={login}><input type="tel" placeholder="Registered Mobile Number *" value={phone} onChange={(e) => setPhone(e.target.value)} required style={inp} /><button type="submit" style={{ width: '100%', padding: 11, background: '#2563EB', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>Login</button></form>
+          ) : (
+            <form onSubmit={registerBoy}>
+              <input placeholder="Full Name *" value={reg.name} onChange={(e) => setReg({ ...reg, name: e.target.value })} required style={inp} />
+              <input type="tel" placeholder="Mobile Number *" value={reg.phone} onChange={(e) => setReg({ ...reg, phone: e.target.value })} required style={inp} />
+              <input type="email" placeholder="Gmail Address *" value={reg.email} onChange={(e) => setReg({ ...reg, email: e.target.value })} required style={inp} />
+              <input placeholder="Pincode *" value={reg.pin} onChange={(e) => setReg({ ...reg, pin: e.target.value })} required style={inp} />
+              <input placeholder="Area, City *" value={reg.area} onChange={(e) => setReg({ ...reg, area: e.target.value })} required style={inp} />
+              <select value={reg.vehicle} onChange={(e) => setReg({ ...reg, vehicle: e.target.value })} style={inp}><option value="Bike">🏍️ Bike</option><option value="Scooter">🛵 Scooter</option><option value="Cycle">🚲 Cycle</option></select>
+              <input placeholder="12-Digit Aadhaar No *" value={reg.aadhaar} onChange={(e) => setReg({ ...reg, aadhaar: e.target.value })} required style={inp} />
+              <input placeholder="10-Digit PAN No *" value={reg.pan} onChange={(e) => setReg({ ...reg, pan: e.target.value })} required style={inp} />
+              <div style={{ background: '#FEF3C7', padding: 10, borderRadius: 8, marginBottom: 8, fontSize: 12 }}><strong>💳 Kit & Security Fee: ₹{cfg.delivery_fee_join}</strong> • UPI: <b>{cfg.upi_id}</b><br /><a href={`upi://pay?pa=${cfg.upi_id}&pn=GovindApp&am=${cfg.delivery_fee_join}&cu=INR`} style={{ display: 'inline-block', marginTop: 6, background: '#2563EB', color: '#fff', padding: '5px 10px', borderRadius: 6, textDecoration: 'none', fontWeight: 'bold' }}>📲 Pay ₹{cfg.delivery_fee_join} Now</a></div>
+              <input placeholder="Payment UTR / Ref No *" value={reg.utr} onChange={(e) => setReg({ ...reg, utr: e.target.value })} required style={inp} />
+              <button type="submit" style={{ width: '100%', padding: 11, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>Submit KYC & Join</button>
+            </form>
+          )}
         </div>
-        <button onClick={() => setLang(isGu ? 'en' : 'gu')} style={{ background: '#fff', color: '#B45309', border: 'none', padding: '5px 10px', borderRadius: 16, fontWeight: 'bold', fontSize: 11 }}>{isGu ? 'English' : 'ગુજરાતી'}</button>
-      </header>
-
-      <main style={{ padding: 14 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
-          <a href="/vendor" style={{ background: 'linear-gradient(135deg, #16A34A, #15803D)', color: '#fff', padding: 12, borderRadius: 14, textDecoration: 'none', boxShadow: '0 2px 6px rgba(0,0,0,0.1)' }}>
-            <div style={{ fontSize: 18 }}>🏪</div>
-            <div style={{ fontWeight: 'bold', fontSize: 13 }}>{isGu ? 'તમારી દુકાન ઉમેરો' : 'Add Your Shop'}</div>
-            <div style={{ fontSize: 10, opacity: 0.9 }}>{isGu ? 'રજિસ્ટ્રેશન અને KYC →' : 'Register & Grow →'}</div>
-          </a>
-          <a href="/delivery" style={{ background: 'linear-gradient(135deg, #2563EB, #1D4ED8)', color: '#fff', padding: 12, borderRadius: 14, textDecoration: 'none', boxShadow: '0 2px 6px rgba(0,0,0,0.1)' }}>
-            <div style={{ fontSize: 18 }}>🛵</div>
-            <div style={{ fontWeight: 'bold', fontSize: 13 }}>{isGu ? 'ડિલિવરી પાર્ટનર બનો' : 'Join Delivery Boy'}</div>
-            <div style={{ fontSize: 10, opacity: 0.9 }}>{isGu ? 'દરરોજ કમાણી કરો →' : 'Earn Daily →'}</div>
-          </a>
-        </div>
-
-        <div style={{ background: '#fff', padding: 12, borderRadius: 14, marginBottom: 14, border: '1px solid #FDE68A' }}>
-          <input type="tel" maxLength={6} placeholder="📍 Enter 6-Digit Pincode (e.g. 364002, 360530)" value={pin} onChange={(e) => handlePin(e.target.value)} style={{ ...inp, marginBottom: 6 }} />
-          {cityInfo && <div style={{ fontSize: 12, color: '#16A34A', fontWeight: 'bold', marginBottom: 6 }}>✅ {cityInfo}</div>}
-          <input type="text" placeholder="🔍 Search 103 Services, Area or Shops..." value={search} onChange={(e) => setSearch(e.target.value)} style={{ ...inp, borderColor: '#D1D5DB' }} />
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <h2 style={{ fontSize: 15, color: '#78350F', margin: 0 }}>🗂️ Services ({filteredCats.length})</h2>
-          {selCat && <button onClick={() => setSelCat('')} style={{ fontSize: 11, color: '#DC2626', background: 'none', border: 'none', fontWeight: 'bold' }}>Clear: {selCat} ✖</button>}
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 10 }}>
-          {visibleCats.map((c) => (
-            <button key={c.id} onClick={() => setSelCat(selCat === c.name_en ? '' : c.name_en)} style={{ padding: '10px 6px', borderRadius: 12, border: selCat === c.name_en ? '2px solid #D97706' : '1px solid #FDE68A', background: selCat === c.name_en ? '#FEF3C7' : '#fff', textAlign: 'center' }}>
-              <div style={{ fontSize: 22, marginBottom: 4 }}>{c.icon || '🛍️'}</div>
-              <div style={{ fontSize: 11, fontWeight: 'bold', color: '#374151' }}>{isGu && c.name_gu ? c.name_gu : c.name_en}</div>
-            </button>
+      ) : (
+        <div>
+          <div style={{ background: limitReached ? '#FEE2E2' : '#fff', padding: 12, borderRadius: 12, marginBottom: 12, border: '1px solid #93C5FD', fontSize: 13 }}>
+            <strong>👋 {boy.name}</strong> ({boy.area_text})<br />💰 Cash in Hand: <b>₹{cashInHand}</b> / Limit: ₹{cfg.boy_cash_limit} {limitReached && <span style={{ color: 'red', fontWeight: 'bold' }}>(⚠️ Limit Full! Deposit Cash to Admin UPI)</span>}
+          </div>
+          {!limitReached && pool.length > 0 && (
+            <div style={{ background: '#DCFCE7', padding: 12, borderRadius: 12, marginBottom: 12 }}>
+              <h4 style={{ margin: '0 0 8px' }}>🔔 Available New Orders ({pool.length})</h4>
+              {pool.map((o) => <div key={o.id} style={{ background: '#fff', padding: 8, borderRadius: 8, marginBottom: 6, fontSize: 12 }}><strong>{o.item_title}</strong> • ₹{o.price} ({o.pincode})<button onClick={async () => { await supabase.from('orders').update({ delivery_boy_name: boy.name, delivery_boy_phone: boy.phone, status: 'Out for Delivery' }).eq('id', o.id); login(); }} style={{ width: '100%', marginTop: 6, padding: 7, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 'bold' }}>⚡ Accept Order</button></div>)}
+            </div>
+          )}
+          <h4 style={{ margin: '0 0 8px' }}>📦 My Deliveries ({myOrders.length})</h4>
+          {myOrders.map((o) => (
+            <div key={o.id} style={{ background: '#fff', padding: 12, borderRadius: 12, marginBottom: 8, fontSize: 12 }}>
+              <strong>{o.item_title}</strong> • <b>{o.status}</b><br />{o.payment_mode === 'UPI' ? '✅ PAID ONLINE (Do NOT collect cash)' : `💵 Collect Cash: ₹${o.price}`}<br />👤 {o.customer_name} • 📍 {o.customer_address} ({o.landmark})
+              <div style={{ display: 'flex', gap: 6, margin: '8px 0' }}><a href={`tel:${o.customer_phone}`} style={{ flex: 1, textAlign: 'center', background: '#16A34A', color: '#fff', padding: 6, borderRadius: 6, textDecoration: 'none' }}>📞 Call</a>{o.cust_lat && <a href={`https://google.com{o.cust_lat},${o.cust_lng}`} target="_blank" style={{ flex: 1, textAlign: 'center', background: '#2563EB', color: '#fff', padding: 6, borderRadius: 6, textDecoration: 'none' }}>🗺️ Maps</a>}</div>
+              {o.status !== 'Delivered' && <div style={{ display: 'flex', gap: 6 }}><input maxLength={4} placeholder="4-Digit PIN" value={otps[o.id] || ''} onChange={(e) => setOtps({ ...otps, [o.id]: e.target.value })} style={{ ...inp, flex: 1, marginBottom: 0 }} /><button onClick={async () => { if (o.delivery_pin && otps[o.id] !== o.delivery_pin) return alert('Wrong PIN'); await supabase.from('orders').update({ status: 'Delivered' }).eq('id', o.id); login(); }} style={{ background: '#16A34A', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: 6, fontWeight: 'bold' }}>Deliver</button></div>}
+            </div>
           ))}
         </div>
-        {!search && filteredCats.length > 12 && (
-          <button onClick={() => setShowAllCats(!showAllCats)} style={{ width: '100%', padding: 8, background: '#FEF3C7', color: '#92400E', border: '1px solid #F59E0B', borderRadius: 10, fontSize: 12, fontWeight: 'bold', marginBottom: 14 }}>
-            {showAllCats ? '▲ Show Less' : `▼ View All ${filteredCats.length} Services`}
-          </button>
-        )}
-
-        <h2 style={{ fontSize: 15, color: '#78350F', marginBottom: 8 }}>🏪 Stores & Providers ({filteredShops.length})</h2>
-        {filteredShops.map((s) => (
-          <a key={s.id} href={`/shop/${s.id}`} style={{ background: '#fff', padding: 12, borderRadius: 12, border: '1px solid #FCD34D', textDecoration: 'none', color: '#1F2937', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <div><strong style={{ fontSize: 15, color: '#92400E' }}>{s.shop_name_en} {s.is_featured ? '⭐' : ''}</strong><div style={{ fontSize: 11, color: '#4B5563' }}>{s.category_name || 'Store'} • 📍 {s.area_text || 'All'} ({s.pincode || 'All'})</div></div>
-            <span style={{ background: '#D97706', color: '#fff', padding: '5px 10px', borderRadius: 8, fontSize: 11, fontWeight: 'bold' }}>Open →</span>
-          </a>
-        ))}
-
-        <div style={{ background: '#fff', padding: 12, borderRadius: 14, marginTop: 14, border: '1px solid #E5E7EB' }}>
-          <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>🛵 Track Order & PIN</h3>
-          <form onSubmit={track} style={{ display: 'flex', gap: 6 }}><input type="tel" placeholder="Mobile Number" value={trackPhone} onChange={(e) => setTrackPhone(e.target.value)} required style={{ ...inp, flex: 1, padding: 8 }} /><button type="submit" style={{ padding: '8px 12px', background: '#2563EB', color: '#fff', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 'bold' }}>Track</button></form>
-          {orders.map((o) => <div key={o.id} style={{ marginTop: 8, padding: 8, background: '#FFFBEB', borderRadius: 8, fontSize: 12 }}><strong>{o.item_title}</strong> (₹{o.price}) • {o.status} • 🔐 PIN: <strong>{o.delivery_pin}</strong></div>)}
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 14 }}>
-          <a href="tel:9327335649" style={{ background: '#16A34A', color: '#fff', textAlign: 'center', padding: 9, borderRadius: 10, textDecoration: 'none', fontWeight: 'bold', fontSize: 12 }}>📞 Help: 9327335649</a>
-          <a href="/admin" style={{ background: '#1F2937', color: '#fff', textAlign: 'center', padding: 9, borderRadius: 10, textDecoration: 'none', fontWeight: 'bold', fontSize: 12 }}>⚙️ Admin Panel</a>
-        </div>
-      </main>
+      )}
     </div>
   );
 }
