@@ -22,7 +22,7 @@ export default function HomePage() {
   async function handlePin(val) {
     setPin(val);
     if (val.length === 6) {
-      const { data } = await supabase.from('pincodes').select('city_name').eq('code', val).single();
+      const { data } = await supabase.from('pincodes').select('city_name').eq('code', val).maybeSingle();
       setCityInfo(data?.city_name || `Pincode ${val} Active`);
     } else setCityInfo('');
   }
@@ -49,8 +49,8 @@ export default function HomePage() {
     <div style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FFFBEB', paddingBottom: 30 }}>
       <header style={{ background: 'linear-gradient(135deg, #F59E0B, #D97706)', color: '#fff', padding: '14px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 38, height: 38, background: '#FDE047', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, boxShadow: '2px 2px 0 #92400E' }}>🎲</div>
-          <div><h1 style={{ margin: 0, fontSize: 19 }}>{isGu ? 'ગોવિંદ (Govind)' : 'Govind'}</h1><p style={{ margin: 0, fontSize: 11 }}>{isGu ? '૧૦૦+ સેવાઓ અને દુકાનો' : 'All India 100+ Services'}</p></div>
+          <div style={{ width: 38, height: 38, background: '#FDE047', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>🎲</div>
+          <div><h1 style={{ margin: 0, fontSize: 19 }}>{isGu ? 'ગોવિંદ (Govind)' : 'Govind'}</h1><p style={{ margin: 0, fontSize: 11 }}>{isGu ? '૧૦૦+ સેવાઓ' : 'All India 100+ Services'}</p></div>
         </div>
         <button onClick={() => setLang(isGu ? 'en' : 'gu')} style={{ background: '#fff', color: '#B45309', border: 'none', padding: '5px 10px', borderRadius: 16, fontWeight: 'bold', fontSize: 11 }}>{isGu ? 'English' : 'ગુજરાતી'}</button>
       </header>
@@ -62,13 +62,13 @@ export default function HomePage() {
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <h2 style={{ fontSize: 15, color: '#78350F', margin: 0 }}>🗂️ Services ({filteredCats.length})</h2>
-          {selCat && <button onClick={() => setSelCat('')} style={{ fontSize: 11, color: '#DC2626', background: 'none', border: 'none', fontWeight: 'bold' }}>Clear Filter ✖</button>}
+          {selCat && <button onClick={() => setSelCat('')} style={{ fontSize: 11, color: '#DC2626', background: 'none', border: 'none', fontWeight: 'bold' }}>Clear ✖</button>}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 10 }}>
           {visibleCats.map((c) => (
-            <button key={c.id} onClick={() => setSelCat(selCat === c.name_en ? '' : c.name_en)} style={{ padding: '10px 6px', borderRadius: 12, border: selCat === c.name_en ? '2px solid #D97706' : '1px solid #FDE68A', background: selCat === c.name_en ? '#FEF3C7' : '#fff', textAlign: 'center', cursor: 'pointer' }}>
+            <button key={c.id} onClick={() => setSelCat(selCat === c.name_en ? '' : c.name_en)} style={{ padding: '10px 6px', borderRadius: 12, border: selCat === c.name_en ? '2px solid #D97706' : '1px solid #FDE68A', background: selCat === c.name_en ? '#FEF3C7' : '#fff', textAlign: 'center' }}>
               <div style={{ fontSize: 22, marginBottom: 4 }}>{c.icon || '🛍️'}</div>
-              <div style={{ fontSize: 11, fontWeight: 'bold', color: '#374151', lineHeight: 1.2 }}>{isGu && c.name_gu ? c.name_gu : c.name_en}</div>
+              <div style={{ fontSize: 11, fontWeight: 'bold', color: '#374151' }}>{isGu && c.name_gu ? c.name_gu : c.name_en}</div>
             </button>
           ))}
         </div>
@@ -77,7 +77,7 @@ export default function HomePage() {
             {showAllCats ? '▲ Show Less' : `▼ View All ${filteredCats.length} Services`}
           </button>
         )}
-        <h2 style={{ fontSize: 15, color: '#78350F', marginBottom: 8 }}>🏪 Stores & Providers ({filteredShops.length})</h2>
+        <h2 style={{ fontSize: 15, color: '#78350F', marginBottom: 8 }}>🏪 Stores ({filteredShops.length})</h2>
         {filteredShops.map((s) => (
           <a key={s.id} href={`/shop/${s.id}`} style={{ background: '#fff', padding: 12, borderRadius: 12, border: '1px solid #FCD34D', textDecoration: 'none', color: '#1F2937', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
             <div><strong style={{ fontSize: 15, color: '#92400E' }}>{s.shop_name_en} {s.is_featured ? '⭐' : ''}</strong><div style={{ fontSize: 11, color: '#4B5563' }}>📍 {s.area_text || 'All'} ({s.pincode || 'All'})</div></div>
