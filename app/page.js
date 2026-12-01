@@ -53,12 +53,12 @@ export default function HomePage() {
 
   const nav = [
     { icon: '🏠', label: 'Home', onClick: () => setTab('home') },
-    { icon: '🏦', label: 'All-India Banking Sector', onClick: () => { setCat('BANK'); setTab('home'); } },
-    { icon: '🗂️', label: 'All Services (' + cats.length + ')', onClick: () => setTab('cats') },
+    { icon: '🏦', label: 'Banking Sector (All India)', onClick: () => { setCat('BANK'); setTab('home'); } },
+    { icon: '🗂️', label: 'Services (' + cats.length + ')', onClick: () => setTab('cats') },
     { icon: '🧱', label: 'Ceramic & Morbi Tiles', onClick: () => { setCat('CER'); setTab('home'); } },
     { icon: '🎬', label: 'Ads & Earn ₹', onClick: () => setPop('earn') },
     { icon: '🏪', label: 'Add Shop / Bank Agent', href: '/vendor' },
-    { icon: '🛵', label: 'Delivery Partner', href: '/delivery' },
+    { icon: '🛵', label: 'Delivery', href: '/delivery' },
     { icon: '🚨', label: 'Emergency', onClick: () => setPop('sos') }
   ];
 
@@ -75,8 +75,8 @@ export default function HomePage() {
         <input placeholder='🔍 Search Bank Agent, City, Tiles, Shop...' value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} />
       </header>
       {tab === 'home' && <section style={{ padding: 12 }}>
-        <p style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, margin: '0 0 10px' }}><a href="/vendor" style={{ background: '#FEF9C3', padding: 9, borderRadius: 12, textDecoration: 'none', color: '#111', fontSize: 12, fontWeight: 'bold' }}>🏪 Add Shop / Bank Agent →</a><a href="/delivery" style={{ background: '#FEF9C3', padding: 9, borderRadius: 12, textDecoration: 'none', color: '#111', fontSize: 12, fontWeight: 'bold' }}>🛵 Delivery Partner →</a></p>
-        <button onClick={() => { setCat(cat === 'BANK' ? '' : 'BANK'); setBank(''); }} style={{ width: '100%', background: 'linear-gradient(135deg, #1E3A8A, #2563EB)', color: '#fff', padding: '16px 12px', borderRadius: 16, border: '3px solid #FACC15', marginBottom: 12, textAlign: 'center' }}><b style={{ fontSize: 17, display: 'block' }}>🏦 BANKING SECTOR (ALL INDIA)</b><span style={{ fontSize: 12, color: '#FEF08A' }}>HDFC • SBI • BOB • ICICI • Axis • Kotak Home Visit →</span></button>
+        <p style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, margin: '0 0 10px' }}><a href="/vendor" style={{ background: '#FEF9C3', padding: 9, borderRadius: 12, textDecoration: 'none', color: '#111', fontSize: 12, fontWeight: 'bold' }}>🏪 Add Shop / Agent →</a><a href="/delivery" style={{ background: '#FEF9C3', padding: 9, borderRadius: 12, textDecoration: 'none', color: '#111', fontSize: 12, fontWeight: 'bold' }}>🛵 Delivery →</a></p>
+        <button onClick={() => { setCat(cat === 'BANK' ? '' : 'BANK'); setBank(''); }} style={{ width: '100%', background: 'linear-gradient(135deg, #1E3A8A, #2563EB)', color: '#fff', padding: '15px 10px', borderRadius: 16, border: '3px solid #FACC15', marginBottom: 12 }}><b style={{ fontSize: 16, display: 'block' }}>🏦 BANKING SECTOR (ALL INDIA)</b><span style={{ fontSize: 11, color: '#FEF08A' }}>HDFC • SBI • BOB • ICICI • Axis • Kotak Home Visit →</span></button>
         {cat === 'BANK' && <BankHub selBank={bank} setSelBank={setBank} onClose={() => { setCat(''); setBank(''); }} />}
         <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 6px' }}><b>Services</b><span onClick={() => setTab('cats')} style={{ fontSize: 12, color: '#16A34A' }}>All ({cats.length}) →</span></p>
         <p style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, margin: '0 0 8px' }}>{fCats.slice(0, 6).map((c) => <button key={c.id} onClick={() => setCat(cat === c.name_en ? '' : c.name_en)} style={{ padding: 8, borderRadius: 10, border: '1px solid #ddd', background: '#fff' }}><span style={{ fontSize: 22, display: 'block' }}>{c.icon || '🛍️'}</span><b style={{ fontSize: 10 }}>{c.name_en}</b></button>)}</p>
