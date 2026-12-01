@@ -10,15 +10,23 @@ export default function ShopPage() {
   const [items, setItems] = useState([]);
   const [margin, setMargin] = useState(5);
   const [ordCnt, setOrdCnt] = useState(0);
+  const [addr, setAddr] = useState('');
+  const [ph, setPh] = useState('');
   const [msg, setMsg] = useState('');
 
   useEffect(() => {
     const a = new URLSearchParams(window.location.search).get('aff');
     if (a) localStorage.setItem('govind_aff', a);
-    load();
+    const savedPh = localStorage.getItem('govind_phone') || '';
+    setPh(savedPh);
+    load(savedPh);
   }, [id]);
 
-  async function load() {
+  async function load(userPh) {
+    if (userPh) {
+      const { data: p } = await supabase.from('user_profiles').select('address, area_text, pincode').eq('phone', userPh).maybeSingle();
+      if (p) setAddr([p.address, p.area_text, p.pincode].filter(Boolean).join(', '));
+    }
     const { data: cfg } = await supabase.from('app_settings').select('margin_pct').eq('id', 1).maybeSingle();
     if (cfg && cfg.margin_pct != null) setMargin(Number(cfg.margin_pct));
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id);
@@ -32,17 +40,24 @@ export default function ShopPage() {
     }
   }
 
+  function useLiveGps() {
+    if (!navigator.geolocation) return alert('GPS not supported');
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      const d = await (await fetch(`https://openstreetmap.org{pos.coords.latitude}&lon=${pos.coords.longitude}`)).json();
+      if (d.display_name) setAddr(d.display_name);
+    }, () => alert('Allow Location permission'));
+  }
+
   async function orderNow(it) {
-    const ph = localStorage.getItem('govind_phone') || prompt('Enter 10-digit Mobile Number:');
-    if (!ph) return;
-    const addr = prompt('Enter Delivery Address:');
-    if (!addr) return;
+    const mobile = ph || prompt('Enter 10-Digit Mobile Number:');
+    if (!mobile) return;
+    if (!addr.trim()) return alert('❌ Please enter or select your Delivery Address above first!');
     const finalPrice = Math.round(Number(it.price || 0) * (1 + margin / 100));
     const pin = String(Math.floor(1000 + Math.random() * 9000));
     const aff = it.is_affiliate ? localStorage.getItem('govind_aff') : null;
-    await supabase.from('orders').insert([{ shop_id: shop.id, customer_phone: ph, item_title: it.title, price: finalPrice, address: addr, status: 'Pending', delivery_pin: pin, aff_phone: aff || null }]);
-    setMsg('✅ Order Placed! ₹' + finalPrice + ' • Delivery PIN: ' + pin);
-    load();
+    await supabase.from('orders').insert([{ shop_id: shop.id, customer_phone: mobile, item_title: it.title, price: finalPrice, address: addr, status: 'Pending', delivery_pin: pin, aff_phone: aff || null }]);
+    setMsg('✅ Order Placed to: ' + addr + ' • ₹' + finalPrice + ' • PIN: ' + pin);
+    load(mobile);
   }
 
   if (!shop) return <p style={{ padding: 20 }}>Loading Store...</p>;
@@ -54,6 +69,13 @@ export default function ShopPage() {
         <h3 style={{ margin: '6px 0 2px' }}>🏪 {shop.shop_name_en}</h3>
         <small style={{ color: '#E2E8F0' }}>{shop.category_name} • {shop.area_text} ({shop.pincode})</small>
       </header>
+      <section style={{ background: '#FEF9C3', border: '1.5px solid #EAB308', padding: 10, borderRadius: 12, marginBottom: 10 }}>
+        <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 0 6px', fontSize: 11 }}>
+          <b>📍 Delivery Address (Confirm or Edit):</b>
+          <span onClick={useLiveGps} style={{ background: '#2563EB', color: '#fff', borderRadius: 6, padding: '3px 7px', fontSize: 10, fontWeight: 'bold' }}>📡 Current GPS</span>
+        </p>
+        <input placeholder="Enter or Edit Delivery Address (House, Area, City, Pincode) *" value={addr} onChange={(e) => setAddr(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid #CA8A04', fontSize: 12, boxSizing: 'border-box' }} />
+      </section>
       {msg ? <p style={{ background: '#DCFCE7', color: '#166534', padding: 10, borderRadius: 10, fontWeight: 'bold', fontSize: 12 }}>{msg}</p> : null}
       {items.map((it) => {
         const p = Math.round(Number(it.price || 0) * (1 + margin / 100));
@@ -64,8 +86,10 @@ export default function ShopPage() {
               <b style={{ color: '#16A34A' }}>₹{p}</b>
             </p>
             <p style={{ display: 'flex', gap: 6, margin: 0 }}>
-              <button onClick={() => orderNow(it)} style={{ flex: 1, padding: 8, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 12 }}>Order Now (COD)</button>
-              {it.is_affiliate ? <button onClick={() => { const u = localStorage.getItem('govind_phone') || prompt('Your Mobile for 5% Earn:'); if (u) { navigator.clipboard.writeText(window.location.origin + '/shop/' + (shop.slug || shop.id) + '?aff=' + u); alert('✅ Reel Affiliate Link Copied!'); } }} style={{ padding: '8px 10px', background: '#2563EB', color: '#fff', border: 'none', borderRadius: 8, fontSize: 11, fontWeight: 'bold' }}>🔗 Share &amp; Earn 5%</button> : null}
+              <span onClick={() => orderNow(it)} style={{ flex: 1, padding: 8, background: '#16A34A', color: '#fff', borderRadius: 8, fontWeight: 'bold', fontSize: 12, textAlign: 'center' }}>Place Order (COD)</span>
+              {it.is_affiliate ? (
+                <span onClick={() => { const u = ph || prompt('Your Mobile for 5% Earn:'); if (u) { navigator.clipboard.writeText(window.location.origin + '/shop/' + (shop.slug || shop.id) + '?aff=' + u); alert('✅ Reel Affiliate Link Copied!'); } }} style={{ padding: '8px 10px', background: '#2563EB', color: '#fff', borderRadius: 8, fontSize: 11, fontWeight: 'bold' }}>🔗 Share &amp; Earn 5%</span>
+              ) : null}
             </p>
           </div>
         );
