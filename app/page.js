@@ -5,6 +5,7 @@ import { OtpScreen, ProfileBox } from '../components/AuthBox';
 import BottomBar from '../components/BottomBar';
 import SideDrawer from '../components/SideDrawer';
 import GovindLogo from '../components/GovindLogo';
+import HelpChat from '../components/HelpChat';
 
 export default function HomePage() {
   const [tab, setTab] = useState('home');
@@ -44,7 +45,7 @@ export default function HomePage() {
   const nav = [
     { icon: '🏠', label: 'Home', onClick: () => setTab('home') },
     { icon: '🗂️', label: 'Services (' + cats.length + ')', onClick: () => setTab('cats') },
-    { icon: '🧱', label: 'Ceramic & Ind.', onClick: () => { setCat('CER'); setTab('home'); } },
+    { icon: '🧱', label: 'Ceramic & Morbi Tiles', onClick: () => { setCat('CER'); setTab('home'); } },
     { icon: '🎬', label: 'Ads & Earn ₹', onClick: () => setPop('earn') },
     { icon: '🏪', label: 'Add Shop', href: '/vendor' },
     { icon: '🛵', label: 'Delivery', href: '/delivery' },
@@ -57,10 +58,11 @@ export default function HomePage() {
   return (
     <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FAFAFA', paddingBottom: 125 }}>
       <SideDrawer open={menu} onClose={() => setMenu(false)} title="Govind" items={nav} />
+      <HelpChat open={pop === 'help'} onClose={() => setPop('')} />
       {pop === 'sos' && <section onClick={() => setPop('')} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 120, padding: 16 }}><p style={{ background: '#fff', padding: 14, borderRadius: 14 }}><b>🚨 Emergency</b> <button onClick={() => setPop('')} style={{ float: 'right' }}>✕</button><br /><br /><a href="tel:112">🚓 112 Police</a> • <a href="tel:108">🚑 108 GVK</a> • <a href="tel:181">👩 181 Women</a> • <a href="tel:1962">🐄 1962 Animal</a> • <a href="tel:1930">💻 1930 Cyber</a></p></section>}
       {pop === 'earn' && <section onClick={() => setPop('')} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 120, padding: 16 }}><p onClick={(e) => e.stopPropagation()} style={{ background: '#fff', padding: 14, borderRadius: 14 }}><b>🎬 Watch & Ads</b> <button onClick={() => setPop('')} style={{ float: 'right' }}>✕</button><br />Wallet: <b>₹{Number(prof.wallet_balance || 0).toFixed(2)}</b><br /><button onClick={async () => { if (!ph) return alert('Login first'); const w = Number((Number(prof.wallet_balance || 0) + 0.01).toFixed(2)); await supabase.from('user_profiles').upsert({ phone: ph, wallet_balance: w }); setProf({ ...prof, wallet_balance: w }); }} style={{ width: '100%', padding: 9, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, margin: '8px 0' }}>🎁 Watch Ad +₹0.01</button><a href="https://wa.me" target="_blank" style={{ display: 'block', padding: 9, background: '#FACC15', textAlign: 'center', borderRadius: 8 }}>📢 Book Ad / Join Groups →</a></p></section>}
       <header style={{ background: '#FACC15', padding: 12, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }}>
-        <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 8px' }}><span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button onClick={() => setMenu(true)} style={{ background: '#111', color: '#fff', border: 'none', borderRadius: 8, width: 32, height: 32 }}>☰</button><GovindLogo size={28} /><b>Govind 15m</b></span><a href="tel:9327335649" style={{ background: '#fff', padding: '4px 9px', borderRadius: 12, textDecoration: 'none', fontSize: 11 }}>🎧 Help</a></p>
+        <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 0 8px' }}><span style={{ display: 'flex', gap: 6, alignItems: 'center' }}><button onClick={() => setMenu(true)} style={{ background: '#111', color: '#fff', border: 'none', borderRadius: 8, width: 32, height: 32 }}>☰</button><GovindLogo size={28} /><b>Govind 15m</b></span><span style={{ display: 'flex', gap: 5 }}><button onClick={() => setPop('earn')} style={{ background: '#16A34A', color: '#fff', border: 'none', padding: '5px 8px', borderRadius: 12, fontSize: 11, fontWeight: 'bold' }}>💰 ₹{Number(prof.wallet_balance || 0).toFixed(2)}</button><button onClick={() => setPop('help')} style={{ background: '#fff', border: 'none', padding: '5px 8px', borderRadius: 12, fontSize: 11, fontWeight: 'bold' }}>🎧 Help</button></span></p>
         <input placeholder='🔍 Search "Pooja Parlour Bhavnagar", "Tiles"...' value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} />
       </header>
       {tab === 'home' && <section style={{ padding: 12 }}>
