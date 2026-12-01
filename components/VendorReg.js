@@ -5,7 +5,9 @@ import { supabase } from '../lib/supabase';
 export default function VendorReg({ cfg, cats, onDone, onMsg }) {
   const [f, setF] = useState({ name: '', cat: '', sub: 'Buy New', extra: [], gender: 'Male', lic: '', gst: '', phone: '', pin: '', area: '', scope: 'pincode', aadhaar: '', pan: '', utr: '' });
   const inp = { width: '100%', padding: 9, marginBottom: 7, borderRadius: 8, border: '1px solid #ccc', fontSize: 13, boxSizing: 'border-box' };
-  const fee = Number(cfg.shop_fee || 499) + f.extra.length * Number(cfg.extra_cat_fee || 199);
+  const isCer = /ceramic|tiles|sanitary|industries|marble/i.test(f.cat);
+  const baseFee = isCer ? Number(cfg.ceramic_fee || 9999) : Number(cfg.shop_fee || 499);
+  const fee = baseFee + f.extra.length * Number(cfg.extra_cat_fee || 199);
   const needLic = /doctor|clinic|medical|pharmacy|lab|lawyer|ca|food|restaurant|cab|taxi/i.test(f.cat);
 
   async function save(e) {
@@ -19,23 +21,23 @@ export default function VendorReg({ cfg, cats, onDone, onMsg }) {
 
   return (
     <form onSubmit={save}>
-      <input placeholder="Shop / Parlour / Doctor Name *" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required style={inp} />
-      <select value={f.cat} onChange={(e) => setF({ ...f, cat: e.target.value })} required style={inp}><option value="">-- Main Category (₹{cfg.shop_fee}) * --</option>{cats.map((c) => <option key={c.id} value={c.name_en}>{c.icon} {c.name_en}</option>)}</select>
-      <select value={f.sub} onChange={(e) => setF({ ...f, sub: e.target.value })} style={inp}><option value="Buy New">🆕 Buy New / Food</option><option value="Repairing">🛠️ Repairing</option><option value="Parts">⚙️ Parts</option><option value="Rental">🔄 Rental</option></select>
+      <input placeholder="Shop / Factory / Parlour / Doctor Name *" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required style={inp} />
+      <select value={f.cat} onChange={(e) => setF({ ...f, cat: e.target.value })} required style={inp}><option value="">-- Main Category (Shop ₹{cfg.shop_fee} | Ceramic ₹{cfg.ceramic_fee || 9999}) * --</option>{cats.map((c) => <option key={c.id} value={c.name_en}>{c.icon} {c.name_en}</option>)}</select>
+      <select value={f.sub} onChange={(e) => setF({ ...f, sub: e.target.value })} style={inp}><option value="Buy New">🆕 Buy New / Factory Direct</option><option value="Repairing">🛠️ Repairing & Fitting</option><option value="Parts">⚙️ Parts & Accessories</option><option value="Rental">🔄 Old / Rental</option></select>
       <select onChange={(e) => e.target.value && !f.extra.includes(e.target.value) && setF({ ...f, extra: [...f.extra, e.target.value] })} style={inp}><option value="">+ Extra Category (+₹{cfg.extra_cat_fee})</option>{cats.map((c) => <option key={c.id} value={c.name_en}>{c.name_en}</option>)}</select>
       {f.extra.length > 0 && <p style={{ fontSize: 11, color: '#1D4ED8' }}>Extra: {f.extra.join(', ')}</p>}
       <select value={f.gender} onChange={(e) => setF({ ...f, gender: e.target.value })} style={inp}><option value="Male">👨 Male</option><option value="Female">👩 Female</option></select>
       {needLic && <input placeholder="Unique Govt / Medical / FSSAI License No *" value={f.lic} onChange={(e) => setF({ ...f, lic: e.target.value })} required style={inp} />}
-      <input placeholder="15-Digit GSTIN (Optional)" value={f.gst} onChange={(e) => setF({ ...f, gst: e.target.value })} style={inp} />
-      <input type="tel" placeholder="10-Digit Mobile *" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} required style={inp} />
+      <input placeholder="15-Digit GSTIN (Recommended for Ceramic/B2B)" value={f.gst} onChange={(e) => setF({ ...f, gst: e.target.value })} style={inp} />
+      <input type="tel" placeholder="10-Digit Mobile / WhatsApp *" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} required style={inp} />
       <input placeholder="6-Digit Pincode *" value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value })} required style={inp} />
-      <input placeholder="Area, City *" value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} required style={inp} />
-      <select value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value })} style={inp}><option value="pincode">⚡ My Pincode</option><option value="city">🌆 Full City</option></select>
+      <input placeholder="Area, City (e.g. Morbi / Bhavnagar) *" value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} required style={inp} />
+      <select value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value })} style={inp}><option value="pincode">⚡ My Pincode</option><option value="city">🌆 Full City / State Supply</option></select>
       <input placeholder="12-Digit Aadhaar *" value={f.aadhaar} onChange={(e) => setF({ ...f, aadhaar: e.target.value })} required style={inp} />
       <input placeholder="10-Digit PAN *" value={f.pan} onChange={(e) => setF({ ...f, pan: e.target.value })} required style={inp} />
-      <p style={{ background: '#FEF9C3', padding: 8, borderRadius: 8, fontSize: 12 }}><b>Fee: ₹{fee}</b> • UPI: <b>{cfg.upi_id}</b></p>
-      <input placeholder="Payment UTR No *" value={f.utr} onChange={(e) => setF({ ...f, utr: e.target.value })} required style={inp} />
-      <button type="submit" style={{ width: '100%', padding: 11, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>Submit Store</button>
+      <p style={{ background: '#FEF9C3', padding: 8, borderRadius: 8, fontSize: 12 }}><b>{isCer ? '🧱 Ceramic / Industry Plan: ' : '🏪 Shop Plan: '}₹{fee}</b> • UPI: <b>{cfg.upi_id}</b></p>
+      <input placeholder="Payment UTR / Ref No *" value={f.utr} onChange={(e) => setF({ ...f, utr: e.target.value })} required style={inp} />
+      <button type="submit" style={{ width: '100%', padding: 11, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>Submit Store / Factory</button>
     </form>
   );
 }
