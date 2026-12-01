@@ -1,79 +1,80 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 
 export default function DeliveryPage() {
+  const [tab, setTab] = useState('reg');
   const [phone, setPhone] = useState('');
+  const [boy, setBoy] = useState(null);
   const [orders, setOrders] = useState([]);
-  const [loaded, setLoaded] = useState(false);
-  const [pinInputs, setPinInputs] = useState({});
+  const [cfg, setCfg] = useState({ upi_id: '9327335649@ybl', delivery_fee_join: 199 });
+  const [f, setF] = useState({ name: '', phone: '', pin: '', area: '', vehicle: 'Bike', lic: '', aadhaar: '', utr: '' });
   const [msg, setMsg] = useState('');
 
-  async function loadTasks(e) {
+  useEffect(() => {
+    supabase.from('app_settings').select('*').eq('id', 1).maybeSingle().then(({ data }) => data && setCfg(data));
+  }, []);
+
+  async function login(e) {
     if (e) e.preventDefault();
-    const { data } = await supabase.from('orders').select('*').eq('delivery_boy_phone', phone).order('created_at', { ascending: false });
-    setOrders(data || []);
-    setLoaded(true);
+    const { data } = await supabase.from('delivery_boys').select('*').eq('phone', phone).maybeSingle();
+    if (!data) return setMsg('❌ Mobile not found. Register first.');
+    setBoy(data); setMsg('');
+    const { data: o } = await supabase.from('orders').select('*').eq('delivery_boy_phone', phone).order('created_at', { ascending: false });
+    if (o) setOrders(o);
   }
 
-  async function completeOrder(o) {
-    const entered = pinInputs[o.id] || '';
-    if (o.delivery_pin && entered !== o.delivery_pin) {
-      return alert('❌ Wrong 4-Digit Security PIN! Ask customer for PIN.');
-    }
-    await supabase.from('orders').update({ status: 'Delivered' }).eq('id', o.id);
-    setMsg('🎉 Order Marked as Delivered!');
-    loadTasks();
+  async function save(e) {
+    e.preventDefault();
+    const lic = f.lic.trim().toUpperCase();
+    if (lic && (await supabase.from('delivery_boys').select('id').eq('license_no', lic).maybeSingle()).data) return setMsg('❌ License already registered!');
+    const { data, error } = await supabase.from('delivery_boys').insert([{ name: f.name, phone: f.phone, pincode: f.pin, area_text: f.area, vehicle_type: f.vehicle, license_no: lic, aadhaar_no: f.aadhaar, join_fee: cfg.delivery_fee_join, payment_utr: f.utr, status: 'pending' }]).select().single();
+    if (error) setMsg(error.message); else { setBoy(data); setPhone(f.phone); setMsg('✅ Submitted! Admin will verify & approve.'); }
   }
 
-  const inp = { width: '100%', padding: 10, borderRadius: 8, border: '1px solid #ccc', boxSizing: 'border-box' };
+  const inp = { width: '100%', padding: 9, marginBottom: 7, borderRadius: 8, border: '1px solid #ccc', fontSize: 13, boxSizing: 'border-box' };
 
   return (
-    <div style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#EFF6FF', padding: 16 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <a href="/" style={{ textDecoration: 'none', color: '#1D4ED8', fontWeight: 'bold' }}>← Home</a>
-        <h1 style={{ margin: 0, fontSize: 18, color: '#1E3A8A' }}>🛵 Delivery Partner</h1>
-        <a href="tel:9327335649" style={{ background: '#16A34A', color: '#fff', padding: '4px 10px', borderRadius: 12, fontSize: 12, textDecoration: 'none' }}>🆘 Help</a>
-      </div>
-
-      <form onSubmit={loadTasks} style={{ background: '#fff', padding: 16, borderRadius: 16, marginBottom: 16 }}>
-        <label style={{ fontWeight: 'bold', fontSize: 14, display: 'block', marginBottom: 8 }}>Enter Your Registered Mobile Number:</label>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <input type="tel" placeholder="e.g. 9876543210" value={phone} onChange={(e) => setPhone(e.target.value)} required style={{ ...inp, flex: 1 }} />
-          <button type="submit" style={{ padding: '10px 16px', background: '#2563EB', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>Login</button>
-        </div>
-      </form>
-
-      {msg && <div style={{ background: '#DCFCE7', color: '#166534', padding: 12, borderRadius: 10, fontWeight: 'bold', marginBottom: 12 }}>{msg}</div>}
-
-      {loaded && orders.length === 0 && <p style={{ background: '#fff', padding: 16, borderRadius: 12, textAlign: 'center' }}>No deliveries assigned to this number yet.</p>}
-
-      {orders.map((o) => (
-        <div key={o.id} style={{ background: '#fff', padding: 16, borderRadius: 16, marginBottom: 12, border: '1px solid #BFDBFE' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-            <strong>{o.item_title}</strong>
-            <span style={{ background: o.status === 'Delivered' ? '#DCFCE7' : '#FEF3C7', padding: '2px 8px', borderRadius: 8, fontSize: 12, fontWeight: 'bold' }}>{o.status}</span>
-          </div>
-          <div style={{ fontSize: 14, marginBottom: 4 }}>💰 Collect Cash (COD): <strong>₹{o.price}</strong></div>
-          <div style={{ fontSize: 13, color: '#374151', marginBottom: 4 }}>👤 {o.customer_name} • 📍 {o.customer_address} ({o.pincode})</div>
-          {o.landmark && <div style={{ fontSize: 13, color: '#B45309', marginBottom: 8 }}>🏛️ Landmark: <strong>{o.landmark}</strong></div>}
-
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-            <a href={`tel:${o.customer_phone}`} style={{ flex: 1, textAlign: 'center', background: '#16A34A', color: '#fff', padding: 8, borderRadius: 8, textDecoration: 'none', fontSize: 12, fontWeight: 'bold' }}>📞 Call</a>
-            <a href={`https://wa.me{o.customer_phone}?text=Hello%20from%20Govind%20Delivery,%20please%20share%20your%20Live%20Location`} target="_blank" style={{ flex: 1, textAlign: 'center', background: '#25D366', color: '#fff', padding: 8, borderRadius: 8, textDecoration: 'none', fontSize: 12, fontWeight: 'bold' }}>💬 Ask Location</a>
-            {o.cust_lat && o.cust_lng && (
-              <a href={`https://google.com{o.cust_lat},${o.cust_lng}`} target="_blank" style={{ width: '100%', textAlign: 'center', background: '#2563EB', color: '#fff', padding: 8, borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 'bold' }}>🗺️ Navigate in Google Maps</a>
-            )}
-          </div>
-
-          {o.status !== 'Delivered' && (
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input type="tel" maxLength={4} placeholder="4-Digit Customer PIN" value={pinInputs[o.id] || ''} onChange={(e) => setPinInputs({ ...pinInputs, [o.id]: e.target.value })} style={{ ...inp, flex: 1 }} />
-              <button onClick={() => completeOrder(o)} style={{ background: '#16A34A', color: '#fff', border: 'none', padding: '10px 14px', borderRadius: 8, fontWeight: 'bold' }}>Verify & Deliver</button>
-            </div>
+    <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FAFAFA', padding: 14 }}>
+      <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 12px' }}><a href="/" style={{ color: '#16A34A', fontWeight: 'bold', textDecoration: 'none' }}>← Home</a><b>🛵 Delivery & Ride Partner</b></p>
+      {msg && <p style={{ background: '#DCFCE7', color: '#166534', padding: 10, borderRadius: 8, fontSize: 13 }}>{msg}</p>}
+      {!boy ? (
+        <section style={{ background: '#fff', padding: 16, borderRadius: 14 }}>
+          <p style={{ display: 'flex', gap: 8 }}><button onClick={() => setTab('reg')} style={{ flex: 1, padding: 8, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8 }}>Join Now</button><button onClick={() => setTab('login')} style={{ flex: 1, padding: 8, background: '#FACC15', border: 'none', borderRadius: 8 }}>Partner Login</button></p>
+          {tab === 'login' ? <form onSubmit={login}><input type="tel" placeholder="Registered Mobile *" value={phone} onChange={(e) => setPhone(e.target.value)} required style={inp} /><button type="submit" style={{ width: '100%', padding: 11, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8 }}>Open Dashboard →</button></form> : (
+            <form onSubmit={save}>
+              <input placeholder="Full Name *" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required style={inp} />
+              <input type="tel" placeholder="10-Digit Mobile *" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} required style={inp} />
+              <input placeholder="6-Digit Pincode *" value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value })} required style={inp} />
+              <input placeholder="Area, City *" value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} required style={inp} />
+              <select value={f.vehicle} onChange={(e) => setF({ ...f, vehicle: e.target.value })} style={inp}><option value="Bike">🏍️ Bike / Scooter</option><option value="Auto">🛺 Auto Rickshaw</option><option value="Tempo">🚚 Mini Tempo / Loader</option></select>
+              <input placeholder="Driving License No *" value={f.lic} onChange={(e) => setF({ ...f, lic: e.target.value })} required style={inp} />
+              <input placeholder="12-Digit Aadhaar No *" value={f.aadhaar} onChange={(e) => setF({ ...f, aadhaar: e.target.value })} required style={inp} />
+              <p style={{ background: '#FEF9C3', padding: 8, borderRadius: 8, fontSize: 12 }}><b>Join Fee: ₹{cfg.delivery_fee_join}</b> • UPI: <b>{cfg.upi_id}</b></p>
+              <input placeholder="Payment UTR No *" value={f.utr} onChange={(e) => setF({ ...f, utr: e.target.value })} required style={inp} />
+              <label style={{ display: 'block', fontSize: 11, marginBottom: 7 }}><input type="checkbox" required /> I agree to Govind Safety & Delivery Terms.</label>
+              <button type="submit" style={{ width: '100%', padding: 11, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>Submit Partner KYC</button>
+            </form>
           )}
-        </div>
-      ))}
-    </div>
+        </section>
+      ) : (
+        <section>
+          <p style={{ background: '#fff', padding: 12, borderRadius: 12 }}><b>🛵 {boy.name}</b> ({boy.vehicle_type}) • Status: <b>{boy.status}</b></p>
+          <h4 style={{ margin: '10px 0 6px' }}>📦 Assigned Deliveries & Rides ({orders.length})</h4>
+          {orders.map((o) => {
+            const mapUrl = o.cust_lat && o.cust_lng ? 'https://google.com' + o.cust_lat + ',' + o.cust_lng : 'https://google.com' + encodeURIComponent((o.customer_address || '') + ' ' + (o.pincode || ''));
+            return (
+              <p key={o.id} style={{ background: '#fff', padding: 12, borderRadius: 12, marginBottom: 8, fontSize: 12, border: '1px solid #E5E7EB' }}>
+                <b>{o.item_title}</b> • ₹{o.price} ({o.payment_mode})<br />
+                👤 {o.customer_name} • 📍 {o.customer_address} ({o.landmark})<br />
+                <a href={mapUrl} target="_blank" style={{ display: 'inline-block', marginTop: 6, marginRight: 6, background: '#2563EB', color: '#fff', padding: '6px 10px', borderRadius: 8, textDecoration: 'none', fontWeight: 'bold' }}>🗺️ Open Live Google Map</a>
+                <a href={'tel:' + o.customer_phone} style={{ display: 'inline-block', marginTop: 6, background: '#16A34A', color: '#fff', padding: '6px 10px', borderRadius: 8, textDecoration: 'none', fontWeight: 'bold' }}>📞 Call</a>
+                {o.status !== 'Delivered' && <button onClick={async () => { const p = prompt('Ask Customer 4-Digit Security PIN:'); if (p === o.delivery_pin) { await supabase.from('orders').update({ status: 'Delivered' }).eq('id', o.id); login(); } else alert('❌ Wrong PIN!'); }} style={{ display: 'block', width: '100%', marginTop: 8, padding: 8, background: '#111', color: '#FACC15', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>✅ Complete Delivery (Verify PIN)</button>}
+              </p>
+            );
+          })}
+        </section>
+      )}
+    </main>
   );
 }
