@@ -9,6 +9,7 @@ import HelpChat from '../components/HelpChat';
 import UserZone from '../components/UserZone';
 import HomeHub from '../components/HomeHub';
 import { BrandLogosSlide, ComingSoonSlide, ReelsGroupsSlide } from '../components/BrandSlides';
+import { ExtraSlides } from '../components/ExtraSlides';
 
 export default function HomePage() {
   const [tab, setTab] = useState('home');
@@ -65,15 +66,17 @@ export default function HomePage() {
     { icon: '🎮', label: '3. Gaming Zone', onClick: () => { setTab('home'); setSlide(2); } },
     { icon: '🎬', label: '4. Movie & Production', onClick: () => { setTab('home'); setSlide(3); } },
     { icon: '📸', label: '5. Reels & Groups', onClick: () => { setTab('home'); setSlide(4); } },
-    { icon: '🏪', label: 'Add Shop / Agent', href: '/vendor' },
-    { icon: '🛵', label: 'Delivery', href: '/delivery' }
+    { icon: '🏏', label: '6. Live Cricket & Sports', onClick: () => { setTab('home'); setSlide(5); } },
+    { icon: '✈️', label: '7. Travel Booking', onClick: () => { setTab('home'); setSlide(6); } },
+    { icon: '🎟️', label: '8. Cinema Tickets', onClick: () => { setTab('home'); setSlide(7); } },
+    { icon: '🏪', label: 'Add Shop / Agent', href: '/vendor' }
   ];
 
   const fb = { borderRadius: 12, padding: '8px 4px', fontWeight: 'bold', fontSize: 11, border: '1px solid #fff' };
   if (otp) return <OtpScreen onSuccess={(p) => { setPh(p); setOtp(false); load(p); }} onSkip={() => setOtp(false)} />;
 
   return (
-    <main onTouchStart={(e) => setTx(e.touches.clientX)} onTouchEnd={(e) => { const d = tx - e.changedTouches.clientX; if (tab === 'home' && d > 60 && slide < 4) setSlide(slide + 1); if (tab === 'home' && d < -60 && slide > 0) setSlide(slide - 1); }} style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FAFAFA', paddingBottom: 145 }}>
+    <main onTouchStart={(e) => setTx(e.touches.clientX)} onTouchEnd={(e) => { const d = tx - e.changedTouches.clientX; if (tab === 'home' && d > 60 && slide < 7) setSlide(slide + 1); if (tab === 'home' && d < -60 && slide > 0) setSlide(slide - 1); }} style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FAFAFA', paddingBottom: 145 }}>
       <SideDrawer open={menu} onClose={() => setMenu(false)} title="Govind" items={nav} />
       <HelpChat open={pop === 'help'} onClose={() => setPop('')} />
       {pop === 'sos' ? <section onClick={() => setPop('')} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 120, padding: 16 }}><p style={{ background: '#fff', padding: 14, borderRadius: 14 }}><b>🚨 Emergency</b> <button onClick={() => setPop('')} style={{ float: 'right' }}>✕</button><br /><br /><a href="tel:112">🚓 112</a> • <a href="tel:108">🚑 108</a> • <a href="tel:181">👩 181</a> • <a href="tel:1962">🐄 1962</a> • <a href="tel:1930">💻 1930</a></p></section> : null}
@@ -87,7 +90,8 @@ export default function HomePage() {
         {slide === 2 ? <ComingSoonSlide type="game" /> : null}
         {slide === 3 ? <ComingSoonSlide type="movie" /> : null}
         {slide === 4 ? <ReelsGroupsSlide wallet={prof.wallet_balance} onWatch={watchAd} onAff={() => { if (!ph) return alert('Login first'); navigator.clipboard.writeText('https://govind.shop' + ph); alert('✅ Link Copied!'); }} /> : null}
-        <p style={{ position: 'fixed', bottom: 88, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 7, zIndex: 46 }}>{['🏠', '📱', '🎮', '🎬', '📸'].map((ic, i) => <button key={i} onClick={() => setSlide(i)} style={{ width: slide === i ? 24 : 10, height: 10, borderRadius: 10, border: 'none', background: slide === i ? '#111' : '#CBD5E1' }} title={ic} />)}</p>
+        {slide >= 5 ? <ExtraSlides slide={slide} /> : null}
+        <p style={{ position: 'fixed', bottom: 88, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 5, zIndex: 46 }}>{['🏠', '📱', '🎮', '🎬', '📸', '🏏', '✈️', '🎟️'].map((ic, i) => <button key={i} onClick={() => setSlide(i)} style={{ width: slide === i ? 20 : 8, height: 8, borderRadius: 10, border: 'none', background: slide === i ? '#111' : '#CBD5E1' }} title={ic} />)}</p>
       </> : null}
       {tab === 'cats' ? <section style={{ padding: 12, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>{fCats.map((c) => <button key={c.id} onClick={() => { setCat(c.name_en); setTab('home'); setSlide(0); }} style={{ padding: 8, borderRadius: 10, border: '1px solid #ddd', background: '#fff' }}><span style={{ fontSize: 20, display: 'block' }}>{c.icon || '🛍️'}</span><b style={{ fontSize: 10 }}>{c.name_en}</b></button>)}</section> : null}
       {tab !== 'home' && tab !== 'cats' ? <UserZone tab={tab} userPhone={ph} prof={prof} setProf={setProf} orders={orders} reload={() => load(ph)} onLogin={() => setOtp(true)} onHome={() => setTab('home')} /> : null}
