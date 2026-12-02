@@ -27,9 +27,18 @@ export default function DeliveryPage() {
     return s.length >= 10 ? s.slice(0, 2) + 'XXXXXX' + s.slice(-2) : '98XXXXXX00';
   }
 
+  function shareGps(o) {
+    if (!navigator.geolocation) return alert('GPS not supported');
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      await supabase.from('orders').update({ status: 'Out for Delivery', rider_lat: String(pos.coords.latitude), rider_lng: String(pos.coords.longitude) }).eq('id', o.id);
+      alert('📡 Live GPS Location Shared with Customer!');
+      loadOrders();
+    }, () => alert('Allow Location permission'));
+  }
+
   async function completeDelivery(o) {
     const pin = prompt('Ask Customer for 4-Digit Delivery PIN:');
-    if (pin !== String(o.delivery_pin)) return alert('❌ Wrong PIN! Do not hand over order without correct PIN.');
+    if (pin !== String(o.delivery_pin)) return alert('❌ Wrong PIN!');
     await supabase.from('orders').update({ status: 'Delivered' }).eq('id', o.id);
     if (o.aff_phone) {
       const comm = Number((Number(o.price || 0) * 0.05).toFixed(2));
@@ -37,15 +46,14 @@ export default function DeliveryPage() {
       const nw = Number(((u ? Number(u.wallet_balance || 0) : 0) + comm).toFixed(2));
       await supabase.from('user_profiles').upsert({ phone: o.aff_phone, wallet_balance: nw });
     }
-    alert('✅ Order Delivered! Customer Privacy Protected.');
+    alert('✅ Order Delivered!');
     loadOrders();
   }
 
   async function join(e) {
     e.preventDefault();
     const { error } = await supabase.from('delivery_boys').insert([{ name: f.name, phone: f.phone, vehicle_type: f.vehicle_type, pincode: f.pincode, aadhaar_no: f.aadhaar, pan_no: f.pan, reg_fee: fee, payment_utr: f.utr, status: 'pending' }]);
-    if (error) setMsg('❌ ' + error.message);
-    else setMsg('✅ KYC Submitted! Admin will approve shortly.');
+    setMsg(error ? '❌ ' + error.message : '✅ KYC Submitted! Admin will approve shortly.');
   }
 
   const inp = { width: '100%', padding: 9, marginBottom: 7, borderRadius: 8, border: '1px solid #ccc', fontSize: 13, boxSizing: 'border-box' };
@@ -64,17 +72,18 @@ export default function DeliveryPage() {
       {tab === 'orders' ? (
         <section>
           <p style={{ background: '#EFF6FF', color: '#1E3A8A', padding: 8, borderRadius: 8, fontSize: 11, border: '1px solid #BFDBFE' }}>
-            🛡️ <b>Privacy Shield Active:</b> Customer mobile numbers are masked (`98XXXXXX49`) for 100% safety.
+            🛡️ <b>Privacy Shield Active:</b> Customer numbers are masked (`98XXXXXX49`).
           </p>
           {orders.map((o) => (
             <div key={o.id} style={{ background: '#fff', padding: 12, borderRadius: 12, marginBottom: 8, border: '1px solid #E5E7EB', fontSize: 12 }}>
-              <b>{o.item_title}</b> • Collect COD: <b>₹{o.price}</b>
+              <b>{o.item_title}</b> • COD: <b>₹{o.price}</b> • <span>{o.status}</span>
               <p style={{ margin: '4px 0', color: '#334155' }}>📍 {o.address}</p>
-              <p style={{ margin: '4px 0', color: '#0369A1', fontWeight: 'bold' }}>👤 Customer: {maskPhone(o.customer_phone)} (Number Masked)</p>
-              <p style={{ display: 'flex', gap: 6, margin: '8px 0 0' }}>
-                <a href={'https://google.com' + encodeURIComponent(o.address || '')} target="_blank" style={{ flex: 1, padding: 8, background: '#2563EB', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>🗺️ Navigate</a>
-                <span onClick={() => completeDelivery(o)} style={{ flex: 1, padding: 8, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', fontWeight: 'bold' }}>✅ Verify PIN &amp; Deliver</span>
+              <p style={{ margin: '4px 0', color: '#0369A1', fontWeight: 'bold' }}>👤 Customer: {maskPhone(o.customer_phone)}</p>
+              <p style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, margin: '8px 0 6px' }}>
+                <a href={'https://google.com' + encodeURIComponent(o.address || '')} target="_blank" style={{ padding: 7, background: '#2563EB', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>🗺️ Navigate</a>
+                <span onClick={() => shareGps(o)} style={{ padding: 7, background: '#0EA5E9', color: '#fff', borderRadius: 8, textAlign: 'center', fontWeight: 'bold' }}>📡 Share Live GPS</span>
               </p>
+              <span onClick={() => completeDelivery(o)} style={{ display: 'block', padding: 8, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', fontWeight: 'bold' }}>✅ Verify PIN &amp; Deliver</span>
             </div>
           ))}
         </section>
