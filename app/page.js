@@ -10,6 +10,7 @@ import UserZone from '../components/UserZone';
 import HomeHub from '../components/HomeHub';
 import { BrandLogosSlide, ComingSoonSlide } from '../components/BrandSlides';
 import ReelsAdHub from '../components/ReelsAdHub';
+import PollSlide from '../components/PollSlide';
 import { ExtraSlides } from '../components/ExtraSlides';
 import GovindBrandSlide from '../components/GovindBrandSlide';
 import { FloatingGoldOrb } from '../components/FuelGoldBox';
@@ -69,7 +70,7 @@ export default function HomePage() {
     { icon: '🏠', label: '1. Home Hub', onClick: () => { setTab('home'); setSlide(0); } },
     { icon: '📱', label: '2. Nearby Shops', onClick: () => { setTab('home'); setSlide(1); } },
     { icon: '📸', label: '3. Reels & Advertise', onClick: () => { setTab('home'); setSlide(2); } },
-    { icon: '🎮', label: '4. Gaming Zone', onClick: () => { setTab('home'); setSlide(3); } },
+    { icon: '🗳️', label: '4. CM & PM Opinion Poll', onClick: () => { setTab('home'); setSlide(3); } },
     { icon: '🎬', label: '5. Movie & Production', onClick: () => { setTab('home'); setSlide(4); } },
     { icon: '🏏', label: '6. Live Cricket & Sports', onClick: () => { setTab('home'); setSlide(5); } },
     { icon: '✈️', label: '7. Travel Booking', onClick: () => { setTab('home'); setSlide(6); } },
@@ -94,11 +95,11 @@ export default function HomePage() {
         {slide === 0 ? <HomeHub cat={cat} setCat={setCat} bank={bank} setBank={setBank} fCats={fCats} fShops={fShops} onAllCats={() => setTab('cats')} onGps={(p) => setCity(p)} /> : null}
         {slide === 1 ? <BrandLogosSlide shops={shops} city={city} /> : null}
         {slide === 2 ? <ReelsAdHub wallet={prof.wallet_balance} /> : null}
-        {slide === 3 ? <ComingSoonSlide type="game" /> : null}
+        {slide === 3 ? <PollSlide /> : null}
         {slide === 4 ? <ComingSoonSlide type="movie" /> : null}
         {slide >= 5 && slide <= 7 ? <ExtraSlides slide={slide} /> : null}
         {slide === 8 ? <GovindBrandSlide /> : null}
-        <p style={{ position: 'fixed', bottom: 88, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 4, zIndex: 46 }}>{['🏠', '📱', '📸', '🎮', '🎬', '🏏', '✈️', '🎟️', '👑'].map((ic, i) => <span key={i} onClick={() => setSlide(i)} style={{ width: slide === i ? 18 : 7, height: 7, borderRadius: 10, background: slide === i ? '#111' : '#CBD5E1' }} />)}</p>
+        <p style={{ position: 'fixed', bottom: 88, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 4, zIndex: 46 }}>{['🏠', '📱', '📸', '🗳️', '🎬', '🏏', '✈️', '🎟️', '👑'].map((ic, i) => <span key={i} onClick={() => setSlide(i)} style={{ width: slide === i ? 18 : 7, height: 7, borderRadius: 10, background: slide === i ? '#111' : '#CBD5E1' }} />)}</p>
       </> : null}
       {tab === 'cats' ? <section style={{ padding: 12, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>{fCats.map((c) => <div key={c.id} onClick={() => { setCat(c.name_en); setTab('home'); setSlide(0); }} style={{ padding: 8, borderRadius: 10, border: '1px solid #ddd', background: '#fff', textAlign: 'center' }}><span style={{ fontSize: 20, display: 'block' }}>{c.icon || '🛍️'}</span><b style={{ fontSize: 10 }}>{c.name_en}</b></div>)}</section> : null}
       {tab !== 'home' && tab !== 'cats' ? <UserZone tab={tab} userPhone={ph} prof={prof} setProf={setProf} orders={orders} reload={() => load(ph)} onLogin={() => setOtp(true)} onHome={() => setTab('home')} /> : null}
