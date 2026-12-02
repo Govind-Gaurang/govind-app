@@ -24,7 +24,7 @@ export default function HomeHub({ cat, setCat, bank, setBank, fCats, fShops, onA
     <section style={{ padding: 12 }}>
       <p style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, margin: '0 0 8px' }}>
         <a href="/vendor" style={{ background: '#FEF9C3', padding: 8, borderRadius: 12, textDecoration: 'none', color: '#111', fontSize: 12, fontWeight: 'bold' }}>🏪 Add Shop / Pump →</a>
-        <a href="/delivery" style={{ background: '#FEF9C3', padding: 8, borderRadius: 12, textDecoration: 'none', color: '#111', fontSize: 12, fontWeight: 'bold' }}>🛵 Delivery →</a>
+        <a href="/delivery" style={{ background: '#FEF9C3', padding: 8, borderRadius: 12, textDecoration: 'none', color: '#111', fontSize: 12, fontWeight: 'bold' }}>🛵 Delivery Partner →</a>
       </p>
       <div onClick={() => { setCat(cat === 'BANK' ? '' : 'BANK'); setBank(''); }} style={{ background: 'linear-gradient(135deg, #1E3A8A, #2563EB)', color: '#fff', padding: '13px 10px', borderRadius: 14, border: '2px solid #FACC15', marginBottom: 10, textAlign: 'center' }}>
         <b style={{ fontSize: 15, display: 'block' }}>🏦 BANKING SECTOR (ALL INDIA)</b>
