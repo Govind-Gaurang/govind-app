@@ -66,15 +66,21 @@ export default function ShopPage() {
     <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FAFAFA', padding: 12 }}>
       <header style={{ background: '#111', color: '#FACC15', padding: 14, borderRadius: 14, marginBottom: 10 }}>
         <a href="/" style={{ color: '#fff', textDecoration: 'none', fontSize: 12 }}>← Back</a>
-        <h3 style={{ margin: '6px 0 2px' }}>🏪 {shop.shop_name_en}</h3>
-        <small style={{ color: '#E2E8F0' }}>{shop.category_name} • {shop.area_text} ({shop.pincode})</small>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 8 }}>
+          {shop.agent_photo ? <img src={shop.agent_photo} alt="Verified Agent" style={{ width: 58, height: 58, borderRadius: '50%', objectFit: 'cover', border: '2px solid #22C55E' }} /> : null}
+          <div>
+            <h3 style={{ margin: 0 }}>🏪 {shop.shop_name_en}</h3>
+            <small style={{ color: '#E2E8F0', display: 'block' }}>{shop.category_name} • {shop.area_text} ({shop.pincode})</small>
+            {shop.license_no ? <span style={{ display: 'inline-block', marginTop: 4, background: '#16A34A', color: '#fff', padding: '2px 7px', borderRadius: 6, fontSize: 10, fontWeight: 'bold' }}>🛡️ Verified ID: {shop.license_no}</span> : null}
+          </div>
+        </div>
       </header>
       <section style={{ background: '#FEF9C3', border: '1.5px solid #EAB308', padding: 10, borderRadius: 12, marginBottom: 10 }}>
         <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 0 6px', fontSize: 11 }}>
-          <b>📍 Delivery Address (Confirm or Edit):</b>
+          <b>📍 Delivery / Visit Address (Confirm or Edit):</b>
           <span onClick={useLiveGps} style={{ background: '#2563EB', color: '#fff', borderRadius: 6, padding: '3px 7px', fontSize: 10, fontWeight: 'bold' }}>📡 Current GPS</span>
         </p>
-        <input placeholder="Enter or Edit Delivery Address (House, Area, City, Pincode) *" value={addr} onChange={(e) => setAddr(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid #CA8A04', fontSize: 12, boxSizing: 'border-box' }} />
+        <input placeholder="Enter or Edit Address (House, Area, City, Pincode) *" value={addr} onChange={(e) => setAddr(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid #CA8A04', fontSize: 12, boxSizing: 'border-box' }} />
       </section>
       {msg ? <p style={{ background: '#DCFCE7', color: '#166534', padding: 10, borderRadius: 10, fontWeight: 'bold', fontSize: 12 }}>{msg}</p> : null}
       {items.map((it) => {
@@ -86,7 +92,7 @@ export default function ShopPage() {
               <b style={{ color: '#16A34A' }}>₹{p}</b>
             </p>
             <p style={{ display: 'flex', gap: 6, margin: 0 }}>
-              <span onClick={() => orderNow(it)} style={{ flex: 1, padding: 8, background: '#16A34A', color: '#fff', borderRadius: 8, fontWeight: 'bold', fontSize: 12, textAlign: 'center' }}>Place Order (COD)</span>
+              <span onClick={() => orderNow(it)} style={{ flex: 1, padding: 8, background: '#16A34A', color: '#fff', borderRadius: 8, fontWeight: 'bold', fontSize: 12, textAlign: 'center' }}>Place Order / Book</span>
               {it.is_affiliate ? (
                 <span onClick={() => { const u = ph || prompt('Your Mobile for 5% Earn:'); if (u) { navigator.clipboard.writeText(window.location.origin + '/shop/' + (shop.slug || shop.id) + '?aff=' + u); alert('✅ Reel Affiliate Link Copied!'); } }} style={{ padding: '8px 10px', background: '#2563EB', color: '#fff', borderRadius: 8, fontSize: 11, fontWeight: 'bold' }}>🔗 Share &amp; Earn 5%</span>
               ) : null}
