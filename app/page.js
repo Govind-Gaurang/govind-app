@@ -65,7 +65,7 @@ export default function HomePage() {
   const fShops = shops.filter((s) => {
     const h = ((s.shop_name_en || '') + ' ' + (s.category_name || '') + ' ' + (s.extra_categories || '') + ' ' + (s.area_text || '') + ' ' + (s.pincode || '')).toLowerCase();
     const ok = !cat || (cat === 'BANK' ? /bank|mitra|aeps|csp|finance|loan/i.test(h) : cat === 'CER' ? /ceramic|tiles|sanitary|industries|marble|hardware/i.test(h) : h.includes(cat.toLowerCase()));
-    const bOk = !bank || h.includes(bank.split(' ').toLowerCase());
+    const bOk = !bank || h.includes(bank.split(' ')[0].toLowerCase());
     return ok && bOk && (!city || h.includes(city.toLowerCase())) && (!wds.length || wds.every((w) => h.includes(w)));
   });
 
@@ -85,7 +85,7 @@ export default function HomePage() {
   if (otp) return <OtpScreen onSuccess={(p) => { setPh(p); setOtp(false); load(p); }} onSkip={() => setOtp(false)} />;
 
   return (
-    <main onTouchStart={(e) => setTx(e.touches.clientX)} onTouchEnd={(e) => { const d = tx - e.changedTouches.clientX; if (tab === 'home' && d > 60 && slide < 7) setSlide(slide + 1); if (tab === 'home' && d < -60 && slide > 0) setSlide(slide - 1); }} style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FAFAFA', paddingBottom: 145 }}>
+    <main onTouchStart={(e) => setTx(e.touches[0].clientX)} onTouchEnd={(e) => { const d = tx - e.changedTouches[0].clientX; if (tab === 'home' && d > 45 && slide < 7) setSlide(slide + 1); if (tab === 'home' && d < -45 && slide > 0) setSlide(slide - 1); }} style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FAFAFA', paddingBottom: 145, touchAction: 'pan-y' }}>
       <SideDrawer open={menu} onClose={() => setMenu(false)} title="Govind" items={nav} />
       <HelpChat open={pop === 'help'} onClose={() => setPop('')} />
       {pop === 'sos' ? <section onClick={() => setPop('')} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 120, padding: 16 }}><p style={{ background: '#fff', padding: 14, borderRadius: 14 }}><b>🚨 Emergency</b> <span onClick={() => setPop('')} style={{ float: 'right' }}>✕</span><br /><br /><a href="tel:112">🚓 112</a> • <a href="tel:108">🚑 108</a> • <a href="tel:181">👩 181</a> • <a href="tel:1962">🐄 1962</a> • <a href="tel:1930">💻 1930</a></p></section> : null}
@@ -94,7 +94,7 @@ export default function HomePage() {
         <input placeholder='🔍 Search "milk kaliyabid", "barber bengaluru", "364002"...' value={q} onChange={(e) => { setQ(e.target.value); setCity(''); setSlide(0); }} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} />
       </header>
       {tab === 'home' ? <>
-        {slide === 0 ? <HomeHub cat={cat} setCat={setCat} bank={bank} setBank={setBank} fCats={fCats} fShops={fShops} onAllCats={() => setTab('cats')} /> : null}
+        {slide === 0 ? <HomeHub cat={cat} setCat={setCat} bank={bank} setBank={setBank} fCats={fCats} fShops={fShops} onAllCats={() => setTab('cats')} onGps={(p) => setCity(p)} /> : null}
         {slide === 1 ? <BrandLogosSlide shops={shops} city={city} /> : null}
         {slide === 2 ? <ComingSoonSlide type="game" /> : null}
         {slide === 3 ? <ComingSoonSlide type="movie" /> : null}
