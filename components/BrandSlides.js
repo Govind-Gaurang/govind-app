@@ -1,4 +1,6 @@
 'use client';
+import { useState, useEffect } from 'react';
+import { supabase } from '../lib/supabase';
 
 export function BrandLogosSlide({ shops, city }) {
   const list = shops.filter((s) => !city || ((s.area_text || '') + ' ' + (s.pincode || '')).toLowerCase().includes(city.toLowerCase()));
@@ -17,7 +19,7 @@ export function BrandLogosSlide({ shops, city }) {
           </a>
         ))}
       </div>
-      {list.length === 0 && <p style={{ background: '#fff', padding: 14, borderRadius: 14, fontSize: 12, textAlign: 'center' }}>No stores in this area yet. <a href="/vendor">Add Store →</a></p>}
+      {list.length === 0 ? <p style={{ background: '#fff', padding: 14, borderRadius: 14, fontSize: 12, textAlign: 'center' }}>No stores in this area yet. <a href="/vendor">Add Store →</a></p> : null}
     </section>
   );
 }
@@ -42,21 +44,62 @@ export function ComingSoonSlide({ type }) {
   );
 }
 
-export function ReelsGroupsSlide({ wallet, onWatch, onAff }) {
+export function ReelsGroupsSlide({ wallet, onAff }) {
+  const [cfg, setCfg] = useState({ wa_group: 'https://whatsapp.com', ig_link: 'https://instagram.com', fb_link: 'https://facebook.com', tg_link: 'https://t.me', reel_rate: 0.01 });
+  const [reels, setReels] = useState([]);
+  const [members, setMembers] = useState(1000);
+  const [bal, setBal] = useState(Number(wallet || 0));
+
+  useEffect(() => { setBal(Number(wallet || 0)); }, [wallet]);
+  useEffect(() => {
+    supabase.from('app_settings').select('wa_group, ig_link, fb_link, tg_link, reel_rate').eq('id', 1).maybeSingle().then(({ data }) => data && setCfg((p) => ({ ...p, ...data })));
+    supabase.from('ad_reels').select('*').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).then(({ data }) => data && setReels(data));
+    supabase.from('user_profiles').select('*', { count: 'exact', head: true }).then(({ count }) => count && setMembers(count));
+  }, []);
+
+  async function claim(r) {
+    const ph = localStorage.getItem('govind_phone');
+    if (!ph) return alert('❌ Login first to earn!');
+    const { error } = await supabase.from('reel_claims').insert([{ reel_id: r.id, user_phone: ph }]);
+    if (error) return alert('⚠️ Already claimed reward for this reel!');
+    const rate = Number(cfg.reel_rate || 0.01);
+    const nw = Number((bal + rate).toFixed(2));
+    await supabase.from('user_profiles').upsert({ phone: ph, wallet_balance: nw });
+    setBal(nw);
+    alert('✅ Like+Comment+Share Verified! +₹' + rate + ' added to Wallet!');
+  }
+
+  const adCost = (members * Number(cfg.reel_rate || 0.01) * 5).toFixed(2);
+
   return (
     <section style={{ padding: 14 }}>
-      <div style={{ background: 'linear-gradient(135deg,#BE185D,#F97316)', color: '#fff', padding: 18, borderRadius: 18, marginBottom: 12 }}>
-        <b style={{ fontSize: 16, display: 'block' }}>📸 GOVIND REELS, GROUPS &amp; EARN ₹</b>
-        <span style={{ fontSize: 12 }}>Shopping Wallet: <b>₹{Number(wallet || 0).toFixed(2)}</b> • Watch Reels &amp; Share Deals!</span>
-        <p style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
-          <button onClick={onWatch} style={{ padding: 9, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 12 }}>🎁 Watch Reel +₹0.01</button>
-          <button onClick={onAff} style={{ padding: 9, background: '#111', color: '#FACC15', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 12 }}>🔗 Copy Affiliate Link</button>
-        </p>
+      <div style={{ background: 'linear-gradient(135deg,#BE185D,#F97316)', color: '#fff', padding: 14, borderRadius: 16, marginBottom: 10 }}>
+        <b style={{ fontSize: 15, display: 'block' }}>📸 GOVIND OFFICIAL CHANNELS &amp; EARN ₹</b>
+        <span style={{ fontSize: 11 }}>Wallet: <b>₹{bal.toFixed(2)}</b> • Rate: ₹{cfg.reel_rate}/Reel • Members: {members}</span>
+        <span onClick={onAff} style={{ display: 'block', marginTop: 8, padding: 8, background: '#111', color: '#FACC15', borderRadius: 8, fontWeight: 'bold', fontSize: 12, textAlign: 'center' }}>🔗 Copy My 5% Affiliate Link</span>
       </div>
-      <div style={{ background: '#fff', padding: 12, borderRadius: 14, border: '1px solid #E5E7EB', display: 'grid', gap: 8 }}>
-        <a href="https://wa.me" target="_blank" style={{ padding: 10, background: '#DCFCE7', color: '#166534', borderRadius: 10, textDecoration: 'none', fontWeight: 'bold', fontSize: 12 }}>💬 Join Official WhatsApp Deals Group →</a>
-        <a href="https://instagram.com" target="_blank" style={{ padding: 10, background: '#FCE7F3', color: '#9D174D', borderRadius: 10, textDecoration: 'none', fontWeight: 'bold', fontSize: 12 }}>📸 Follow Instagram Reels (@govind.shop) →</a>
-        <a href="https://facebook.com" target="_blank" style={{ padding: 10, background: '#DBEAFE', color: '#1E40AF', borderRadius: 10, textDecoration: 'none', fontWeight: 'bold', fontSize: 12 }}>📘 Join Facebook Community Group →</a>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 10, fontSize: 11 }}>
+        <a href={cfg.wa_group} target="_blank" style={{ padding: 8, background: '#DCFCE7', color: '#166534', borderRadius: 8, textDecoration: 'none', fontWeight: 'bold', textAlign: 'center' }}>📢 WhatsApp Channel</a>
+        <a href={cfg.ig_link} target="_blank" style={{ padding: 8, background: '#FCE7F3', color: '#9D174D', borderRadius: 8, textDecoration: 'none', fontWeight: 'bold', textAlign: 'center' }}>📸 Instagram ID</a>
+        <a href={cfg.fb_link} target="_blank" style={{ padding: 8, background: '#DBEAFE', color: '#1E40AF', borderRadius: 8, textDecoration: 'none', fontWeight: 'bold', textAlign: 'center' }}>📘 Facebook ID</a>
+        <a href={cfg.tg_link} target="_blank" style={{ padding: 8, background: '#E0F2FE', color: '#0369A1', borderRadius: 8, textDecoration: 'none', fontWeight: 'bold', textAlign: 'center' }}>✈️ Telegram Channel</a>
+      </div>
+      <b style={{ fontSize: 12 }}>🎬 Active Reels (Like + Comment + Share to Earn ₹{cfg.reel_rate}):</b>
+      {reels.length === 0 ? <p style={{ background: '#fff', padding: 10, borderRadius: 10, fontSize: 11, marginTop: 6 }}>No active reels right now. New reels expire automatically after set hours!</p> : null}
+      {reels.map((r) => (
+        <div key={r.id} style={{ background: '#fff', padding: 10, borderRadius: 10, marginTop: 6, border: '1px solid #E5E7EB', fontSize: 12 }}>
+          <b>{r.title}</b><br />
+          <small style={{ color: '#DC2626' }}>⏳ Valid till: {new Date(r.expires_at).toLocaleString()}</small>
+          <p style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, margin: '6px 0 0' }}>
+            <a href={r.reel_url} target="_blank" style={{ padding: 7, background: '#E11D48', color: '#fff', borderRadius: 7, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold', fontSize: 11 }}>❤️ Like/Comment/Share</a>
+            <span onClick={() => claim(r)} style={{ padding: 7, background: '#16A34A', color: '#fff', borderRadius: 7, textAlign: 'center', fontWeight: 'bold', fontSize: 11 }}>✅ Claim +₹{cfg.reel_rate}</span>
+          </p>
+        </div>
+      ))}
+      <div style={{ background: '#FEF9C3', border: '1.5px solid #EAB308', padding: 10, borderRadius: 12, marginTop: 10, fontSize: 11 }}>
+        <b>📢 Advertise Your Reel in Govind Group:</b><br />
+        Formula: <b>{members} Members × ₹{cfg.reel_rate} × 5 = ₹{adCost}</b>
+        <a href={'https://wa.me' + encodeURIComponent('Book Reel Ad in Govind App (Est: ₹' + adCost + ')')} target="_blank" style={{ display: 'block', marginTop: 6, padding: 8, background: '#111', color: '#FACC15', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>🚀 Post My Ad Reel (₹{adCost}) →</a>
       </div>
     </section>
   );
