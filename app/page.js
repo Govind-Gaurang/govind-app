@@ -11,6 +11,7 @@ import HomeHub from '../components/HomeHub';
 import { BrandLogosSlide, ComingSoonSlide, ReelsGroupsSlide } from '../components/BrandSlides';
 import { ExtraSlides } from '../components/ExtraSlides';
 import GovindBrandSlide from '../components/GovindBrandSlide';
+import { FloatingGoldOrb } from '../components/FuelGoldBox';
 
 export default function HomePage() {
   const [tab, setTab] = useState('home');
@@ -100,6 +101,7 @@ export default function HomePage() {
       </> : null}
       {tab === 'cats' ? <section style={{ padding: 12, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>{fCats.map((c) => <div key={c.id} onClick={() => { setCat(c.name_en); setTab('home'); setSlide(0); }} style={{ padding: 8, borderRadius: 10, border: '1px solid #ddd', background: '#fff', textAlign: 'center' }}><span style={{ fontSize: 20, display: 'block' }}>{c.icon || '🛍️'}</span><b style={{ fontSize: 10 }}>{c.name_en}</b></div>)}</section> : null}
       {tab !== 'home' && tab !== 'cats' ? <UserZone tab={tab} userPhone={ph} prof={prof} setProf={setProf} orders={orders} reload={() => load(ph)} onLogin={() => setOtp(true)} onHome={() => setTab('home')} /> : null}
+      <FloatingGoldOrb userPhone={ph} />
       <p style={{ position: 'fixed', bottom: 52, left: 0, right: 0, maxWidth: 480, margin: '0 auto', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 5, padding: '5px 8px', zIndex: 45, textAlign: 'center' }}><span onClick={() => { setCat(cat === 'CER' ? '' : 'CER'); setTab('home'); setSlide(0); }} style={{ ...fb, background: '#1E293B', color: '#FACC15' }}>🧱 Ceramic</span><span onClick={() => { setTab('home'); setSlide(4); }} style={{ ...fb, background: '#16A34A', color: '#fff' }}>🎬 Earn/Ads</span><span onClick={() => setPop('sos')} style={{ ...fb, background: '#DC2626', color: '#fff' }}>🚨 SOS</span></p>
       <BottomBar tab={tab} setTab={setTab} cartCount={0} />
     </main>
