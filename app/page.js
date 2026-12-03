@@ -56,15 +56,15 @@ export default function HomePage() {
   });
 
   const nav = [
-    { icon: '🏠', label: '1. Home', onClick: () => { setTab('home'); setSlide(0); } },
-    { icon: '🛒', label: '2. ગુજરી & Shops', onClick: () => { setTab('home'); setSlide(1); } },
-    { icon: '📸', label: '3. Reels', onClick: () => { setTab('home'); setSlide(2); } },
-    { icon: '🗳️', label: '4. Poll', onClick: () => { setTab('home'); setSlide(3); } },
-    { icon: '🎓', label: '5. Edu/Skill', onClick: () => { setTab('home'); setSlide(4); } },
-    { icon: '🏏', label: '6. Cricket', onClick: () => { setTab('home'); setSlide(5); } },
-    { icon: '📦', label: '7. B2B Store', onClick: () => { setTab('home'); setSlide(6); } },
-    { icon: '✈️', label: 'Travels Desk', onClick: () => { setTab('home'); setSlide(7); } },
-    { icon: '👑', label: '9. Brands', onClick: () => { setTab('home'); setSlide(8); } }
+    { icon: '🏠', label: '1. Home Hub', onClick: () => { setTab('home'); setSlide(0); } },
+    { icon: '🛒', label: '2. Gujari & Shops', onClick: () => { setTab('home'); setSlide(1); } },
+    { icon: '🏦', label: 'Govind Bank, Pay, Loan & Fuel', href: '/bank' },
+    { icon: '🤝', label: 'Govind Partner & Career', href: '/partner' },
+    { icon: '📦', label: '7. B2B Brand Store', onClick: () => { setTab('home'); setSlide(6); } },
+    { icon: '✈️', label: '8. Travels Desk', onClick: () => { setTab('home'); setSlide(7); } },
+    { icon: '🎓', label: '5. Edu & Mock Test (₹5)', href: '/mocktest' },
+    { icon: '🗳️', label: '4. Live CM/PM Poll', onClick: () => { setTab('home'); setSlide(3); } },
+    { icon: '👑', label: '9. Govind Brands', onClick: () => { setTab('home'); setSlide(8); } }
   ];
 
   const isHome0 = tab === 'home' && slide === 0;
