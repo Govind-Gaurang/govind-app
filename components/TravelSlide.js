@@ -7,8 +7,8 @@ import HotelPanel from './HotelPanel';
 import TravelTrackCancel from './TravelTrackCancel';
 
 const BUSES = [
-  { id: 'BITLA-1', src: 'Bitla GDS', name: 'Govind Partner: Royal Volvo AC Sleeper', time: '10:30 PM → 05:45 AM', base: 610, booked:, ladies: [3, 4, 15, 16] },
-  { id: 'MANTIS-2', src: 'Mantis GDS', name: 'Govind Partner: Express AC Seater', time: '07:15 AM → 02:30 PM', base: 410, booked:, ladies: [2, 7, 10] }
+  { id: 'BITLA-1', src: 'Bitla GDS', name: 'Govind Partner: Royal Volvo AC Sleeper', time: '10:30 PM → 05:45 AM', base: 610, booked: '2,5,8,11,14,19'.split(',').map(Number), ladies: '3,4,15,16'.split(',').map(Number) },
+  { id: 'MANTIS-2', src: 'Mantis GDS', name: 'Govind Partner: Express AC Seater', time: '07:15 AM → 02:30 PM', base: 410, booked: '1,4,6,9,12,15,17,20'.split(',').map(Number), ladies: '2,7,10'.split(',').map(Number) }
 ];
 
 const CARS = [
