@@ -10,13 +10,15 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }
 
   return (
     <section style={{ padding: 12 }}>
-      <div style={{ background: 'linear-gradient(135deg,#0F172A,#1E3A8A)', color: '#FACC15', padding: 11, borderRadius: 14, border: '2px solid #FACC15', marginBottom: 8 }}>
-        <a href="/bank?t=bank" style={{ display: 'block', background: '#16A34A', color: '#fff', padding: '7px 8px', borderRadius: 9, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold', fontSize: 12, marginBottom: 7 }}>🏦 Open 0% Govind Bank A/C &amp; ATM Card →</a>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5, textAlign: 'center' }}>
-          <a href="/bank?t=pay" style={{ background: '#1E293B', color: '#fff', padding: '7px 2px', borderRadius: 9, textDecoration: 'none', border: '1px solid #38BDF8' }}><span style={{ fontSize: 16, display: 'block' }}>📷</span><b style={{ fontSize: 9.5 }}>Scan &amp; Pay</b></a>
-          <a href="/bank?t=pay" style={{ background: '#1E293B', color: '#fff', padding: '7px 2px', borderRadius: 9, textDecoration: 'none', border: '1px solid #38BDF8' }}><span style={{ fontSize: 16, display: 'block' }}>💸</span><b style={{ fontSize: 9.5 }}>Send / Bills</b></a>
-          <a href="/bank?t=bank" style={{ background: '#1E293B', color: '#FACC15', padding: '7px 2px', borderRadius: 9, textDecoration: 'none', border: '1px solid #FACC15' }}><span style={{ fontSize: 16, display: 'block' }}>🏦</span><b style={{ fontSize: 9.5 }}>My Bank A/C</b></a>
-          <a href="/bank?t=loan" style={{ background: '#1E293B', color: '#4ADE80', padding: '7px 2px', borderRadius: 9, textDecoration: 'none', border: '1px solid #4ADE80' }}><span style={{ fontSize: 16, display: 'block' }}>💰</span><b style={{ fontSize: 9.5 }}>Agent &amp; Loan</b></a>
+      <style>{`@keyframes ltr { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }`}</style>
+      <div style={{ background: 'linear-gradient(135deg,#0F172A,#1E3A8A)', color: '#FACC15', padding: 11, borderRadius: 14, border: '2px solid #FACC15', marginBottom: 8, overflow: 'hidden' }}>
+        <b style={{ fontSize: 12.5, display: 'block', textAlign: 'center', marginBottom: 7 }}>🏦 GOVIND BANK — 0% SAVING ACCOUNT</b>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7, textAlign: 'center', marginBottom: 7 }}>
+          <a href="/bank?t=bank" style={{ background: '#16A34A', color: '#fff', padding: 10, borderRadius: 10, textDecoration: 'none', border: '1.5px solid #86EFAC' }}><span style={{ fontSize: 18, display: 'block' }}>🏦</span><b style={{ fontSize: 11.5 }}>My Bank A/C</b></a>
+          <a href="/pay" style={{ background: '#0284C7', color: '#fff', padding: 10, borderRadius: 10, textDecoration: 'none', border: '1.5px solid #7DD3FC' }}><span style={{ fontSize: 18, display: 'block' }}>💳</span><b style={{ fontSize: 11.5 }}>Govind Pay</b></a>
+        </div>
+        <div style={{ background: '#1E293B', padding: '4px 0', borderRadius: 6, overflow: 'hidden', whiteSpace: 'nowrap' }}>
+          <span style={{ display: 'inline-block', fontSize: 10.5, color: '#FEF08A', fontWeight: 'bold', animation: 'ltr 12s linear infinite' }}>🏠 अब घर बैठे GOVIND BANK में Cash Deposit या Cash Withdrawal करें — 0% Balance के साथ! 💵</span>
         </div>
       </div>
 
