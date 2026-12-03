@@ -1,10 +1,12 @@
 'use client';
 import { useState } from 'react';
+import { supabase } from '../lib/supabase';
 
 export default function SeatPicker({ bus, from, to, dt, onBack }) {
   const [seats, setSeats] = useState([]);
   const [gender, setGender] = useState('Male');
   const [pax, setPax] = useState('');
+  const [ticket, setTicket] = useState(null);
 
   function pick(n, isLady) {
     if (isLady && gender !== 'Female') return alert('🩷 Ladies Seat! Select Female to book.');
@@ -12,7 +14,28 @@ export default function SeatPicker({ bus, from, to, dt, onBack }) {
     setSeats((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n]));
   }
 
-  const msg = encodeURIComponent(`🎫 GOVIND E-TICKET (${bus.src}):\n${bus.name}\nRoute: ${from} → ${to}\nDate: ${dt || 'Today'}\nPassenger: ${pax} (${gender})\nSeats (${seats.length}/6): ${seats.join(', ')}\nTotal: ₹${seats.length * bus.fare}\nUPI: paytm.s4p7cwf@pty`);
+  async function issueTicket() {
+    if (!pax.trim()) return alert('❌ Enter Passenger Name!');
+    const pnr = 'GVND-' + Math.floor(100000 + Math.random() * 900000);
+    const total = seats.length * bus.fare;
+    const row = { pnr, mode: 'Bus/Travel', service_name: bus.name, route_info: `${from} → ${to}`, travel_date: dt || 'Today', pax_name: `${pax} (${gender})`, seats_info: seats.join(', '), amount: total, status: 'CONFIRMED' };
+    await supabase.from('travel_bookings').insert([row]);
+    setTicket(row);
+  }
+
+  if (ticket) {
+    return (
+      <div style={{ background: '#DCFCE7', border: '2px solid #16A34A', borderRadius: 12, padding: 12, fontSize: 12 }}>
+        <b style={{ fontSize: 15, color: '#14532D' }}>✅ GOVIND E-TICKET ISSUED!</b><br />
+        <span style={{ background: '#111', color: '#FACC15', padding: '3px 8px', borderRadius: 6, fontWeight: 'bold', display: 'inline-block', margin: '6px 0' }}>PNR: {ticket.pnr}</span><br />
+        <b>Service:</b> {ticket.service_name}<br />
+        <b>Route:</b> {ticket.route_info} ({ticket.travel_date})<br />
+        <b>Passenger:</b> {ticket.pax_name} | <b>Seats:</b> {ticket.seats_info}<br />
+        <b>Total Fare:</b> ₹{ticket.amount} (Paytm: <code>paytm.s4p7cwf@pty</code>)<br />
+        <a href={'https://wa.me' + encodeURIComponent(`🎫 GOVIND E-TICKET\nPNR: ${ticket.pnr}\n${ticket.service_name}\n${ticket.route_info}\nPax: ${ticket.pax_name}\nSeats: ${ticket.seats_info}\nAmount: ₹${ticket.amount}`)} target="_blank" style={{ display: 'block', marginTop: 8, padding: 9, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>📲 Send E-Ticket on WhatsApp →</a>
+      </div>
+    );
+  }
 
   return (
     <div style={{ background: '#fff', border: '2px solid #16A34A', borderRadius: 12, padding: 10, fontSize: 12 }}>
@@ -28,7 +51,7 @@ export default function SeatPicker({ bus, from, to, dt, onBack }) {
         })}
       </div>
       <input placeholder="Passenger Full Name (As per ID) *" value={pax} onChange={(e) => setPax(e.target.value)} style={{ width: '100%', padding: 8, marginBottom: 6, borderRadius: 8, border: '1px solid #CBD5E1', boxSizing: 'border-box' }} />
-      {seats.length > 0 ? <a href={'https://wa.me' + msg} target="_blank" style={{ display: 'block', padding: 10, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>✅ Confirm &amp; Pay ₹{seats.length * bus.fare} (Get Ticket) →</a> : null}
+      {seats.length > 0 ? <button onClick={issueTicket} style={{ width: '100%', padding: 10, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>✅ Generate E-Ticket &amp; PNR (₹{seats.length * bus.fare}) →</button> : null}
     </div>
   );
 }
