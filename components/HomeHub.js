@@ -43,7 +43,7 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }
         </div>
       ))}
 
-      <a href="/bank" style={{ display: 'block', background: 'linear-gradient(135deg,#9A3412,#EA580C)', color: '#fff', padding: 11, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginTop: 6 }}>
+      <a href="/bank?t=fuel" style={{ display: 'block', background: 'linear-gradient(135deg,#9A3412,#EA580C)', color: '#fff', padding: 11, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginTop: 6 }}>
         <b style={{ fontSize: 13, display: 'block' }}>⛽ GOVIND PETROLEUM &amp; DIESEL SOS</b>
         <small style={{ fontSize: 10, color: '#FEF08A' }}>24×7 Emergency Road Rescue &amp; Home Fuel Delivery →</small>
       </a>
