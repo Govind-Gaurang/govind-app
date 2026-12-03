@@ -57,17 +57,17 @@ export default function HomePage() {
 
   const nav = [
     { icon: '🏠', label: '1. Home', onClick: () => { setTab('home'); setSlide(0); } },
-    { icon: '📱', label: '2. Shops', onClick: () => { setTab('home'); setSlide(1); } },
+    { icon: '🛒', label: '2. ગુજરી & Shops', onClick: () => { setTab('home'); setSlide(1); } },
     { icon: '📸', label: '3. Reels', onClick: () => { setTab('home'); setSlide(2); } },
     { icon: '🗳️', label: '4. Poll', onClick: () => { setTab('home'); setSlide(3); } },
     { icon: '🎓', label: '5. Edu/Skill', onClick: () => { setTab('home'); setSlide(4); } },
     { icon: '🏏', label: '6. Cricket', onClick: () => { setTab('home'); setSlide(5); } },
-    { icon: '✈️', label: '7. Travel', onClick: () => { setTab('home'); setSlide(6); } },
-    { icon: '🎟️', label: '8. Cinema', onClick: () => { setTab('home'); setSlide(7); } },
+    { icon: '📦', label: '7. B2B Store', onClick: () => { setTab('home'); setSlide(6); } },
+    { icon: '✈️', label: 'Travels Desk', onClick: () => { setTab('home'); setSlide(7); } },
     { icon: '👑', label: '9. Brands', onClick: () => { setTab('home'); setSlide(8); } }
   ];
 
-  const isShop = tab === 'home' && (slide === 0 || slide === 1);
+  const isHome0 = tab === 'home' && slide === 0;
   if (otp) return <OtpScreen onSuccess={(p) => { setPh(p); setOtp(false); load(p); }} onSkip={() => setOtp(false)} />;
 
   return (
@@ -76,8 +76,8 @@ export default function HomePage() {
       <HelpChat open={pop === 'help'} onClose={() => setPop('')} />
       {pop === 'sos' ? <section onClick={() => setPop('')} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 120, padding: 16 }}><p style={{ background: '#fff', padding: 14, borderRadius: 14 }}><b>🚨 SOS:</b> <a href="tel:112">112</a> • <a href="tel:108">108</a> • <a href="tel:1962">1962</a></p></section> : null}
       <header style={{ background: '#FACC15', padding: 12, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }}>
-        <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: isShop ? '0 0 6px' : 0 }}><span style={{ display: 'flex', gap: 4, alignItems: 'center' }}><span onClick={() => setMenu(true)} style={{ background: '#111', color: '#fff', borderRadius: 8, padding: '4px 8px' }}>☰</span><GovindLogo size={24} /><span onClick={liveGps} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 6px', fontSize: 10 }}>📍 {city || 'GPS'}</span></span><span style={{ display: 'flex', gap: 4 }}><span onClick={() => { setTab('home'); setSlide(2); }} style={{ background: '#16A34A', color: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>💰 ₹{Number(prof.wallet_balance || 0).toFixed(2)}</span><span onClick={() => setPop('help')} style={{ background: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>🎧 Help</span></span></p>
-        {isShop ? <input placeholder='🔍 Search milk, barber, pincode...' value={q} onChange={(e) => { setQ(e.target.value); setCity(''); setSlide(0); }} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} /> : null}
+        <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: isHome0 ? '0 0 6px' : 0 }}><span style={{ display: 'flex', gap: 4, alignItems: 'center' }}><span onClick={() => setMenu(true)} style={{ background: '#111', color: '#fff', borderRadius: 8, padding: '4px 8px' }}>☰</span><GovindLogo size={24} /><span onClick={liveGps} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 6px', fontSize: 10 }}>📍 {city || 'GPS'}</span></span><span style={{ display: 'flex', gap: 4 }}><span onClick={() => { setTab('home'); setSlide(2); }} style={{ background: '#16A34A', color: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>💰 ₹{Number(prof.wallet_balance || 0).toFixed(2)}</span><span onClick={() => setPop('help')} style={{ background: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>🎧 Help</span></span></p>
+        {isHome0 ? <input placeholder='🔍 Search milk, barber, pincode...' value={q} onChange={(e) => { setQ(e.target.value); setCity(''); }} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} /> : null}
       </header>
       {tab === 'home' ? <SlideRouter slide={slide} setSlide={setSlide} cat={cat} setCat={setCat} bank={bank} setBank={setBank} fCats={fCats} fShops={fShops} shops={shops} city={city} onAllCats={() => setTab('cats')} onGps={(p) => setCity(p)} wallet={prof.wallet_balance} ph={ph} onCer={() => { setCat(cat === 'CER' ? '' : 'CER'); setSlide(0); }} onSos={() => setPop('sos')} /> : null}
       {tab === 'cats' ? <section style={{ padding: 12, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>{fCats.map((c) => <div key={c.id} onClick={() => { setCat(c.name_en); setTab('home'); setSlide(0); }} style={{ padding: 8, borderRadius: 10, border: '1px solid #ddd', background: '#fff', textAlign: 'center' }}><span style={{ fontSize: 20, display: 'block' }}>{c.icon || '🛍️'}</span><b style={{ fontSize: 10 }}>{c.name_en}</b></div>)}</section> : null}
