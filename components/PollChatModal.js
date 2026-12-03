@@ -13,7 +13,7 @@ export default function PollChatModal({ open, onClose }) {
   useEffect(() => {
     if (!open) return;
     load();
-    const t = setInterval(load, 4000);
+    const t = setInterval(load, 3000);
     return () => clearInterval(t);
   }, [open]);
 
@@ -21,7 +21,7 @@ export default function PollChatModal({ open, onClose }) {
 
   async function load() {
     const { data: c } = await supabase.from('support_chats').select('*').eq('user_phone', 'POLL_CHAT').order('created_at', { ascending: false }).limit(50);
-    if (c) setChat(c.reverse());
+    if (c && c.length) setChat(c.reverse());
     const { data: r } = await supabase.from('ad_reels').select('*').eq('status', 'approved').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(3);
     if (r) setAds(r);
   }
@@ -30,8 +30,10 @@ export default function PollChatModal({ open, onClose }) {
     e.preventDefault();
     if (!msg.trim()) return;
     const ph = localStorage.getItem('govind_phone') || 'Citizen';
-    await supabase.from('support_chats').insert([{ user_phone: 'POLL_CHAT', sender: ph.slice(-4), message: msg.trim() }]);
+    const txt = msg.trim();
     setMsg('');
+    setChat((prev) => [...prev, { id: Date.now(), sender: ph.slice(-4), message: txt }]);
+    await supabase.from('support_chats').insert([{ user_phone: 'POLL_CHAT', sender: ph.slice(-4), message: txt }]);
     load();
   }
 
