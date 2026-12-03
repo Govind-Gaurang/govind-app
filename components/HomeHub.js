@@ -11,11 +11,11 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }
   return (
     <section style={{ padding: 12 }}>
       <div style={{ background: 'linear-gradient(135deg,#0F172A,#1E3A8A)', color: '#FACC15', padding: 11, borderRadius: 14, border: '2px solid #FACC15', marginBottom: 8 }}>
-        <b style={{ fontSize: 13, display: 'block', textAlign: 'center', marginBottom: 7 }}>🏦 GOVIND BANK &amp; GOVIND PAY (ALL INDIA)</b>
+        <a href="/bank?t=bank" style={{ display: 'block', background: '#16A34A', color: '#fff', padding: '7px 8px', borderRadius: 9, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold', fontSize: 12, marginBottom: 7 }}>🏦 Open 0% Govind Bank A/C &amp; ATM Card →</a>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5, textAlign: 'center' }}>
           <a href="/bank?t=pay" style={{ background: '#1E293B', color: '#fff', padding: '7px 2px', borderRadius: 9, textDecoration: 'none', border: '1px solid #38BDF8' }}><span style={{ fontSize: 16, display: 'block' }}>📷</span><b style={{ fontSize: 9.5 }}>Scan &amp; Pay</b></a>
           <a href="/bank?t=pay" style={{ background: '#1E293B', color: '#fff', padding: '7px 2px', borderRadius: 9, textDecoration: 'none', border: '1px solid #38BDF8' }}><span style={{ fontSize: 16, display: 'block' }}>💸</span><b style={{ fontSize: 9.5 }}>Send / Bills</b></a>
-          <a href="/bank?t=bank" style={{ background: '#1E293B', color: '#FACC15', padding: '7px 2px', borderRadius: 9, textDecoration: 'none', border: '1px solid #FACC15' }}><span style={{ fontSize: 16, display: 'block' }}>💳</span><b style={{ fontSize: 9.5 }}>Bank &amp; ATM</b></a>
+          <a href="/bank?t=bank" style={{ background: '#1E293B', color: '#FACC15', padding: '7px 2px', borderRadius: 9, textDecoration: 'none', border: '1px solid #FACC15' }}><span style={{ fontSize: 16, display: 'block' }}>🏦</span><b style={{ fontSize: 9.5 }}>My Bank A/C</b></a>
           <a href="/bank?t=loan" style={{ background: '#1E293B', color: '#4ADE80', padding: '7px 2px', borderRadius: 9, textDecoration: 'none', border: '1px solid #4ADE80' }}><span style={{ fontSize: 16, display: 'block' }}>💰</span><b style={{ fontSize: 9.5 }}>Agent &amp; Loan</b></a>
         </div>
       </div>
