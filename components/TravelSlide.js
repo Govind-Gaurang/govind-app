@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { INDIA_STATIONS } from './IndiaCitiesData';
 import SeatPicker from './SeatPicker';
+import HotelPanel from './HotelPanel';
 
 const BUSES = [
   { id: 'BITLA-1', src: 'Bitla GDS', name: 'Govind Partner: Royal Volvo AC Sleeper', time: '10:30 PM → 05:45 AM', base: 610, booked:, ladies: [3, 4, 15, 16] },
@@ -40,7 +41,7 @@ export default function TravelSlide() {
     <section style={{ padding: 12, paddingBottom: 75 }}>
       <div style={{ background: 'linear-gradient(135deg,#0F172A,#1E3A8A)', color: '#FACC15', padding: 12, borderRadius: 16, marginBottom: 8, border: '2px solid #FACC15', textAlign: 'center' }}>
         <b style={{ fontSize: 14, display: 'block' }}>✈️ GOVIND TRAVELS &amp; E-TICKET DESK</b>
-        <span style={{ fontSize: 10, color: '#CBD5E1' }}>Universal GDS (Bitla • Mantis • TBO) • Max 6 Seats/Booking</span>
+        <span style={{ fontSize: 10, color: '#CBD5E1' }}>Universal GDS (Bitla • Mantis • TBO) • <a href="/admin" style={{ color: '#FACC15' }}>Admin API Setup →</a></span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5, marginBottom: 8 }}>
         {[['book', '🎫 Booking'], ['pnr', '📍 Track Ticket'], ['cancel', '❌ Cancellation']].map(([k, l]) => (
@@ -60,12 +61,14 @@ export default function TravelSlide() {
               <h3 style={{ margin: '10px 0 4px', color: '#1E3A8A', fontSize: 16 }}>🚆 GOVIND RAILWAYS E-TICKET</h3>
               <p style={{ margin: 0, fontSize: 11.5 }}>Authorized Railway Ticket Booking is launching soon on Govind.shop!</p>
             </div>
+          ) : mode === '🏨 Hotel' ? (
+            <HotelPanel markup={markup} />
           ) : (
             <>
               <div style={{ background: '#fff', border: '1.5px solid #1E3A8A', borderRadius: 12, padding: 10, marginBottom: 10, fontSize: 12 }}>
                 <input placeholder="From City (Type 2 letters: Mu, Bh, Su) *" value={from} onChange={(e) => { setFrom(e.target.value); setSearched(false); }} style={inp} />
                 {fList.map((c) => <div key={c} onClick={() => setFrom(c)} style={{ background: '#FEF9C3', padding: '5px 8px', fontSize: 11, borderBottom: '1px solid #EAB308', fontWeight: 'bold' }}>📍 {c}</div>)}
-                <input placeholder="To / Hotel City *" value={to} onChange={(e) => { setTo(e.target.value); setSearched(false); }} style={{ ...inp, marginTop: 4 }} />
+                <input placeholder="To City (Type 2 letters: Mu, Ah, De) *" value={to} onChange={(e) => { setTo(e.target.value); setSearched(false); }} style={{ ...inp, marginTop: 4 }} />
                 {tList.map((c) => <div key={c} onClick={() => setTo(c)} style={{ background: '#FEF9C3', padding: '5px 8px', fontSize: 11, borderBottom: '1px solid #EAB308', fontWeight: 'bold' }}>📍 {c}</div>)}
                 <input type="date" value={dt} onChange={(e) => setDt(e.target.value)} style={{ ...inp, marginTop: 4 }} />
                 <button onClick={() => { setSearched(true); setSelBus(null); }} style={{ width: '100%', padding: 10, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 12.5 }}>🔍 Search {mode} Availability →</button>
