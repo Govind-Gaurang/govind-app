@@ -1,47 +1,52 @@
 'use client';
-import { useState } from 'react';
-import BankHub from './BankHub';
-import FuelGoldBox from './FuelGoldBox';
 
-export default function HomeHub({ cat, setCat, bank, setBank, fCats, fShops, onAllCats, onGps }) {
-  const [gps, setGps] = useState('');
-  const [wait, setWait] = useState(false);
-
-  function findMe() {
-    if (!navigator.geolocation) return alert('GPS not supported');
-    setWait(true);
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      const d = await (await fetch(`https://openstreetmap.org{pos.coords.latitude}&lon=${pos.coords.longitude}`)).json();
-      const a = d.address || {};
-      const pin = a.postcode || '';
-      const area = a.suburb || a.neighbourhood || a.village || a.city || '';
-      setWait(false);
-      if (pin) { setGps((area ? area + ' • ' : '') + pin); if (onGps) onGps(pin); }
-    }, () => { setWait(false); alert('Allow Location permission'); });
+export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }) {
+  function detect() {
+    navigator.geolocation?.getCurrentPosition(async (p) => {
+      const d = await (await fetch(`https://openstreetmap.org{p.coords.latitude}&lon=${p.coords.longitude}`)).json();
+      if (d.address?.postcode) onGps(d.address.postcode);
+    });
   }
 
   return (
     <section style={{ padding: 12 }}>
-      <p style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, margin: '0 0 8px' }}>
-        <a href="/vendor" style={{ background: '#FEF9C3', padding: 8, borderRadius: 12, textDecoration: 'none', color: '#111', fontSize: 12, fontWeight: 'bold' }}>🏪 Add Shop / Pump →</a>
-        <a href="/delivery" style={{ background: '#FEF9C3', padding: 8, borderRadius: 12, textDecoration: 'none', color: '#111', fontSize: 12, fontWeight: 'bold' }}>🛵 Delivery Partner →</a>
+      <p style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, margin: '0 0 8px' }}>
+        <a href="/vendor" style={{ background: '#FEF9C3', border: '1px solid #EAB308', padding: 9, borderRadius: 10, textAlign: 'center', fontWeight: 'bold', fontSize: 11, textDecoration: 'none', color: '#111' }}>🏪 Add Shop / Pump →</a>
+        <a href="/partner" style={{ background: '#FEF9C3', border: '1px solid #EAB308', padding: 9, borderRadius: 10, textAlign: 'center', fontWeight: 'bold', fontSize: 11, textDecoration: 'none', color: '#111' }}>🤝 Govind Partner →</a>
       </p>
-      <div onClick={() => { setCat(cat === 'BANK' ? '' : 'BANK'); setBank(''); }} style={{ background: 'linear-gradient(135deg, #1E3A8A, #2563EB)', color: '#fff', padding: '13px 10px', borderRadius: 14, border: '2px solid #FACC15', marginBottom: 10, textAlign: 'center' }}>
-        <b style={{ fontSize: 15, display: 'block' }}>🏦 BANKING SECTOR (ALL INDIA)</b>
-        <span style={{ fontSize: 10, color: '#FEF08A' }}>HDFC • SBI • BOB • ICICI • Kotak Home Visit →</span>
+
+      <a href="/bank" style={{ display: 'block', background: 'linear-gradient(135deg,#0F172A,#1E3A8A)', color: '#FACC15', padding: 12, borderRadius: 14, textAlign: 'center', textDecoration: 'none', border: '2px solid #FACC15', marginBottom: 10 }}>
+        <b style={{ fontSize: 14, display: 'block' }}>🏦 GOVIND BANK, PAY &amp; LOAN (ALL INDIA)</b>
+        <small style={{ fontSize: 10, color: '#BAE6FD' }}>Zero-Balance A/C • Doorstep Cash • Instant Loan • UPI Bills →</small>
+      </a>
+
+      <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 6px' }}><b>Services</b><span onClick={onAllCats} style={{ color: '#0284C7', fontSize: 12 }}>All →</span></p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+        {fCats.slice(0, 6).map((c) => (
+          <div key={c.id} onClick={() => setCat(cat === c.name_en ? '' : c.name_en)} style={{ padding: 8, borderRadius: 10, border: '1px solid #E2E8F0', background: cat === c.name_en ? '#FEF08A' : '#fff', textAlign: 'center' }}>
+            <span style={{ fontSize: 20, display: 'block' }}>{c.icon || '🛍️'}</span>
+            <b style={{ fontSize: 10 }}>{c.name_en}</b>
+          </div>
+        ))}
       </div>
-      {cat === 'BANK' ? <BankHub selBank={bank} setSelBank={setBank} onClose={() => { setCat(''); setBank(''); }} /> : null}
-      <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 6px' }}><b>Services</b><span onClick={onAllCats} style={{ fontSize: 12, color: '#16A34A' }}>All →</span></p>
-      <p style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, margin: '0 0 8px' }}>
-        {fCats.slice(0, 6).map((c) => <div key={c.id} onClick={() => setCat(cat === c.name_en ? '' : c.name_en)} style={{ padding: 8, borderRadius: 10, border: '1px solid #ddd', background: '#fff', textAlign: 'center' }}><span style={{ fontSize: 20, display: 'block' }}>{c.icon || '🛍️'}</span><b style={{ fontSize: 10 }}>{c.name_en}</b></div>)}
-      </p>
-      <b>🏪 Stores &amp; Agents ({fShops.length})</b>
-      {fShops.map((s) => <a key={s.id} href={'/shop/' + (s.slug || s.id)} style={{ background: '#fff', padding: 10, borderRadius: 10, border: '1px solid #ddd', textDecoration: 'none', color: '#111', display: 'flex', justifyContent: 'space-between', marginTop: 6 }}><span><b>{s.shop_name_en}</b><br /><small>{s.category_name} • {s.area_text} ({s.pincode})</small></span><span style={{ background: '#16A34A', color: '#fff', padding: '4px 8px', borderRadius: 6, fontSize: 11 }}>Open</span></a>)}
-      <div onClick={findMe} style={{ marginTop: 12, background: 'linear-gradient(135deg,#EFF6FF,#DBEAFE)', border: '1.5px solid #2563EB', borderRadius: 14, padding: 11, textAlign: 'center' }}>
-        <b style={{ color: '#1E3A8A', fontSize: 13, display: 'block' }}>{wait ? '⏳ Detecting Location...' : gps ? '📍 Location: ' + gps : '📍 Use My Current Location'}</b>
-        <small style={{ color: '#2563EB', fontSize: 11 }}>{gps ? 'Tap to refresh GPS' : 'Tap to auto-detect Pincode & find nearby Milk, Petrol & Shops'}</small>
-      </div>
-      <FuelGoldBox onSelectFuel={(c) => setCat(c)} />
+
+      <h4 style={{ margin: '12px 0 6px', fontSize: 13 }}>🏪 Stores &amp; Agents ({fShops.length})</h4>
+      {fShops.length === 0 ? (
+        <div onClick={detect} style={{ background: '#EFF6FF', border: '1.5px solid #3B82F6', padding: 12, borderRadius: 12, textAlign: 'center', marginBottom: 8 }}>
+          <b style={{ color: '#1D4ED8', fontSize: 12.5 }}>📍 Use My Current Location</b><br />
+          <small style={{ color: '#475569', fontSize: 10.5 }}>Tap to auto-detect Pincode &amp; find nearby Milk, Petrol &amp; Shops</small>
+        </div>
+      ) : fShops.map((s) => (
+        <div key={s.id} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: 11, padding: 9, marginBottom: 6, fontSize: 12 }}>
+          <b>{s.shop_name_en}</b> • <small>{s.category_name}</small><br />
+          <small style={{ color: '#475569' }}>📍 {s.area_text} ({s.pincode})</small>
+        </div>
+      ))}
+
+      <a href="/bank" style={{ display: 'block', background: 'linear-gradient(135deg,#9A3412,#EA580C)', color: '#fff', padding: 11, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginTop: 6 }}>
+        <b style={{ fontSize: 13, display: 'block' }}>⛽ GOVIND PETROLEUM &amp; DIESEL SOS</b>
+        <small style={{ fontSize: 10, color: '#FEF08A' }}>24×7 Emergency Road Rescue &amp; Home Fuel Delivery →</small>
+      </a>
     </section>
   );
 }
