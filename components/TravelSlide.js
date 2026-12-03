@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { INDIA_STATIONS } from './IndiaCitiesData';
 import SeatPicker from './SeatPicker';
 import HotelPanel from './HotelPanel';
+import TravelTrackCancel from './TravelTrackCancel';
 
 const BUSES = [
   { id: 'BITLA-1', src: 'Bitla GDS', name: 'Govind Partner: Royal Volvo AC Sleeper', time: '10:30 PM → 05:45 AM', base: 610, booked:, ladies: [3, 4, 15, 16] },
@@ -24,7 +25,6 @@ export default function TravelSlide() {
   const [dt, setDt] = useState('');
   const [searched, setSearched] = useState(false);
   const [selBus, setSelBus] = useState(null);
-  const [pnr, setPnr] = useState('');
   const [markup, setMarkup] = useState(40);
 
   useEffect(() => {
@@ -97,11 +97,7 @@ export default function TravelSlide() {
           )}
         </div>
       ) : (
-        <div style={{ background: '#fff', border: '1.5px solid #1E3A8A', borderRadius: 12, padding: 11, fontSize: 12 }}>
-          <b>{tab === 'pnr' ? '📍 Track Govind Ticket Status' : '❌ Ticket Cancellation & Refund'}</b>
-          <input placeholder="Enter Govind Ticket ID *" value={pnr} onChange={(e) => setPnr(e.target.value)} style={{ ...inp, marginTop: 8 }} />
-          <a href={'https://wa.me' + encodeURIComponent(`Govind ${tab.toUpperCase()} — Ticket ID: ${pnr}`)} target="_blank" style={{ display: 'block', padding: 10, background: '#1E3A8A', color: '#FACC15', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>Submit Request →</a>
-        </div>
+        <TravelTrackCancel mode={tab} />
       )}
     </section>
   );
