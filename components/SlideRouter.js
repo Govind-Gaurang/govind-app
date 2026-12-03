@@ -6,6 +6,7 @@ import ReelsAdHub from './ReelsAdHub';
 import PollSlide from './PollSlide';
 import PollChatModal from './PollChatModal';
 import EduSlide from './EduSlide';
+import TravelSlide from './TravelSlide';
 import { ExtraSlides } from './ExtraSlides';
 import GovindBrandSlide from './GovindBrandSlide';
 import { FloatingGoldOrb } from './FuelGoldBox';
@@ -24,7 +25,9 @@ export default function SlideRouter({ slide, setSlide, cat, setCat, bank, setBan
       {slide === 2 ? <ReelsAdHub wallet={wallet} /> : null}
       {slide === 3 ? <PollSlide /> : null}
       {slide === 4 ? <EduSlide /> : null}
-      {slide >= 5 && slide <= 7 ? <ExtraSlides slide={slide} /> : null}
+      {slide === 5 ? <ExtraSlides slide={5} /> : null}
+      {slide === 6 ? <TravelSlide /> : null}
+      {slide === 7 ? <ExtraSlides slide={7} /> : null}
       {slide === 8 ? <GovindBrandSlide /> : null}
       <p style={{ position: 'fixed', bottom: isShop || isPoll ? 88 : 60, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 4, zIndex: 46 }}>{['🏠', '📱', '📸', '🗳️', '🎓', '🏏', '✈️', '🎟️', '👑'].map((ic, i) => <span key={i} onClick={() => setSlide(i)} style={{ width: slide === i ? 18 : 7, height: 7, borderRadius: 10, background: slide === i ? '#111' : '#CBD5E1' }} />)}</p>
       {!isPoll ? <FloatingGoldOrb userPhone={ph} /> : <div onClick={() => setPChat(true)} style={{ position: 'fixed', left: 12, bottom: 108, width: 58, height: 58, borderRadius: '50%', background: '#1E3A8A', border: '3px solid #FACC15', color: '#FACC15', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 95 }}><b style={{ fontSize: 18, lineHeight: 1 }}>➕</b><b style={{ fontSize: 8, marginTop: 2 }}>₹9999 AD</b></div>}
