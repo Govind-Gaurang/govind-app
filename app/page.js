@@ -55,19 +55,23 @@ export default function HomePage() {
     return ok && (!bank || h.includes(bank.split(' ')[0].toLowerCase())) && (!city || h.includes(city.toLowerCase())) && (!wds.length || wds.every((w) => h.includes(w)));
   });
 
+  const isDry = /^(36|37|38|39|80|81|82|83|84|85)/.test(String(city || prof.pincode || ''));
   const nav = [
     { icon: '🏠', label: '1. Home Hub', onClick: () => { setTab('home'); setSlide(0); } },
     { icon: '🛒', label: '2. Gujari & Shops', onClick: () => { setTab('home'); setSlide(1); } },
     { icon: '🏦', label: 'Govind Bank (0% A/C)', href: '/bank' },
     { icon: '💠', label: 'Govind Pay (UPI)', href: '/pay' },
-    { icon: '🚑', label: 'Govind 108 & Janani Care', href: '/ambulance' },
+    { icon: '🏥', label: 'Govind 108, Dr & Nurse', href: '/ambulance' },
+    { icon: '🔮', label: 'AI Jyotish & Love Guru', href: '/astro' },
+    { icon: '📈', label: 'Govind Share Market', href: '/stocks' },
     { icon: '⛽', label: 'Govind Petroleum & Gas', href: '/fuel' },
-    { icon: '🤝', label: 'Govind Partner & Career', href: '/partner' },
+    { icon: '🎓', label: 'Affiliate ₹39 & Agent', href: '/agent' },
+    ...(!isDry && city ? [{ icon: '🍷', label: 'Licensed Beverages (21+)', href: '/liquor' }] : []),
     { icon: '📦', label: '7. B2B Brand Store', onClick: () => { setTab('home'); setSlide(6); } },
     { icon: '✈️', label: '8. Travels Desk', onClick: () => { setTab('home'); setSlide(7); } }
   ];
 
-  const isHome0 = tab === 'home' && slide === 0;
+  const showSearch = (tab === 'home' && slide === 0) || tab === 'cats';
   if (otp) return <OtpScreen onSuccess={(p) => { setPh(p); setOtp(false); load(p); }} onSkip={() => setOtp(false)} />;
 
   return (
@@ -75,11 +79,32 @@ export default function HomePage() {
       <SideDrawer open={menu} onClose={() => setMenu(false)} title="Govind" items={nav} />
       <HelpChat open={pop === 'help'} onClose={() => setPop('')} />
       <header style={{ background: '#FACC15', padding: 12, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }}>
-        <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: isHome0 ? '0 0 6px' : 0 }}><span style={{ display: 'flex', gap: 4, alignItems: 'center' }}><span onClick={() => setMenu(true)} style={{ background: '#111', color: '#fff', borderRadius: 8, padding: '4px 8px' }}>☰</span><GovindLogo size={24} /><span onClick={liveGps} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 6px', fontSize: 10 }}>📍 {city || 'GPS'}</span></span><span style={{ display: 'flex', gap: 4 }}><span onClick={() => { setTab('home'); setSlide(2); }} style={{ background: '#16A34A', color: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>💰 ₹{Number(prof.wallet_balance || 0).toFixed(2)}</span><span onClick={() => setPop('help')} style={{ background: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>🎧 Help</span></span></p>
-        {isHome0 ? <input placeholder='🔍 Search milk, barber, pincode...' value={q} onChange={(e) => { setQ(e.target.value); setCity(''); }} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} /> : null}
+        <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: showSearch ? '0 0 6px' : 0 }}>
+          <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+            {tab !== 'home' ? <span onClick={() => { setTab('home'); setSlide(0); }} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 8px', fontWeight: 'bold' }}>←</span> : null}
+            <span onClick={() => setMenu(true)} style={{ background: '#111', color: '#fff', borderRadius: 8, padding: '4px 8px' }}>☰</span>
+            <GovindLogo size={24} />
+            <span onClick={liveGps} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 6px', fontSize: 10 }}>📍 {city || 'GPS'}</span>
+          </span>
+          <span style={{ display: 'flex', gap: 4 }}>
+            <span onClick={() => { setTab('home'); setSlide(2); }} style={{ background: '#16A34A', color: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>💰 ₹{Number(prof.wallet_balance || 0).toFixed(2)}</span>
+            <span onClick={() => setPop('help')} style={{ background: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>🎧 Help</span>
+          </span>
+        </p>
+        {showSearch ? <input placeholder={tab === 'cats' ? '🔍 Search all categories...' : '🔍 Search milk, barber, pincode...'} value={q} onChange={(e) => { setQ(e.target.value); if (tab === 'home') setCity(''); }} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} /> : null}
       </header>
       {tab === 'home' ? <SlideRouter slide={slide} setSlide={setSlide} cat={cat} setCat={setCat} bank={bank} setBank={setBank} fCats={fCats} fShops={fShops} shops={shops} city={city} onAllCats={() => setTab('cats')} onGps={(p) => setCity(p)} wallet={prof.wallet_balance} ph={ph} onCer={() => { setCat(cat === 'CER' ? '' : 'CER'); setSlide(0); }} onSos={() => (window.location.href = '/ambulance')} /> : null}
-      {tab === 'cats' ? <section style={{ padding: 12, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>{fCats.map((c) => <div key={c.id} onClick={() => { setCat(c.name_en); setTab('home'); setSlide(0); }} style={{ padding: 8, borderRadius: 10, border: '1px solid #ddd', background: '#fff', textAlign: 'center' }}><span style={{ fontSize: 20, display: 'block' }}>{c.icon || '🛍️'}</span><b style={{ fontSize: 10 }}>{c.name_en}</b></div>)}</section> : null}
+      {tab === 'cats' ? (
+        <section style={{ padding: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 10 }}>
+            {fCats.map((c) => <div key={c.id} onClick={() => { setCat(c.name_en); setTab('home'); setSlide(0); }} style={{ padding: 8, borderRadius: 10, border: '1px solid #ddd', background: '#fff', textAlign: 'center' }}><span style={{ fontSize: 20, display: 'block' }}>{c.icon || '🛍️'}</span><b style={{ fontSize: 10 }}>{c.name_en}</b></div>)}
+          </div>
+          <div onClick={liveGps} style={{ background: '#EFF6FF', border: '1.5px solid #3B82F6', padding: 11, borderRadius: 12, textAlign: 'center' }}>
+            <b style={{ color: '#1D4ED8', fontSize: 12.5 }}>📍 Use My Current Location</b><br />
+            <small style={{ color: '#475569', fontSize: 10 }}>Tap to auto-detect Pincode &amp; find nearby Milk, Petrol &amp; Shops</small>
+          </div>
+        </section>
+      ) : null}
       {tab !== 'home' && tab !== 'cats' ? <UserZone tab={tab} userPhone={ph} prof={prof} setProf={setProf} orders={orders} reload={() => load(ph)} onLogin={() => setOtp(true)} onHome={() => setTab('home')} /> : null}
       <BottomBar tab={tab} setTab={setTab} cartCount={0} />
     </main>
