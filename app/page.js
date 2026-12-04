@@ -88,26 +88,29 @@ export default function HomePage() {
     ...(!isDry && city ? [{ icon: '🍷', label: 'Licensed Beverages (21+)', href: '/liquor' }] : [])
   ];
 
+  const showTopHeader = (tab === 'home' && slide <= 1) || tab !== 'home';
   const showSearch = (tab === 'home' && slide === 0) || tab === 'cats';
 
   return (
     <main onTouchStart={(e) => setTx(e.touches[0].clientX)} onTouchEnd={(e) => { const d = tx - e.changedTouches[0].clientX; if (tab === 'home' && d > 55 && slide < 8) setSlide(slide + 1); if (tab === 'home' && d < -55 && slide > 0) setSlide(slide - 1); }} style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FAFAFA', paddingBottom: 145, touchAction: 'pan-y', fontFamily: 'sans-serif' }}>
       <SideDrawer open={menu} onClose={() => setMenu(false)} title="Govind" items={nav} />
-      <header style={{ background: '#FACC15', padding: 12, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }}>
-        <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: showSearch ? '0 0 6px' : 0 }}>
-          <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-            {tab !== 'home' ? <span onClick={() => { setTab('home'); setSlide(0); }} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 8px', fontWeight: 'bold' }}>←</span> : null}
-            <span onClick={() => setMenu(true)} style={{ background: '#111', color: '#fff', borderRadius: 8, padding: '4px 8px' }}>☰</span>
-            <GovindLogo size={24} />
-            <span onClick={liveGps} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 6px', fontSize: 10 }}>📍 {city || 'GPS'}</span>
-          </span>
-          <span style={{ display: 'flex', gap: 4 }}>
-            <span onClick={() => { setTab('home'); setSlide(2); }} style={{ background: '#16A34A', color: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>💰 ₹{Number(prof.wallet_balance || 0).toFixed(2)}</span>
-            <a href="https://wa.me" target="_blank" style={{ background: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10, textDecoration: 'none', color: '#111' }}>🎧 Help</a>
-          </span>
-        </p>
-        {showSearch ? <input placeholder="🔍 Search baby, girl, dudh, shak, dava, pincode..." value={q} onChange={(e) => { setQ(e.target.value); if (tab === 'home') setCity(''); }} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} /> : null}
-      </header>
+      {showTopHeader ? (
+        <header style={{ background: '#FACC15', padding: 12, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }}>
+          <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: showSearch ? '0 0 6px' : 0 }}>
+            <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+              {tab !== 'home' ? <span onClick={() => { setTab('home'); setSlide(0); }} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 8px', fontWeight: 'bold' }}>←</span> : null}
+              <span onClick={() => setMenu(true)} style={{ background: '#111', color: '#fff', borderRadius: 8, padding: '4px 8px' }}>☰</span>
+              <GovindLogo size={24} />
+              <span onClick={liveGps} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 6px', fontSize: 10 }}>📍 {city || 'GPS'}</span>
+            </span>
+            <span style={{ display: 'flex', gap: 4 }}>
+              <span onClick={() => { setTab('home'); setSlide(2); }} style={{ background: '#16A34A', color: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>💰 ₹{Number(prof.wallet_balance || 0).toFixed(2)}</span>
+              <a href="https://wa.me" target="_blank" style={{ background: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10, textDecoration: 'none', color: '#111' }}>🎧 Help</a>
+            </span>
+          </p>
+          {showSearch ? <input placeholder="🔍 Search baby, girl, dudh, shak, dava, pincode..." value={q} onChange={(e) => { setQ(e.target.value); if (tab === 'home') setCity(''); }} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} /> : null}
+        </header>
+      ) : null}
 
       {tab === 'home' ? <SlideRouter slide={slide} setSlide={setSlide} cat={cat} setCat={setCat} fCats={fCats} fShops={fShops} shops={shops} city={city} onAllCats={() => setTab('cats')} onGps={(p) => setCity(p)} wallet={prof.wallet_balance} onCer={() => { setCat(cat === 'ceramic' ? '' : 'ceramic'); setSlide(0); }} /> : null}
 
