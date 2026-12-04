@@ -1,38 +1,46 @@
 'use client';
-import GovindLogo from './GovindLogo';
+import HomeHub from './HomeHub';
+import Slide2Gujari from './Slide2Gujari';
+import Slide3Reels from './Slide3Reels';
+import Slide4Poll from './Slide4Poll';
+import Slide5Edu from './Slide5Edu';
+import Slide6Cricket from './Slide6Cricket';
+import Slide7Store from './Slide7Store';
+import Slide8Travel from './Slide8Travel';
+import Slide9Movies from './Slide9Movies';
 
-export default function SideDrawer({ open, onClose, title, items = [] }) {
-  if (!open) return null;
+export default function SlideRouter(p) {
+  const { slide, setSlide, cat, setCat, bank, setBank, fCats, fShops, shops, city, onAllCats, onGps, wallet, ph, onCer } = p;
 
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 150, display: 'flex' }}>
-      <style>{`@keyframes pulseBox { 0%, 100% { box-shadow: 0 0 6px #2563EB; border-color: #2563EB; } 50% { box-shadow: 0 0 16px #38BDF8; border-color: #0F172A; } }`}</style>
-      <aside onClick={(e) => e.stopPropagation()} style={{ width: '78%', maxWidth: 310, background: '#fff', height: '100%', padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-        <div>
-          <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 0 10px', paddingBottom: 8, borderBottom: '1px solid #E2E8F0' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}><GovindLogo size={28} /><b style={{ fontSize: 16 }}>{title}</b></span>
-            <span onClick={onClose} style={{ fontSize: 20, padding: '0 6px', cursor: 'pointer' }}>✕</span>
-          </p>
-          {items.map((it, i) => (
-            it.href ? (
-              <a key={i} href={it.href} onClick={onClose} style={{ display: 'block', padding: '9px 6px', textDecoration: 'none', color: '#0F172A', fontSize: 13, fontWeight: '600', borderBottom: '1px solid #F1F5F9' }}>{it.icon} {it.label}</a>
-            ) : (
-              <div key={i} onClick={() => { it.onClick?.(); onClose(); }} style={{ padding: '9px 6px', color: '#0F172A', fontSize: 13, fontWeight: '600', borderBottom: '1px solid #F1F5F9', cursor: 'pointer' }}>{it.icon} {it.label}</div>
-            )
+    <>
+      {slide === 0 ? <HomeHub cat={cat} setCat={setCat} fCats={fCats} fShops={fShops} onAllCats={onAllCats} onGps={onGps} /> : null}
+      {slide === 1 ? <Slide2Gujari cat={cat} setCat={setCat} bank={bank} setBank={setBank} fShops={fShops} shops={shops} city={city} /> : null}
+      {slide === 2 ? <Slide3Reels wallet={wallet} ph={ph} /> : null}
+      {slide === 3 ? <Slide4Poll ph={ph} /> : null}
+      {slide === 4 ? <Slide5Edu ph={ph} /> : null}
+      {slide === 5 ? <Slide6Cricket ph={ph} /> : null}
+      {slide === 6 ? <Slide7Store ph={ph} /> : null}
+      {slide === 7 ? <Slide8Travel ph={ph} /> : null}
+      {slide === 8 ? <Slide9Movies ph={ph} /> : null}
+
+      <div onClick={() => setSlide(8)} style={{ position: 'fixed', bottom: 108, right: 10, width: 52, height: 52, borderRadius: '50%', background: '#111', border: '2.5px solid #FACC15', color: '#FACC15', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 45, boxShadow: '0 3px 10px rgba(0,0,0,0.35)', cursor: 'pointer' }}>
+        <span style={{ fontSize: 16 }}>👑</span>
+        <b style={{ fontSize: 8.5 }}>GOLD</b>
+      </div>
+
+      <div style={{ position: 'fixed', bottom: 54, left: 0, right: 0, maxWidth: 480, margin: '0 auto', background: '#fff', borderTop: '1px solid #E2E8F0', padding: '5px 8px 3px', zIndex: 40 }}>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 5, marginBottom: 5 }}>
+          {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+            <span key={i} onClick={() => setSlide(i)} style={{ width: slide === i ? 16 : 6, height: 6, borderRadius: 4, background: slide === i ? '#111' : '#CBD5E1', transition: '0.2s' }} />
           ))}
         </div>
-
-        <div style={{ marginTop: 12, display: 'grid', gap: 8 }}>
-          <a href="/partner" onClick={onClose} style={{ display: 'block', background: '#0F172A', color: '#FACC15', padding: 12, borderRadius: 12, textAlign: 'center', textDecoration: 'none', border: '2.5px solid #2563EB', animation: 'pulseBox 1.5s infinite' }}>
-            <b style={{ fontSize: 13, display: 'block' }}>🛵 JOIN AS DELIVERY PARTNER</b>
-            <small style={{ color: '#BAE6FD', fontSize: 10 }}>Weekly Payouts • Zero Joining Fee →</small>
-          </a>
-          <a href="/vendor" onClick={onClose} style={{ display: 'block', background: '#EFF6FF', color: '#0F172A', padding: 12, borderRadius: 12, textAlign: 'center', textDecoration: 'none', border: '2.5px solid #0F172A', animation: 'pulseBox 1.5s infinite' }}>
-            <b style={{ fontSize: 13, display: 'block' }}>🏪 JOIN AS A SHOPKEEPER</b>
-            <small style={{ color: '#1D4ED8', fontSize: 10, fontWeight: 'bold' }}>Sell All-India • B2B Brand Access →</small>
-          </a>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, textAlign: 'center', fontSize: 11 }}>
+          <span onClick={onCer} style={{ background: '#1E293B', color: '#FACC15', padding: '6px 4px', borderRadius: 9, fontWeight: 'bold' }}>🧱 Ceramic</span>
+          <span onClick={() => setSlide(2)} style={{ background: '#16A34A', color: '#fff', padding: '6px 4px', borderRadius: 9, fontWeight: 'bold' }}>🎬 Earn/Ads</span>
+          <a href="/farmer" style={{ background: '#15803D', color: '#FEF08A', padding: '6px 4px', borderRadius: 9, fontWeight: 'bold', textDecoration: 'none', border: '1px solid #86EFAC' }}>🌾 Farmer</a>
         </div>
-      </aside>
-    </div>
+      </div>
+    </>
   );
 }
