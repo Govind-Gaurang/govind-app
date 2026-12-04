@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import GovindLogo from '../../components/GovindLogo';
 import { HEALTH_LANG } from '../../components/HealthLang';
+import HealthContract from '../../components/HealthContract';
 
 export default function GovindHealth108Page() {
   const [st, setSt] = useState('GJ');
@@ -11,7 +12,6 @@ export default function GovindHealth108Page() {
   const [hospMode, setHospMode] = useState('nearest');
   const [hospName, setHospName] = useState('');
   const [symp, setSymp] = useState('fev');
-  const [pType, setPType] = useState('Type 1: Individual Doctor / Nurse / Ambulance');
   const [payMode, setPayMode] = useState('upi199');
   const [utr, setUtr] = useState('');
   const [loc, setLoc] = useState('');
@@ -25,9 +25,7 @@ export default function GovindHealth108Page() {
       setPh(p);
       supabase.from('user_profiles').select('pincode').eq('phone', p).maybeSingle().then(({ data }) => {
         const pin = String(data?.pincode || '');
-        if (/^(36|37|38|39)/.test(pin)) setSt('GJ');
-        else if (/^(40|41|42|43|44)/.test(pin)) setSt('MH');
-        else if (pin) setSt('HI');
+        setSt(/^(36|37|38|39)/.test(pin) ? 'GJ' : /^(40|41|42|43|44)/.test(pin) ? 'MH' : 'HI');
       });
     }
   }, []);
@@ -57,50 +55,27 @@ export default function GovindHealth108Page() {
   return (
     <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FEF2F2', paddingBottom: 30, fontFamily: 'sans-serif' }}>
       <header style={{ background: 'linear-gradient(135deg,#7F1D1D,#DC2626)', color: '#fff', padding: 13, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }}>
-        <p style={{ display: 'flex', justifyContent: 'space-between', margin: 0, fontSize: 11 }}>
-          <a href="/" style={{ color: '#FEF08A', textDecoration: 'none', fontWeight: 'bold' }}>← Back to Home</a>
-          <span style={{ display: 'flex', gap: 3 }}>{[['GJ', 'EN+ગુજ'], ['MH', 'EN+मराठी'], ['HI', 'EN+हिंदी']].map(([k, lb]) => <span key={k} onClick={() => setSt(k)} style={{ background: st === k ? '#FACC15' : 'rgba(255,255,255,0.2)', color: st === k ? '#111' : '#fff', padding: '2px 5px', borderRadius: 7, fontWeight: 'bold', fontSize: 9.5 }}>{lb}</span>)}</span>
-        </p>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 7 }}>
-          <GovindLogo size={30} />
-          <div><b style={{ fontSize: 15, color: '#FEF08A' }}>🏥 GOVIND 108, DR &amp; NURSE</b><br /><small style={{ color: '#FECACA', fontSize: 9.5 }}>EN + {L.tag} • ₹199 Token (Adjusted in Bill)</small></div>
-        </div>
+        <p style={{ display: 'flex', justifyContent: 'space-between', margin: 0, fontSize: 11 }}><a href="/" style={{ color: '#FEF08A', textDecoration: 'none', fontWeight: 'bold' }}>← Back to Home</a><span style={{ display: 'flex', gap: 3 }}>{[['GJ', 'EN+ગુજ'], ['MH', 'EN+मराठी'], ['HI', 'EN+हिंदी']].map(([k, lb]) => <span key={k} onClick={() => setSt(k)} style={{ background: st === k ? '#FACC15' : 'rgba(255,255,255,0.2)', color: st === k ? '#111' : '#fff', padding: '2px 5px', borderRadius: 7, fontWeight: 'bold', fontSize: 9.5 }}>{lb}</span>)}</span></p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 7 }}><GovindLogo size={30} /><div><b style={{ fontSize: 15, color: '#FEF08A' }}>🏥 GOVIND 108, DR &amp; NURSE</b><br /><small style={{ color: '#FECACA', fontSize: 9.5 }}>EN + {L.tag} • ₹199 Token (Adjusted in Bill)</small></div></div>
       </header>
       <section style={{ padding: 11 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5, marginBottom: 9 }}>
-          {[['108', '🚑 108 Van'], ['dr', '🩺 Home Dr/Nurse'], ['join', '🤝 Contract']].map(([k, l]) => (
-            <span key={k} onClick={() => { setTab(k); setDone(null); }} style={{ padding: 8, borderRadius: 8, textAlign: 'center', fontWeight: 'bold', fontSize: 10.5, background: tab === k ? '#DC2626' : '#fff', color: tab === k ? '#fff' : '#111', border: '1.5px solid #DC2626' }}>{l}</span>
-          ))}
+          {[['108', '🚑 108 Van'], ['dr', '🩺 Home Dr/Nurse'], ['join', '🤝 Contract']].map(([k, l]) => <span key={k} onClick={() => { setTab(k); setDone(null); }} style={{ padding: 8, borderRadius: 8, textAlign: 'center', fontWeight: 'bold', fontSize: 10.5, background: tab === k ? '#DC2626' : '#fff', color: tab === k ? '#fff' : '#111', border: '1.5px solid #DC2626' }}>{l}</span>)}
         </div>
         {done ? (
           <div style={{ background: '#DCFCE7', border: '2px solid #16A34A', borderRadius: 12, padding: 12, fontSize: 12 }}>
-            <b style={{ color: '#14532D', fontSize: 14 }}>✅ ASSIGNED ({done.id})</b>
-            <p style={{ margin: '5px 0' }}>{done.service} • {done.detail}<br />Payment: {done.payTxt}</p>
+            <b style={{ color: '#14532D', fontSize: 14 }}>✅ ASSIGNED ({done.id})</b><p style={{ margin: '5px 0' }}>{done.service} • {done.detail}<br />Payment: {done.payTxt}</p>
             <a href={'https://wa.me' + encodeURIComponent(`🏥 ${done.id}\n${done.service}\n${done.detail}\n${done.payTxt}\nPh: ${ph}\nLoc: ${loc}\nGPS: ${gps}`)} target="_blank" style={{ display: 'block', padding: 10, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>📲 Share Live Pin &amp; Call Driver →</a>
           </div>
-        ) : tab === 'join' ? (
-          <div style={{ background: '#fff', border: '1.5px solid #1E3A8A', borderRadius: 12, padding: 11, fontSize: 12 }}>
-            <b>🤝 Contract Healthcare Registration:</b>
-            <select value={pType} onChange={(e) => setPType(e.target.value)} style={{ ...inp, marginTop: 6 }}><option>Type 1: Individual Doctor / Nurse / Ambulance</option><option>Type 2: Hospital / Nursing Bureau / Agency</option></select>
-            <input placeholder="Doctor / Agency Name *" value={hospName} onChange={(e) => setHospName(e.target.value)} style={inp} />
-            <input placeholder="City / Pincode *" value={loc} onChange={(e) => setLoc(e.target.value)} style={inp} />
-            <input type="tel" placeholder="10-Digit Mobile *" value={ph} onChange={(e) => setPh(e.target.value)} style={inp} />
-            <a href={'https://wa.me' + encodeURIComponent(`🤝 CONTRACT:\n${pType}\n${hospName}\n${loc}\n${ph}`)} target="_blank" style={{ display: 'block', padding: 10, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>Submit Contract Form →</a>
-          </div>
-        ) : (
+        ) : tab === 'join' ? <HealthContract /> : (
           <form onSubmit={dispatchNow} style={{ background: '#fff', border: '1.5px solid #DC2626', borderRadius: 12, padding: 11, fontSize: 12 }}>
             {tab === '108' ? (
               <>
                 <select value={vType} onChange={(e) => setVType(e.target.value)} style={inp}><option value="car">🩺 {L.car}</option><option value="amb">🚑 {L.amb}</option><option value="icu">🏥 {L.icu}</option></select>
-                <p style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, margin: '0 0 6px' }}>
-                  <span onClick={() => setHospMode('nearest')} style={{ padding: 7, borderRadius: 7, textAlign: 'center', fontWeight: 'bold', fontSize: 10.5, background: hospMode === 'nearest' ? '#DC2626' : '#F8FAFC', color: hospMode === 'nearest' ? '#fff' : '#111', border: '1px solid #DC2626' }}>📍 Nearest Hospital</span>
-                  <span onClick={() => setHospMode('custom')} style={{ padding: 7, borderRadius: 7, textAlign: 'center', fontWeight: 'bold', fontSize: 10.5, background: hospMode === 'custom' ? '#DC2626' : '#F8FAFC', color: hospMode === 'custom' ? '#fff' : '#111', border: '1px solid #DC2626' }}>🏥 Chosen Hospital</span>
-                </p>
+                <p style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, margin: '0 0 6px' }}><span onClick={() => setHospMode('nearest')} style={{ padding: 7, borderRadius: 7, textAlign: 'center', fontWeight: 'bold', fontSize: 10.5, background: hospMode === 'nearest' ? '#DC2626' : '#F8FAFC', color: hospMode === 'nearest' ? '#fff' : '#111', border: '1px solid #DC2626' }}>📍 Nearest Hospital</span><span onClick={() => setHospMode('custom')} style={{ padding: 7, borderRadius: 7, textAlign: 'center', fontWeight: 'bold', fontSize: 10.5, background: hospMode === 'custom' ? '#DC2626' : '#F8FAFC', color: hospMode === 'custom' ? '#fff' : '#111', border: '1px solid #DC2626' }}>🏥 Chosen Hospital</span></p>
                 {hospMode === 'custom' ? <input placeholder="Hospital Name *" value={hospName} onChange={(e) => setHospName(e.target.value)} required style={inp} /> : null}
               </>
-            ) : (
-              <select value={symp} onChange={(e) => setSymp(e.target.value)} style={inp}><option value="fev">🤒 {L.fev}</option><option value="head">🤕 {L.head}</option><option value="stom">🤢 {L.stom}</option><option value="nrs">💉 {L.nrs}</option><option value="preg">🤰 {L.preg}</option></select>
-            )}
+            ) : <select value={symp} onChange={(e) => setSymp(e.target.value)} style={inp}><option value="fev">🤒 {L.fev}</option><option value="head">🤕 {L.head}</option><option value="stom">🤢 {L.stom}</option><option value="nrs">💉 {L.nrs}</option><option value="preg">🤰 {L.preg}</option></select>}
             <button type="button" onClick={useLocation} style={{ width: '100%', padding: 8, marginBottom: 6, background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #3B82F6', borderRadius: 8, fontWeight: 'bold' }}>📍 Use My Current Location</button>
             <input placeholder="Address / Landmark *" value={loc} onChange={(e) => setLoc(e.target.value)} required style={inp} />
             <input type="tel" maxLength={10} placeholder="Patient 10-Digit Mobile *" value={ph} onChange={(e) => setPh(e.target.value)} required style={inp} />
