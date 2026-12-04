@@ -1,38 +1,50 @@
 'use client';
-import { useState } from 'react';
 import HomeHub from './HomeHub';
-import { BrandLogosSlide } from './BrandSlides';
-import ReelsAdHub from './ReelsAdHub';
-import PollSlide from './PollSlide';
-import PollChatModal from './PollChatModal';
-import EduSlide from './EduSlide';
-import TravelSlide from './TravelSlide';
-import { ExtraSlides } from './ExtraSlides';
-import GovindBrandSlide from './GovindBrandSlide';
-import { FloatingGoldOrb } from './FuelGoldBox';
+import Slide2Gujari from './Slide2Gujari';
+import Slide3Reels from './Slide3Reels';
+import Slide4Poll from './Slide4Poll';
+import Slide5Edu from './Slide5Edu';
+import Slide6Cricket from './Slide6Cricket';
+import Slide7Store from './Slide7Store';
+import Slide8Travel from './Slide8Travel';
+import Slide9Movies from './Slide9Movies';
 
-export default function SlideRouter({ slide, setSlide, cat, setCat, bank, setBank, fCats, fShops, shops, city, onAllCats, onGps, wallet, ph, onCer, onSos }) {
-  const [pChat, setPChat] = useState(false);
-  const isPoll = slide === 3;
-  const isShop = slide === 0 || slide === 1;
-  const fb = { borderRadius: 12, padding: '8px 4px', fontWeight: 'bold', fontSize: 11, border: '1px solid #fff' };
+export default function SlideRouter(p) {
+  const { slide, setSlide, cat, setCat, bank, setBank, fCats, fShops, shops, city, onAllCats, onGps, wallet, ph, onCer } = p;
 
   return (
     <>
-      <PollChatModal open={pChat} onClose={() => setPChat(false)} />
-      {slide === 0 ? <HomeHub cat={cat} setCat={setCat} bank={bank} setBank={setBank} fCats={fCats} fShops={fShops} onAllCats={onAllCats} onGps={onGps} /> : null}
-      {slide === 1 ? <BrandLogosSlide shops={shops} city={city} /> : null}
-      {slide === 2 ? <ReelsAdHub wallet={wallet} /> : null}
-      {slide === 3 ? <PollSlide /> : null}
-      {slide === 4 ? <EduSlide /> : null}
-      {slide === 5 ? <ExtraSlides slide={5} /> : null}
-      {slide === 6 ? <TravelSlide /> : null}
-      {slide === 7 ? <ExtraSlides slide={7} /> : null}
-      {slide === 8 ? <GovindBrandSlide /> : null}
-      <p style={{ position: 'fixed', bottom: isShop || isPoll ? 88 : 60, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 4, zIndex: 46 }}>{['🏠', '📱', '📸', '🗳️', '🎓', '🏏', '✈️', '🎟️', '👑'].map((ic, i) => <span key={i} onClick={() => setSlide(i)} style={{ width: slide === i ? 18 : 7, height: 7, borderRadius: 10, background: slide === i ? '#111' : '#CBD5E1' }} />)}</p>
-      {!isPoll ? <FloatingGoldOrb userPhone={ph} /> : <div onClick={() => setPChat(true)} style={{ position: 'fixed', left: 12, bottom: 108, width: 58, height: 58, borderRadius: '50%', background: '#1E3A8A', border: '3px solid #FACC15', color: '#FACC15', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 95 }}><b style={{ fontSize: 18, lineHeight: 1 }}>➕</b><b style={{ fontSize: 8, marginTop: 2 }}>₹9999 AD</b></div>}
-      {isShop ? <p style={{ position: 'fixed', bottom: 52, left: 0, right: 0, maxWidth: 480, margin: '0 auto', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 5, padding: '5px 8px', zIndex: 45, textAlign: 'center' }}><span onClick={onCer} style={{ ...fb, background: '#1E293B', color: '#FACC15' }}>🧱 Ceramic</span><span onClick={() => setSlide(2)} style={{ ...fb, background: '#16A34A', color: '#fff' }}>🎬 Earn/Ads</span><span onClick={onSos} style={{ ...fb, background: '#DC2626', color: '#fff' }}>🚨 SOS</span></p> : null}
-      {isPoll ? <p onClick={() => setPChat(true)} style={{ position: 'fixed', bottom: 52, left: 0, right: 0, maxWidth: 480, margin: '0 auto', padding: '5px 8px', zIndex: 45, textAlign: 'center' }}><span style={{ ...fb, display: 'block', background: '#1E3A8A', color: '#FACC15', fontSize: 12 }}>💬 Open Full-Screen Live Public Chat &amp; Political Reels ↑</span></p> : null}
+      {slide === 0 ? <HomeHub cat={cat} setCat={setCat} fCats={fCats} fShops={fShops} onAllCats={onAllCats} onGps={onGps} /> : null}
+      {slide === 1 ? <Slide2Gujari cat={cat} setCat={setCat} bank={bank} setBank={setBank} fShops={fShops} shops={shops} city={city} /> : null}
+      {slide === 2 ? <Slide3Reels wallet={wallet} ph={ph} /> : null}
+      {slide === 3 ? <Slide4Poll ph={ph} /> : null}
+      {slide === 4 ? <Slide5Edu ph={ph} /> : null}
+      {slide === 5 ? <Slide6Cricket ph={ph} /> : null}
+      {slide === 6 ? <Slide7Store ph={ph} /> : null}
+      {slide === 7 ? <Slide8Travel ph={ph} /> : null}
+      {slide === 8 ? <Slide9Movies ph={ph} /> : null}
+
+      {slide <= 1 ? (
+        <div style={{ position: 'fixed', bottom: 106, right: 10, display: 'flex', flexDirection: 'column', gap: 6, zIndex: 45 }}>
+          <div onClick={() => setSlide(8)} style={{ width: 48, height: 48, borderRadius: '50%', background: '#111', border: '2.5px solid #FACC15', color: '#FACC15', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 8px rgba(0,0,0,0.35)' }}>
+            <span style={{ fontSize: 15 }}>👑</span><b style={{ fontSize: 8 }}>GOLD</b>
+          </div>
+          <a href="/farmer" style={{ width: 48, height: 48, borderRadius: '50%', background: '#15803D', border: '2.5px solid #FACC15', color: '#FEF08A', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', boxShadow: '0 3px 8px rgba(0,0,0,0.35)' }}>
+            <span style={{ fontSize: 15 }}>🌾</span><b style={{ fontSize: 7.5 }}>FARMER</b>
+          </a>
+        </div>
+      ) : null}
+
+      <div style={{ position: 'fixed', bottom: 54, left: 0, right: 0, maxWidth: 480, margin: '0 auto', background: '#fff', borderTop: '1px solid #E2E8F0', padding: '5px 8px 3px', zIndex: 40 }}>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 5, marginBottom: 5 }}>
+          {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => <span key={i} onClick={() => setSlide(i)} style={{ width: slide === i ? 16 : 6, height: 6, borderRadius: 4, background: slide === i ? '#111' : '#CBD5E1' }} />)}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, textAlign: 'center', fontSize: 11 }}>
+          <span onClick={onCer} style={{ background: '#1E293B', color: '#FACC15', padding: '6px 4px', borderRadius: 9, fontWeight: 'bold' }}>🧱 Ceramic</span>
+          <span onClick={() => setSlide(2)} style={{ background: '#16A34A', color: '#fff', padding: '6px 4px', borderRadius: 9, fontWeight: 'bold' }}>🎬 Earn/Ads</span>
+          <a href="/ambulance" style={{ background: '#DC2626', color: '#fff', padding: '6px 4px', borderRadius: 9, fontWeight: 'bold', textDecoration: 'none' }}>🚨 SOS</a>
+        </div>
+      </div>
     </>
   );
 }
