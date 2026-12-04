@@ -2,7 +2,13 @@
 import { useState } from 'react';
 import InstantQrPay from './InstantQrPay';
 
-const PLACES = ['Mumbai (Maharashtra)', 'Mundra (Gujarat)', 'Muzaffarpur (Bihar)', 'Muzaffarnagar (UP)', 'Munich (MUC) - Germany', 'Muscat (MCT) - Oman', 'Ahmedabad - Geeta Mandir', 'Ahmedabad - Iskcon Cross Road', 'Ahmedabad Airport (AMD)', 'Bhavnagar (Gujarat)', 'Surat (Gujarat)', 'Rajkot (Gujarat)', 'Vadodara (Gujarat)', 'London Heathrow (LHR) - UK', 'Dubai (DXB) - UAE', 'Delhi (DEL) - India', 'Goa (GOI)', 'Manali (Himachal)'];
+const PLACES = [
+  'Kolkata / Calcutta (CCU) - West Bengal', 'Kolhapur (Maharashtra)', 'Kochi (COK) - Kerala', 'Kota (Rajasthan)', 'Kullu Manali (Himachal)', 'Kanpur (UP)', 'Kathmandu (KTM) - Nepal', 'Kuwait (KWI)',
+  'Mumbai (BOM) - Maharashtra', 'Mundra (Gujarat)', 'Muzaffarpur (Bihar)', 'Muzaffarnagar (UP)', 'Munich (MUC) - Germany', 'Muscat (MCT) - Oman',
+  'Ahmedabad - Geeta Mandir', 'Ahmedabad - Iskcon Cross Road', 'Ahmedabad Airport (AMD)', 'Bhavnagar (Gujarat)', 'Surat (Gujarat)', 'Rajkot (Gujarat)', 'Vadodara (Gujarat)', 'Jamnagar (Gujarat)', 'Junagadh (Gujarat)',
+  'Delhi (DEL) - India', 'Bangalore (BLR) - Karnataka', 'Hyderabad (HYD) - Telangana', 'Chennai (MAA) - Tamil Nadu', 'Pune (PNQ) - Maharashtra', 'Jaipur (JAI) - Rajasthan', 'Goa (GOI)',
+  'London Heathrow (LHR) - UK', 'Dubai (DXB) - UAE', 'New York (JFK) - USA', 'Singapore (SIN)', 'Toronto (YYZ) - Canada'
+];
 
 export default function Slide6Travel() {
   const [topTab, setTopTab] = useState('Booking');
@@ -21,13 +27,14 @@ export default function Slide6Travel() {
   async function searchPlace(val, field) {
     if (field === 'from') setFrom(val); else setTo(val);
     setFocus(field);
-    if (val.trim().length < 2) return setLiveList([]);
-    const local = PLACES.filter((p) => p.toLowerCase().includes(val.toLowerCase()));
+    const q = val.trim().toLowerCase().replace('kalkata', 'kolkata');
+    if (q.length < 2) return setLiveList([]);
+    const local = PLACES.filter((p) => p.toLowerCase().includes(q));
     setLiveList(local);
     try {
-      const res = await (await fetch(`https://komoot.io{encodeURIComponent(val)}&limit=5`)).json();
+      const res = await (await fetch(`https://komoot.io{encodeURIComponent(q)}&limit=6`)).json();
       const apiNames = (res.features || []).map((f) => [f.properties.name, f.properties.state, f.properties.country].filter(Boolean).join(', '));
-      setLiveList([...new Set([...local, ...apiNames])].slice(0, 7));
+      setLiveList([...new Set([...local, ...apiNames])].slice(0, 8));
     } catch {}
   }
 
@@ -66,12 +73,12 @@ export default function Slide6Travel() {
               </div>
             ) : (
               <>
-                <input placeholder={mode === 'Hotel' ? 'Enter City / Area (Type Mu, Ah, Lo...) *' : 'From City / Boarding / Airport (Type Mu, Ah...) *'} value={from} onChange={(e) => searchPlace(e.target.value, 'from')} style={inp} />
+                <input placeholder={mode === 'Hotel' ? 'Enter City / Area (Kolkata, Mumbai, Goa...) *' : 'From City / Boarding / Airport (Kolkata, Mumbai...) *'} value={from} onChange={(e) => searchPlace(e.target.value, 'from')} style={inp} />
                 {focus === 'from' && liveList.length > 0 ? <div style={{ background: '#F8FAFC', border: '1px solid #94A3B8', borderRadius: 8, marginBottom: 6, maxHeight: 120, overflowY: 'auto' }}>{liveList.map((p) => <div key={p} onClick={() => { setFrom(p); setLiveList([]); }} style={{ padding: '6px 8px', borderBottom: '1px solid #E2E8F0', fontSize: 11 }}>📍 {p}</div>)}</div> : null}
 
                 {mode !== 'Hotel' ? (
                   <>
-                    <input placeholder="To City / Airport (Mumbai, London, Dubai...) *" value={to} onChange={(e) => searchPlace(e.target.value, 'to')} style={inp} />
+                    <input placeholder="To City / Airport (Kolkata, London, Dubai...) *" value={to} onChange={(e) => searchPlace(e.target.value, 'to')} style={inp} />
                     {focus === 'to' && liveList.length > 0 ? <div style={{ background: '#F8FAFC', border: '1px solid #94A3B8', borderRadius: 8, marginBottom: 6, maxHeight: 120, overflowY: 'auto' }}>{liveList.map((p) => <div key={p} onClick={() => { setTo(p); setLiveList([]); }} style={{ padding: '6px 8px', borderBottom: '1px solid #E2E8F0', fontSize: 11 }}>📍 {p}</div>)}</div> : null}
                     <input type="date" value={dt} onChange={(e) => setDt(e.target.value)} style={inp} />
                   </>
@@ -93,9 +100,7 @@ export default function Slide6Travel() {
                 ) : null}
 
                 {step === 'pay' ? (
-                  <>
-                    <InstantQrPay amount={fare} title={`Govind ${mode} Booking`} onPaid={() => setStep('done')} />
-                  </>
+                  <InstantQrPay amount={fare} title={`Govind ${mode} Booking`} onPaid={() => setStep('done')} />
                 ) : step === 'done' ? (
                   <a href={'https://wa.me' + encodeURIComponent(`✈️ GOVIND ${mode.toUpperCase()} PAID (₹${fare}):\n${from} → ${to || rooms}\nDate: ${dt} ${dt2}\nSeats: ${seats.join(',')}`)} target="_blank" style={{ display: 'block', padding: 10, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>🎫 Download E-Ticket on WhatsApp →</a>
                 ) : (
