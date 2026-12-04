@@ -2,6 +2,8 @@
 import { useState } from 'react';
 import InstantQrPay from './InstantQrPay';
 
+const MEDIUMS = ['Gujarati Medium', 'English Medium', 'Hindi Medium', 'Marathi Medium', 'Bengali (Bangla) Medium', 'Tamil Medium', 'Telugu Medium', 'Kannada Medium', 'Malayalam Medium', 'Punjabi Medium', 'Odia Medium', 'Assamese Medium', 'Urdu Medium'];
+
 const BOARDS = [
   { id: 'sch', title: '🏫 Govind Online School', items: [['KG (Jr.KG / Sr.KG)', 999], ['Class 1 to 5 (NCERT)', 1999], ['Class 6 to 9 (NCERT)', 3999], ['Class 10th Board', 9999], ['Class 12th Commerce/Arts', 9999], ['Class 12th Science (PCM/PCB)', 19999]] },
   { id: 'eng', title: '⚙️ Online Engineering College', items: [['Civil Engineering', 14999], ['Mechanical Engineering', 14999], ['Computer / IT Engineering', 15999], ['Electrical & EC Engineering', 14999]] },
@@ -35,9 +37,9 @@ export default function Slide5EduFull() {
 
         {dot === 0 ? (
           <>
-            <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 5, marginBottom: 7 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 5, marginBottom: 7 }}>
               <input placeholder="🔍 Search School, Civil, Agri, MBBS..." value={q} onChange={(e) => { setQ(e.target.value); setSel(null); }} style={{ ...inp, marginBottom: 0 }} />
-              <select value={med} onChange={(e) => setMed(e.target.value)} style={{ ...inp, marginBottom: 0, fontWeight: 'bold', background: '#EFF6FF' }}><option>Gujarati Medium</option><option>English Medium</option><option>Hindi Medium</option><option>Marathi Medium</option></select>
+              <select value={med} onChange={(e) => setMed(e.target.value)} style={{ ...inp, marginBottom: 0, fontWeight: 'bold', background: '#EFF6FF' }}>{MEDIUMS.map((m) => <option key={m}>{m}</option>)}</select>
             </div>
             {sel ? (
               <div style={{ background: '#F8FAFC', border: '1.5px solid #0284C7', borderRadius: 10, padding: 9 }}>
