@@ -11,7 +11,7 @@ export function FullBusApp({ onBack }) {
   const [seats, setSeats] = useState([]);
   const [paid, setPaid] = useState(false);
   const [pnr, setPnr] = useState('');
-  const buses = [{ id: 1, name: 'Govind Volvo AC Sleeper (2+1)', time: '10:30 PM → 06:15 AM', price: 650, left: 14 }, { id: 2, name: 'Patel Luxury AC Seater/Sleeper', time: '09:45 PM → 05:30 AM', price: 550, left: 18 }];
+  const buses = [{ id: 1, name: 'Govind Volvo AC Sleeper (2+1)', time: '10:30 PM → 06:15 AM', price: 650, left: 14 }, { id: 2, name: 'Govind Luxury AC Seater/Sleeper', time: '09:45 PM → 05:30 AM', price: 550, left: 18 }];
   const toggle = (s) => (seats.includes(s) ? setSeats(seats.filter((x) => x !== s)) : seats.length >= 6 ? alert('Max 6 seats!') : setSeats([...seats, s]));
   const inp = { width: '100%', padding: 8, marginBottom: 6, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 12, boxSizing: 'border-box' };
 
@@ -19,12 +19,12 @@ export function FullBusApp({ onBack }) {
     <div style={{ position: 'fixed', inset: 0, maxWidth: 480, margin: '0 auto', background: '#F8FAFC', zIndex: 130, overflowY: 'auto', fontFamily: 'sans-serif' }}>
       <header style={{ background: '#DC2626', color: '#fff', padding: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span onClick={onBack} style={{ background: '#111', color: '#FACC15', padding: '5px 10px', borderRadius: 8, fontWeight: 'bold' }}>← Back</span>
-        <b>🚌 GOVIND REDBUS</b>
+        <b>🚌 GOVIND BUS</b>
         <span onClick={() => setSub(sub === 'search' ? 'manage' : 'search')} style={{ background: '#fff', color: '#DC2626', padding: '4px 8px', borderRadius: 8, fontSize: 10, fontWeight: 'bold' }}>{sub === 'search' ? 'Ticket / Cancel' : 'Book Bus'}</span>
       </header>
       <div style={{ padding: 11, fontSize: 12 }}>
         {sub === 'manage' ? (
-          <div><b>🎫 Track / Cancel Bus PNR</b><input placeholder="Bus PNR *" value={pnr} onChange={(e) => setPnr(e.target.value)} style={{ ...inp, marginTop: 7 }} /><a href={'https://wa.me' + encodeURIComponent('BUS CANCEL/TRACK: ' + pnr)} target="_blank" style={{ display: 'block', padding: 10, background: '#DC2626', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>Submit Request →</a></div>
+          <div><b>🎫 Track / Cancel Govind Bus PNR</b><input placeholder="Bus PNR *" value={pnr} onChange={(e) => setPnr(e.target.value)} style={{ ...inp, marginTop: 7 }} /><a href={'https://wa.me' + encodeURIComponent('GOVIND BUS CANCEL/TRACK: ' + pnr)} target="_blank" style={{ display: 'block', padding: 10, background: '#DC2626', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>Submit Request →</a></div>
         ) : !bus ? (
           <>
             <input placeholder="From City / Boarding (Kolkata, Mumbai, Geeta Mandir...)" value={from} onChange={(e) => setFrom(e.target.value)} style={inp} />
@@ -38,7 +38,7 @@ export function FullBusApp({ onBack }) {
             <small style={{ color: '#DB2777', fontWeight: 'bold' }}>💗 Pink Seats (L1, L2) for Ladies • Max 6 Seats</small>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5, margin: '7px 0' }}>{['L1💗', 'L2💗', 'L3', 'L4', 'U1💗', 'U2', 'U3', 'U4'].map((s) => <span key={s} onClick={() => toggle(s)} style={{ padding: 7, borderRadius: 6, textAlign: 'center', fontWeight: 'bold', background: seats.includes(s) ? '#16A34A' : s.includes('💗') ? '#FCE7F3' : '#F1F5F9', color: seats.includes(s) ? '#fff' : '#111' }}>{s}</span>)}</div>
             {seats.length > 0 && !paid ? <InstantQrPay amount={seats.length * bus.price} title={bus.name} onPaid={() => setPaid(true)} /> : null}
-            {paid ? <a href={'https://wa.me' + encodeURIComponent(`REDBUS PAID: ${bus.name} | ${from}→${to} (${dt}) | Seats:${seats.join(',')}`)} target="_blank" style={{ display: 'block', padding: 10, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>🎫 Download Bus Ticket →</a> : null}
+            {paid ? <a href={'https://wa.me' + encodeURIComponent(`GOVIND BUS PAID: ${bus.name} | ${from}→${to} (${dt}) | Seats:${seats.join(',')}`)} target="_blank" style={{ display: 'block', padding: 10, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>🎫 Download Bus Ticket →</a> : null}
           </div>
         )}
       </div>
@@ -55,19 +55,19 @@ export function FullHotelApp({ onBack }) {
   const [hotel, setHotel] = useState(null);
   const [paid, setPaid] = useState(false);
   const [bkId, setBkId] = useState('');
-  const hotels = [{ id: 1, name: 'Govind Flagship Grand Stay', tag: '⭐ 4.6 • Free Wi-Fi • Breakfast', price: 1199 }, { id: 2, name: 'Townhouse Royal Suites', tag: '⭐ 4.8 • Couple Friendly • AC', price: 1899 }];
+  const hotels = [{ id: 1, name: 'Govind Flagship Grand Stay', tag: '⭐ 4.6 • Free Wi-Fi • Breakfast', price: 1199 }, { id: 2, name: 'Govind Royal Suites & Resort', tag: '⭐ 4.8 • Couple Friendly • AC', price: 1899 }];
   const inp = { width: '100%', padding: 8, marginBottom: 6, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 12, boxSizing: 'border-box' };
 
   return (
     <div style={{ position: 'fixed', inset: 0, maxWidth: 480, margin: '0 auto', background: '#F8FAFC', zIndex: 130, overflowY: 'auto', fontFamily: 'sans-serif' }}>
       <header style={{ background: '#111827', color: '#FACC15', padding: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span onClick={onBack} style={{ background: '#FACC15', color: '#111', padding: '5px 10px', borderRadius: 8, fontWeight: 'bold' }}>← Back</span>
-        <b>🏨 GOVIND OYO HOTELS</b>
+        <b>🏨 GOVIND HOTEL</b>
         <span onClick={() => setSub(sub === 'search' ? 'manage' : 'search')} style={{ background: '#EF4444', color: '#fff', padding: '4px 8px', borderRadius: 8, fontSize: 10, fontWeight: 'bold' }}>{sub === 'search' ? 'Stay / Cancel' : 'Find Hotel'}</span>
       </header>
       <div style={{ padding: 11, fontSize: 12 }}>
         {sub === 'manage' ? (
-          <div><b>🏨 Cancel / Modify OYO Stay</b><input placeholder="Hotel Booking ID *" value={bkId} onChange={(e) => setBkId(e.target.value)} style={{ ...inp, marginTop: 7 }} /><a href={'https://wa.me' + encodeURIComponent('OYO HOTEL CANCEL: ' + bkId)} target="_blank" style={{ display: 'block', padding: 10, background: '#EF4444', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>Cancel / Modify →</a></div>
+          <div><b>🏨 Cancel / Modify Govind Hotel Stay</b><input placeholder="Hotel Booking ID *" value={bkId} onChange={(e) => setBkId(e.target.value)} style={{ ...inp, marginTop: 7 }} /><a href={'https://wa.me' + encodeURIComponent('GOVIND HOTEL CANCEL: ' + bkId)} target="_blank" style={{ display: 'block', padding: 10, background: '#EF4444', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>Cancel / Modify →</a></div>
         ) : !hotel ? (
           <>
             <input placeholder="City / Area (Kolkata, Goa, Mumbai...)" value={city} onChange={(e) => setCity(e.target.value)} style={inp} />
@@ -79,7 +79,7 @@ export function FullHotelApp({ onBack }) {
           <div style={{ background: '#fff', border: '1.5px solid #16A34A', borderRadius: 11, padding: 10 }}>
             <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 5px' }}><b>{hotel.name}</b><button onClick={() => setHotel(null)}>Change</button></p>
             <small>📍 {city} • {guests} ({inDt} to {outDt})</small>
-            {!paid ? <InstantQrPay amount={hotel.price} title={hotel.name} onPaid={() => setPaid(true)} /> : <a href={'https://wa.me' + encodeURIComponent(`OYO HOTEL PAID: ${hotel.name} | ${city} | ${inDt} to ${outDt} | ${guests}`)} target="_blank" style={{ display: 'block', padding: 10, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>🎫 Download Hotel Voucher →</a>}
+            {!paid ? <InstantQrPay amount={hotel.price} title={hotel.name} onPaid={() => setPaid(true)} /> : <a href={'https://wa.me' + encodeURIComponent(`GOVIND HOTEL PAID: ${hotel.name} | ${city} | ${inDt} to ${outDt} | ${guests}`)} target="_blank" style={{ display: 'block', padding: 10, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>🎫 Download Hotel Voucher →</a>}
           </div>
         )}
       </div>
