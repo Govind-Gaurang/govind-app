@@ -8,6 +8,7 @@ import GovindLogo from '../components/GovindLogo';
 import HelpChat from '../components/HelpChat';
 import UserZone from '../components/UserZone';
 import SlideRouter from '../components/SlideRouter';
+import { matchSmart } from '../components/SmartSearch';
 
 export default function HomePage() {
   const [tab, setTab] = useState('home');
@@ -47,12 +48,11 @@ export default function HomePage() {
     });
   }
 
-  const wds = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  const fCats = cats.filter((c) => !wds.length || wds.every((w) => (c.name_en || '').toLowerCase().includes(w)));
+  const fCats = cats.filter((c) => matchSmart(c.name_en, q));
   const fShops = shops.filter((s) => {
-    const h = ((s.shop_name_en || '') + ' ' + (s.category_name || '') + ' ' + (s.area_text || '') + ' ' + (s.pincode || '')).toLowerCase();
-    const ok = !cat || (cat === 'BANK' ? /bank|mitra|aeps|csp|finance/i.test(h) : cat === 'CER' ? /ceramic|tiles|marble/i.test(h) : h.includes(cat.toLowerCase()));
-    return ok && (!bank || h.includes(bank.split(' ')[0].toLowerCase())) && (!city || h.includes(city.toLowerCase())) && (!wds.length || wds.every((w) => h.includes(w)));
+    const h = `${s.shop_name_en} ${s.category_name} ${s.area_text} ${s.pincode}`;
+    const ok = !cat || (cat === 'BANK' ? /bank|mitra|aeps|csp|finance/i.test(h) : cat === 'CER' ? /ceramic|tiles|marble/i.test(h) : matchSmart(h, cat));
+    return ok && (!bank || h.toLowerCase().includes(bank.split(' ')[0].toLowerCase())) && (!city || h.toLowerCase().includes(city.toLowerCase())) && matchSmart(h, q);
   });
 
   const isDry = /^(36|37|38|39|80|81|82|83|84|85)/.test(String(city || prof.pincode || ''));
@@ -91,7 +91,7 @@ export default function HomePage() {
             <span onClick={() => setPop('help')} style={{ background: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>🎧 Help</span>
           </span>
         </p>
-        {showSearch ? <input placeholder={tab === 'cats' ? '🔍 Search all categories...' : '🔍 Search milk, barber, pincode...'} value={q} onChange={(e) => { setQ(e.target.value); if (tab === 'home') setCity(''); }} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} /> : null}
+        {showSearch ? <input placeholder='🔍 Search baby, girl, dudh, shak, dava, pincode...' value={q} onChange={(e) => { setQ(e.target.value); if (tab === 'home') setCity(''); }} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} /> : null}
       </header>
       {tab === 'home' ? <SlideRouter slide={slide} setSlide={setSlide} cat={cat} setCat={setCat} bank={bank} setBank={setBank} fCats={fCats} fShops={fShops} shops={shops} city={city} onAllCats={() => setTab('cats')} onGps={(p) => setCity(p)} wallet={prof.wallet_balance} ph={ph} onCer={() => { setCat(cat === 'CER' ? '' : 'CER'); setSlide(0); }} onSos={() => (window.location.href = '/ambulance')} /> : null}
       {tab === 'cats' ? (
