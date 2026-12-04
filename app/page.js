@@ -56,6 +56,11 @@ export default function HomePage() {
   const nav = [
     { icon: '🏠', label: '1. Home Hub', onClick: () => { setTab('home'); setSlide(0); } },
     { icon: '🛒', label: '2. Gujari & Shops', onClick: () => { setTab('home'); setSlide(1); } },
+    { icon: '🎬', label: '3. Reels & Brand Ads', onClick: () => { setTab('home'); setSlide(2); } },
+    { icon: '🗳️', label: '4. Live CM/PM Poll', onClick: () => { setTab('home'); setSlide(3); } },
+    { icon: '🎓', label: '5. Education & ₹5 Test', onClick: () => { setTab('home'); setSlide(4); } },
+    { icon: '✈️', label: '6. RedBus & Hotel Travel', onClick: () => { setTab('home'); setSlide(5); } },
+    { icon: '👑', label: '7. Govind Brands & B2B', onClick: () => { setTab('home'); setSlide(6); } },
     { icon: '🏦', label: 'Govind Bank (0% A/C)', href: '/bank' },
     { icon: '💠', label: 'Govind Pay (UPI)', href: '/pay' },
     { icon: '⚡', label: 'Govind Go (Bike/Cab)', href: '/ride' },
