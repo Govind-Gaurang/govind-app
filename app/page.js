@@ -58,13 +58,13 @@ export default function HomePage() {
   const nav = [
     { icon: '🏠', label: '1. Home Hub', onClick: () => { setTab('home'); setSlide(0); } },
     { icon: '🛒', label: '2. Gujari & Shops', onClick: () => { setTab('home'); setSlide(1); } },
-    { icon: '🏦', label: 'Govind Bank, Pay, Loan & Fuel', href: '/bank' },
+    { icon: '🏦', label: 'Govind Bank (0% A/C)', href: '/bank' },
+    { icon: '💠', label: 'Govind Pay (UPI)', href: '/pay' },
+    { icon: '🚑', label: 'Govind 108 & Janani Care', href: '/ambulance' },
+    { icon: '⛽', label: 'Govind Petroleum & Gas', href: '/fuel' },
     { icon: '🤝', label: 'Govind Partner & Career', href: '/partner' },
     { icon: '📦', label: '7. B2B Brand Store', onClick: () => { setTab('home'); setSlide(6); } },
-    { icon: '✈️', label: '8. Travels Desk', onClick: () => { setTab('home'); setSlide(7); } },
-    { icon: '🎓', label: '5. Edu & Mock Test (₹5)', href: '/mocktest' },
-    { icon: '🗳️', label: '4. Live CM/PM Poll', onClick: () => { setTab('home'); setSlide(3); } },
-    { icon: '👑', label: '9. Govind Brands', onClick: () => { setTab('home'); setSlide(8); } }
+    { icon: '✈️', label: '8. Travels Desk', onClick: () => { setTab('home'); setSlide(7); } }
   ];
 
   const isHome0 = tab === 'home' && slide === 0;
@@ -74,12 +74,11 @@ export default function HomePage() {
     <main onTouchStart={(e) => setTx(e.touches[0].clientX)} onTouchEnd={(e) => { const d = tx - e.changedTouches[0].clientX; if (tab === 'home' && d > 55 && slide < 8) setSlide(slide + 1); if (tab === 'home' && d < -55 && slide > 0) setSlide(slide - 1); }} style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FAFAFA', paddingBottom: 145, touchAction: 'pan-y' }}>
       <SideDrawer open={menu} onClose={() => setMenu(false)} title="Govind" items={nav} />
       <HelpChat open={pop === 'help'} onClose={() => setPop('')} />
-      {pop === 'sos' ? <section onClick={() => setPop('')} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 120, padding: 16 }}><p style={{ background: '#fff', padding: 14, borderRadius: 14 }}><b>🚨 SOS:</b> <a href="tel:112">112</a> • <a href="tel:108">108</a> • <a href="tel:1962">1962</a></p></section> : null}
       <header style={{ background: '#FACC15', padding: 12, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }}>
         <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: isHome0 ? '0 0 6px' : 0 }}><span style={{ display: 'flex', gap: 4, alignItems: 'center' }}><span onClick={() => setMenu(true)} style={{ background: '#111', color: '#fff', borderRadius: 8, padding: '4px 8px' }}>☰</span><GovindLogo size={24} /><span onClick={liveGps} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 6px', fontSize: 10 }}>📍 {city || 'GPS'}</span></span><span style={{ display: 'flex', gap: 4 }}><span onClick={() => { setTab('home'); setSlide(2); }} style={{ background: '#16A34A', color: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>💰 ₹{Number(prof.wallet_balance || 0).toFixed(2)}</span><span onClick={() => setPop('help')} style={{ background: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>🎧 Help</span></span></p>
         {isHome0 ? <input placeholder='🔍 Search milk, barber, pincode...' value={q} onChange={(e) => { setQ(e.target.value); setCity(''); }} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} /> : null}
       </header>
-      {tab === 'home' ? <SlideRouter slide={slide} setSlide={setSlide} cat={cat} setCat={setCat} bank={bank} setBank={setBank} fCats={fCats} fShops={fShops} shops={shops} city={city} onAllCats={() => setTab('cats')} onGps={(p) => setCity(p)} wallet={prof.wallet_balance} ph={ph} onCer={() => { setCat(cat === 'CER' ? '' : 'CER'); setSlide(0); }} onSos={() => setPop('sos')} /> : null}
+      {tab === 'home' ? <SlideRouter slide={slide} setSlide={setSlide} cat={cat} setCat={setCat} bank={bank} setBank={setBank} fCats={fCats} fShops={fShops} shops={shops} city={city} onAllCats={() => setTab('cats')} onGps={(p) => setCity(p)} wallet={prof.wallet_balance} ph={ph} onCer={() => { setCat(cat === 'CER' ? '' : 'CER'); setSlide(0); }} onSos={() => (window.location.href = '/ambulance')} /> : null}
       {tab === 'cats' ? <section style={{ padding: 12, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>{fCats.map((c) => <div key={c.id} onClick={() => { setCat(c.name_en); setTab('home'); setSlide(0); }} style={{ padding: 8, borderRadius: 10, border: '1px solid #ddd', background: '#fff', textAlign: 'center' }}><span style={{ fontSize: 20, display: 'block' }}>{c.icon || '🛍️'}</span><b style={{ fontSize: 10 }}>{c.name_en}</b></div>)}</section> : null}
       {tab !== 'home' && tab !== 'cats' ? <UserZone tab={tab} userPhone={ph} prof={prof} setProf={setProf} orders={orders} reload={() => load(ph)} onLogin={() => setOtp(true)} onHome={() => setTab('home')} /> : null}
       <BottomBar tab={tab} setTab={setTab} cartCount={0} />
