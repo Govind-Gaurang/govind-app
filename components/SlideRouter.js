@@ -1,74 +1,93 @@
 'use client';
 import { useState } from 'react';
-import HomeHub from './HomeHub';
-import { Slide3ReelsBox, Slide4PollBox, Slide5EduBox } from './SlidesCore';
 
-export default function SlideRouter(p) {
-  const { slide, setSlide, cat, setCat, fCats, fShops, onAllCats, onGps, wallet, onCer } = p;
-  const [trMode, setTrMode] = useState('Bus (Pink Ladies)');
-  const [fromTo, setFromTo] = useState('');
+export function Slide3ReelsBox({ wallet = 0 }) {
+  const [adTitle, setAdTitle] = useState('');
+  const [users, setUsers] = useState(100000);
+  const [earned, setEarned] = useState(Number(wallet || 0));
+  const adPrice = Math.round(users * 0.2 * 4);
 
   return (
-    <>
-      {slide === 0 ? <HomeHub cat={cat} setCat={setCat} fCats={fCats} fShops={fShops} onAllCats={onAllCats} onGps={onGps} /> : null}
-      {slide === 1 ? (
-        <section style={{ padding: 12, textAlign: 'center' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
-            <a href="/gujari" style={{ background: '#0F172A', color: '#FACC15', padding: 16, borderRadius: 14, border: '2px solid #38BDF8', textDecoration: 'none' }}><b>🛒 GUJARI BAZAAR</b><br /><small style={{ color: '#BAE6FD' }}>No-GST ₹199 →</small></a>
-            <a href="/vendor" style={{ background: '#fff', color: '#111', padding: 16, borderRadius: 14, border: '2px solid #EAB308', textDecoration: 'none' }}><b>🏪 ADD YOUR SHOP</b><br /><small style={{ color: '#16A34A' }}>Store Plan ₹499 →</small></a>
-          </div>
-          <a href="/agent" style={{ display: 'block', padding: 11, background: '#DCFCE7', color: '#14532D', borderRadius: 11, textDecoration: 'none', fontWeight: 'bold', border: '1px solid #16A34A' }}>🎓 Earn ₹39/Shop Affiliate &amp; ₹199 Setup Agent →</a>
-        </section>
-      ) : null}
-      {slide === 2 ? <Slide3ReelsBox wallet={wallet} /> : null}
-      {slide === 3 ? <Slide4PollBox /> : null}
-      {slide === 4 ? <Slide5EduBox /> : null}
-      {slide === 5 ? <section style={{ padding: 20, textAlign: 'center' }}><h3>🏏 TATA IPL &amp; Live Cricket Hub</h3><p>Launching Next!</p></section> : null}
-      {slide === 6 ? (
-        <section style={{ padding: 12 }}>
-          <div style={{ background: '#0F172A', color: '#FACC15', padding: 14, borderRadius: 14, border: '1.5px solid #FACC15' }}>
-            <b style={{ fontSize: 14 }}>📦 GOVIND B2B BRAND WHOLESALE STORE</b>
-            <p style={{ color: '#CBD5E1', fontSize: 11.5 }}>Direct Factory Rates for Registered Govind Shopkeepers &amp; Gujari Carts!</p>
-            <a href="/vendor" style={{ display: 'block', padding: 10, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>🏪 Register Shop &amp; Unlock B2B Rates →</a>
-          </div>
-        </section>
-      ) : null}
-      {slide === 7 ? (
-        <section style={{ padding: 12 }}>
-          <div style={{ background: '#fff', border: '1.5px solid #0284C7', borderRadius: 14, padding: 12, fontSize: 12 }}>
-            <b style={{ fontSize: 14, color: '#0369A1' }}>✈️ GOVIND TRAVELS DESK (Bus • Car • Flight • Hotel)</b>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 5, margin: '8px 0' }}>
-              {['🚌 Bus (Pink Ladies)', '🚗 Outstation Car', '✈️ Flight Ticket', '🏨 Hotel Room'].map((m) => (
-                <span key={m} onClick={() => setTrMode(m)} style={{ padding: 8, borderRadius: 8, textAlign: 'center', fontWeight: 'bold', fontSize: 11, background: trMode === m ? '#0284C7' : '#F1F5F9', color: trMode === m ? '#fff' : '#111' }}>{m}</span>
-              ))}
-            </div>
-            <input placeholder="From City → To City & Travel Date *" value={fromTo} onChange={(e) => setFromTo(e.target.value)} style={{ width: '100%', padding: 9, borderRadius: 8, border: '1px solid #CBD5E1', marginBottom: 7, boxSizing: 'border-box' }} />
-            <a href={'https://wa.me' + encodeURIComponent(`✈️ GOVIND TRAVELS:\nMode: ${trMode}\nRoute/Date: ${fromTo}`)} target="_blank" style={{ display: 'block', padding: 10, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>⚡ Book {trMode} Now →</a>
-          </div>
-        </section>
-      ) : null}
-      {slide === 8 ? <section style={{ padding: 20, textAlign: 'center' }}><h3>👑 12 Months – 12 Movies &amp; ₹10 Cr Deal</h3><p>Launching Next!</p></section> : null}
+    <section style={{ padding: 12, fontSize: 12 }}>
+      <div style={{ background: '#0F172A', color: '#FACC15', padding: 12, borderRadius: 14, marginBottom: 10, border: '1.5px solid #FACC15' }}>
+        <b style={{ fontSize: 14 }}>🎬 GOVIND REELS — WATCH &amp; EARN ₹0.20/REEL</b>
+        <p style={{ margin: '4px 0 8px', color: '#86EFAC', fontSize: 11.5, fontWeight: 'bold' }}>💰 Your Reels Wallet: ₹{earned.toFixed(2)}</p>
+        <button type="button" onClick={() => setEarned((e) => e + 0.2)} style={{ width: '100%', padding: 9, background: '#2563EB', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', marginBottom: 10 }}>▶️ Watch Brand Reel (+₹0.20 Instant) →</button>
 
-      {slide <= 1 ? (
-        <div style={{ position: 'fixed', bottom: 106, right: 10, display: 'flex', flexDirection: 'column', gap: 6, zIndex: 45 }}>
-          <div onClick={() => setSlide(8)} style={{ width: 46, height: 46, borderRadius: '50%', background: '#111', border: '2px solid #FACC15', color: '#FACC15', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', boxShadow: '0 3px 8px rgba(0,0,0,0.35)' }}>
-            <span style={{ fontSize: 14 }}>👑</span><b style={{ fontSize: 7.5 }}>GOLD</b>
-          </div>
-          <a href="/farmer" style={{ width: 46, height: 46, borderRadius: '50%', background: '#15803D', border: '2px solid #FACC15', color: '#FEF08A', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', boxShadow: '0 3px 8px rgba(0,0,0,0.35)' }}>
-            <span style={{ fontSize: 14 }}>🌾</span><b style={{ fontSize: 7 }}>FARMER</b>
-          </a>
-        </div>
-      ) : null}
-
-      <div style={{ position: 'fixed', bottom: 54, left: 0, right: 0, maxWidth: 480, margin: '0 auto', background: '#fff', borderTop: '1px solid #E2E8F0', padding: '5px 8px 3px', zIndex: 40 }}>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 5, marginBottom: 5 }}>
-          {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => <span key={i} onClick={() => setSlide(i)} style={{ width: slide === i ? 16 : 6, height: 6, borderRadius: 4, background: slide === i ? '#111' : '#CBD5E1' }} />)}
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, textAlign: 'center', fontSize: 11 }}>
-          <span onClick={onCer} style={{ background: '#1E293B', color: '#FACC15', padding: '6px 4px', borderRadius: 9, fontWeight: 'bold' }}>🧱 Ceramic</span>
-          <span onClick={() => setSlide(2)} style={{ background: '#16A34A', color: '#fff', padding: '6px 4px', borderRadius: 9, fontWeight: 'bold' }}>🎬 Earn/Ads</span>
+        <div style={{ background: '#1E293B', padding: 10, borderRadius: 10, border: '1px solid #38BDF8' }}>
+          <b style={{ color: '#38BDF8', fontSize: 12 }}>📢 Live Brand Promotion Calculator (Users × ₹0.20 × 4):</b>
+          <select value={users} onChange={(e) => setUsers(Number(e.target.value))} style={{ width: '100%', padding: 7, borderRadius: 7, marginTop: 6, fontWeight: 'bold' }}>
+            <option value={10000}>10,000 Active Users → Ad Rate: ₹8,000</option>
+            <option value={50000}>50,000 Active Users → Ad Rate: ₹40,000</option>
+            <option value={100000}>1,00,000 Active Users → Ad Rate: ₹80,000</option>
+            <option value={500000}>5,00,000 Active Users → Ad Rate: ₹4,00,000</option>
+          </select>
+          <input placeholder="Your Brand / Company Name *" value={adTitle} onChange={(e) => setAdTitle(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 8, border: 'none', marginTop: 6, boxSizing: 'border-box' }} />
+          <a href={'https://wa.me' + encodeURIComponent(`📢 GOVIND BRAND PROMOTION:\nBrand: ${adTitle}\nTarget Active Users: ${users.toLocaleString()}\nCalculated Ad Fee (Users × ₹0.20 × 4): ₹${adPrice.toLocaleString()}`)} target="_blank" style={{ display: 'block', marginTop: 7, padding: 9, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>⚡ Book Brand Ad (₹{adPrice.toLocaleString()}) →</a>
         </div>
       </div>
-    </>
+    </section>
+  );
+}
+
+export function Slide4PollBox() {
+  const [votes, setVotes] = useState({ BJP: 42, INC: 31, AAP: 18, OTH: 9 });
+  const [voted, setVoted] = useState('');
+  const [msg, setMsg] = useState('');
+  const [chat, setChat] = useState(['Ramesh (Bhavnagar): Development & Roads matter most!', 'Priya (Surat): Better jobs & education for youth!']);
+  const total = Object.values(votes).reduce((a, b) => a + b, 0);
+
+  function vote(k) {
+    if (voted) return alert('✅ You already voted in this live poll!');
+    setVotes((v) => ({ ...v, [k]: v[k] + 1 }));
+    setVoted(k);
+  }
+
+  return (
+    <section style={{ padding: 12, fontSize: 12 }}>
+      <div style={{ background: '#fff', border: '1.5px solid #1E3A8A', borderRadius: 14, padding: 12, marginBottom: 10 }}>
+        <b style={{ fontSize: 14, color: '#1E3A8A' }}>🗳️ LIVE CM &amp; PM PUBLIC OPINION POLL ({total} Votes)</b>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, height: 110, alignItems: 'end', background: '#F8FAFC', padding: 10, borderRadius: 10, margin: '8px 0' }}>
+          {Object.entries(votes).map(([k, v]) => {
+            const pct = Math.round((v / total) * 100);
+            return (
+              <div key={k} onClick={() => vote(k)} style={{ textAlign: 'center', cursor: 'pointer' }}>
+                <small style={{ fontWeight: 'bold', fontSize: 10 }}>{pct}%</small>
+                <div style={{ height: Math.max(16, pct * 1.4), background: voted === k ? '#16A34A' : '#1E3A8A', borderRadius: '6px 6px 0 0', margin: '3px auto', width: '70%' }} />
+                <b style={{ fontSize: 10.5 }}>{k}</b>
+              </div>
+            );
+          })}
+        </div>
+        <small style={{ color: '#475569' }}>Tap any bar above to cast your 1-Tap Live Vote!</small>
+      </div>
+
+      <div style={{ background: '#fff', border: '1px solid #CBD5E1', borderRadius: 12, padding: 10 }}>
+        <b>💬 Live Public Debate Chat</b>
+        <div style={{ maxHeight: 90, overflowY: 'auto', margin: '6px 0', fontSize: 11, color: '#334155' }}>
+          {chat.map((c, i) => <p key={i} style={{ margin: '3px 0', background: '#F1F5F9', padding: 5, borderRadius: 6 }}>{c}</p>)}
+        </div>
+        <div style={{ display: 'flex', gap: 5 }}>
+          <input placeholder="Write your opinion..." value={msg} onChange={(e) => setMsg(e.target.value)} style={{ flex: 1, padding: 7, borderRadius: 7, border: '1px solid #CBD5E1' }} />
+          <button onClick={() => { if (msg.trim()) { setChat([...chat, 'Citizen: ' + msg]); setMsg(''); } }} style={{ padding: '7px 12px', background: '#111', color: '#FACC15', border: 'none', borderRadius: 7, fontWeight: 'bold' }}>Send</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function Slide5EduBox() {
+  const [ans, setAns] = useState('');
+  return (
+    <section style={{ padding: 12, fontSize: 12 }}>
+      <div style={{ background: '#fff', border: '1.5px solid #0284C7', borderRadius: 14, padding: 12 }}>
+        <b style={{ fontSize: 14, color: '#0369A1' }}>🎓 GOVIND EDUCATION &amp; ₹5 GOVT MOCK TEST</b>
+        <p style={{ margin: '6px 0', fontWeight: 'bold' }}>Sample Q1: Which is the longest river in Gujarat?</p>
+        {['Sabarmati', 'Narmada', 'Tapi', 'Mahi'].map((o) => (
+          <div key={o} onClick={() => setAns(o)} style={{ padding: 8, marginBottom: 5, borderRadius: 8, border: '1px solid #CBD5E1', background: ans === o ? (o === 'Narmada' ? '#DCFCE7' : '#FEE2E2') : '#F8FAFC', fontWeight: 'bold' }}>{o}</div>
+        ))}
+        <a href="upi://pay?pa=paytm.s4p7cwf@pty&pn=GOVIND.SHOP&am=5&cu=INR&tn=Govind%20Mock%20Test%205" style={{ display: 'block', marginTop: 8, padding: 10, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>⚡ Unlock Full GPSC / UPSC / Police Mock Test (₹5) →</a>
+      </div>
+    </section>
   );
 }
