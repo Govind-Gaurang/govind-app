@@ -9,6 +9,8 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }
     });
   }
 
+  const cleanCats = fCats.filter((c) => !/doc|health|med|clinic|hosp/i.test(c.name_en || ''));
+
   return (
     <section style={{ padding: 12 }}>
       <style>{`@keyframes ltr { 0% { transform: translateX(-15%); } 100% { transform: translateX(35%); } }`}</style>
@@ -23,14 +25,19 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }
         </div>
       </div>
 
-      <p style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, margin: '0 0 8px' }}>
+      <p style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, margin: '0 0 6px' }}>
         <a href="/vendor" style={{ background: '#FEF9C3', border: '1px solid #EAB308', padding: 8, borderRadius: 10, textAlign: 'center', fontWeight: 'bold', fontSize: 11, textDecoration: 'none', color: '#111' }}>🏪 Add Shop (Max MRP) →</a>
-        <a href="/partner" style={{ background: '#FEF9C3', border: '1px solid #EAB308', padding: 8, borderRadius: 10, textAlign: 'center', fontWeight: 'bold', fontSize: 11, textDecoration: 'none', color: '#111' }}>🤝 Govind Partner →</a>
+        <a href="/agent" style={{ background: '#DCFCE7', border: '1px solid #16A34A', padding: 8, borderRadius: 10, textAlign: 'center', fontWeight: 'bold', fontSize: 11, textDecoration: 'none', color: '#14532D' }}>🎓 Affiliate ₹39 &amp; Agent →</a>
       </p>
+
+      <a href="/ambulance" style={{ display: 'block', background: 'linear-gradient(135deg,#7F1D1D,#DC2626)', color: '#fff', padding: 10, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginBottom: 8, border: '1.5px solid #FCA5A5' }}>
+        <b style={{ fontSize: 12.5, display: 'block', color: '#FEF08A' }}>🏥 GOVIND 108, DR &amp; NURSE CARE</b>
+        <small style={{ fontSize: 10 }}>Emergency Ambulance • Home Doctor/Nurse Visit • Pregnancy Care →</small>
+      </a>
 
       <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 6px' }}><b>Services <small style={{ color: '#16A34A' }}>(🛡️ MRP &amp; ≤15% Cap)</small></b><span onClick={onAllCats} style={{ color: '#0284C7', fontSize: 12 }}>All →</span></p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
-        {fCats.slice(0, 6).map((c) => (
+        {cleanCats.slice(0, 6).map((c) => (
           <div key={c.id} onClick={() => setCat(cat === c.name_en ? '' : c.name_en)} style={{ padding: 8, borderRadius: 10, border: '1px solid #E2E8F0', background: cat === c.name_en ? '#FEF08A' : '#fff', textAlign: 'center' }}>
             <span style={{ fontSize: 20, display: 'block' }}>{c.icon || '🛍️'}</span>
             <b style={{ fontSize: 10 }}>{c.name_en}</b>
@@ -52,8 +59,8 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }
       ))}
 
       <a href="/fuel" style={{ display: 'block', background: 'linear-gradient(135deg,#9A3412,#EA580C)', color: '#fff', padding: 10, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginTop: 6 }}>
-        <b style={{ fontSize: 13, display: 'block' }}>⛽ GOVIND PETROLEUM &amp; DIESEL SOS</b>
-        <small style={{ fontSize: 10, color: '#FEF08A' }}>24×7 Emergency Road Rescue &amp; Home Fuel Delivery →</small>
+        <b style={{ fontSize: 13, display: 'block' }}>⛽ GOVIND PETROLEUM &amp; LPG GAS</b>
+        <small style={{ fontSize: 10, color: '#FEF08A' }}>15-Min Fuel SOS &amp; Home Gas Cylinder Delivery →</small>
       </a>
     </section>
   );
