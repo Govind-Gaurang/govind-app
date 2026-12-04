@@ -38,7 +38,11 @@ export default function GovindBankApp() {
   if (!simPh) {
     return (
       <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#fff', padding: 18, fontFamily: 'sans-serif' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}><GovindLogo size={32} /><b style={{ fontSize: 17, color: '#0F172A' }}>GOVIND BANK SECURITY</b></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+          <a href="/" style={{ textDecoration: 'none', fontSize: 20, fontWeight: 'bold', color: '#0F172A' }}>←</a>
+          <GovindLogo size={32} />
+          <b style={{ fontSize: 17, color: '#0F172A' }}>GOVIND BANK SECURITY</b>
+        </div>
         <p style={{ fontSize: 12, color: '#475569' }}>Select SIM Card to verify (1 Mobile + 1 SIM = Strictly 1 Bank A/C):</p>
         {[['📶 SIM 1 (Primary)', inPh], ['📶 SIM 2 (Secondary)', '']].map(([lbl, num]) => (
           <div key={lbl} onClick={() => num && verifySim(num)} style={{ border: '2px solid #1E3A8A', borderRadius: 12, padding: 12, marginBottom: 8, background: '#EFF6FF' }}>
@@ -54,10 +58,10 @@ export default function GovindBankApp() {
   return (
     <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#F8FAFC', paddingBottom: 40, fontFamily: 'sans-serif' }}>
       <header style={{ background: 'linear-gradient(135deg,#0F172A,#1E3A8A)', color: '#fff', padding: 14, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 }}>
-        <p style={{ display: 'flex', justifyContent: 'space-between', margin: 0, fontSize: 11 }}><a href="/" style={{ color: '#FEF08A', textDecoration: 'none' }}>← Home</a><span style={{ color: '#86EFAC' }}>🔒 {devId}</span></p>
+        <p style={{ display: 'flex', justifyContent: 'space-between', margin: 0, fontSize: 11 }}><a href="/" style={{ color: '#FEF08A', textDecoration: 'none', fontWeight: 'bold' }}>← Govind Home</a><span style={{ color: '#86EFAC' }}>🔒 {devId}</span></p>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
           <GovindLogo size={32} />
-          <div><b style={{ fontSize: 16, color: '#FACC15' }}>GOVIND BANK (0% SAVING)</b><br /><small style={{ color: '#BAE6FD', fontSize: 10.5 }}>Kotak811-Style Digital Bank • RuPay ATM Card • Doorstep Agent</small></div>
+          <div><b style={{ fontSize: 16, color: '#FACC15' }}>GOVIND BANK (0% SAVING)</b><br /><small style={{ color: '#BAE6FD', fontSize: 10.5 }}>Digital Bank • RuPay ATM Card • Doorstep Agent</small></div>
         </div>
       </header>
 
@@ -75,7 +79,7 @@ export default function GovindBankApp() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7, marginBottom: 12, textAlign: 'center', fontSize: 11 }}>
-              {[['💳', 'ATM Card', () => setView('card')], ['📒', 'Passbook', () => setView('pass')], ['🏠', 'Bank Agent', () => setView('home')], ['💰', 'Govind Loan', () => setView('loan')], ['📈', 'Share Mkt', () => alert('📈 Govind Share Market (Zero-Bug Demat) Launching Soon!')], ['G', 'Govind Pay', () => (window.location.href = '/pay')]].map(([ic, lb, fn]) => (
+              {[['💳', 'ATM Card', () => setView('card')], ['📒', 'Passbook', () => setView('pass')], ['🏠', 'Bank Agent', () => setView('home')], ['💰', 'Govind Loan', () => setView('loan')], ['📈', 'Share Mkt', () => alert('📈 Govind Share Market Launching Soon!')], ['G', 'Govind Pay', () => (window.location.href = '/pay')]].map(([ic, lb, fn]) => (
                 <div key={lb} onClick={fn} style={{ background: '#fff', border: '1px solid #CBD5E1', borderRadius: 12, padding: 10 }}>
                   <span style={{ fontSize: 20, display: 'block', fontWeight: 'bold' }}>{ic}</span><b>{lb}</b>
                 </div>
