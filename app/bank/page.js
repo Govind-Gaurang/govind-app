@@ -3,12 +3,10 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import GovindLogo from '../../components/GovindLogo';
 import BankKycForm from '../../components/BankKycForm';
+import SimSelector from '../../components/SimSelector';
 
 export default function GovindBankApp() {
   const [simPh, setSimPh] = useState('');
-  const [sim1, setSim1] = useState('8401426326');
-  const [sim2, setSim2] = useState('');
-  const [selSim, setSelSim] = useState(1);
   const [devId, setDevId] = useState('');
   const [ac, setAc] = useState(null);
   const [view, setView] = useState('home');
@@ -29,32 +27,14 @@ export default function GovindBankApp() {
     if (data) setAc(data);
   }
 
-  function verifySim() {
-    const num = selSim === 1 ? sim1 : sim2;
-    if (num.trim().length < 10) return alert('❌ Enter valid 10-Digit SIM number!');
-    localStorage.setItem('govind_bank_sim', num.trim());
-    setSimPh(num.trim());
-    loadAc(num.trim(), devId);
+  function verifySim(num) {
+    localStorage.setItem('govind_bank_sim', num);
+    setSimPh(num);
+    loadAc(num, devId);
   }
 
+  if (!simPh) return <SimSelector title="GOVIND BANK" onVerified={verifySim} />;
   const inp = { width: '100%', padding: 9, marginBottom: 7, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 12, boxSizing: 'border-box' };
-
-  if (!simPh) {
-    return (
-      <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#fff', padding: 16, fontFamily: 'sans-serif' }}>
-        <a href="/" style={{ color: '#1E3A8A', textDecoration: 'none', fontSize: 12.5, fontWeight: 'bold', display: 'inline-block', marginBottom: 10 }}>← Back to Govind Home</a>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}><GovindLogo size={32} /><b style={{ fontSize: 17, color: '#0F172A' }}>GOVIND BANK — SIM VERIFY</b></div>
-        <p style={{ fontSize: 12, color: '#475569', marginBottom: 12 }}>Select which SIM in this phone is linked with your Bank Account (Bank-linked SIM must be inside this phone):</p>
-        <div onClick={() => setSelSim(1)} style={{ border: selSim === 1 ? '2px solid #16A34A' : '1px solid #CBD5E1', borderRadius: 12, padding: 11, marginBottom: 8, background: selSim === 1 ? '#DCFCE7' : '#F8FAFC' }}>
-          <b>📶 SIM 1 (Slot 1)</b><input type="tel" value={sim1} onChange={(e) => setSim1(e.target.value)} placeholder="SIM 1 Mobile Number" style={{ ...inp, marginTop: 5, marginBottom: 0, background: '#fff' }} />
-        </div>
-        <div onClick={() => setSelSim(2)} style={{ border: selSim === 2 ? '2px solid #16A34A' : '1px solid #CBD5E1', borderRadius: 12, padding: 11, marginBottom: 12, background: selSim === 2 ? '#DCFCE7' : '#F8FAFC' }}>
-          <b>📶 SIM 2 (Slot 2)</b><input type="tel" value={sim2} onChange={(e) => setSim2(e.target.value)} placeholder="Enter SIM 2 Mobile Number (If using SIM 2)" style={{ ...inp, marginTop: 5, marginBottom: 0, background: '#fff' }} />
-        </div>
-        <button onClick={verifySim} style={{ width: '100%', padding: 12, background: '#1E3A8A', color: '#FACC15', border: 'none', borderRadius: 10, fontWeight: 'bold', fontSize: 13 }}>Verify SIM {selSim} &amp; Connect Bank A/C →</button>
-      </main>
-    );
-  }
 
   return (
     <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#F8FAFC', paddingBottom: 40, fontFamily: 'sans-serif' }}>
