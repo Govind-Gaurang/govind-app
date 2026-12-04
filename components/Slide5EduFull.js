@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import InstantQrPay from './InstantQrPay';
 
-const MEDIUMS = ['Gujarati Medium', 'English Medium', 'Hindi Medium', 'Marathi Medium', 'Bengali (Bangla) Medium', 'Tamil Medium', 'Telugu Medium', 'Kannada Medium', 'Malayalam Medium', 'Punjabi Medium', 'Odia Medium', 'Assamese Medium', 'Urdu Medium'];
+const MEDIUMS = ['English Medium', 'Hindi Medium', 'Gujarati Medium', 'Marathi Medium', 'Bengali (Bangla) Medium', 'Tamil Medium', 'Telugu Medium', 'Kannada Medium', 'Malayalam Medium', 'Punjabi Medium', 'Odia Medium', 'Assamese Medium', 'Urdu Medium'];
 
 const BOARDS = [
   { id: 'sch', title: '🏫 Govind Online School', items: [['KG (Jr.KG / Sr.KG)', 999], ['Class 1 to 5 (NCERT)', 1999], ['Class 6 to 9 (NCERT)', 3999], ['Class 10th Board', 9999], ['Class 12th Commerce/Arts', 9999], ['Class 12th Science (PCM/PCB)', 19999]] },
@@ -14,7 +14,7 @@ const BOARDS = [
 export default function Slide5EduFull() {
   const [dot, setDot] = useState(0);
   const [q, setQ] = useState('');
-  const [med, setMed] = useState('Gujarati Medium');
+  const [med, setMed] = useState('English Medium');
   const [mode, setMode] = useState('school');
   const [sel, setSel] = useState(null);
   const [stName, setStName] = useState('');
@@ -32,7 +32,9 @@ export default function Slide5EduFull() {
       <div style={{ background: '#fff', border: '1.5px solid #0284C7', borderRadius: 14, padding: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
           <b style={{ fontSize: 13, color: '#0369A1' }}>🎓 GOVIND ONLINE SCHOOL &amp; COLLEGE</b>
-          <div style={{ display: 'flex', gap: 5 }}>{[0, 1].map((i) => <span key={i} onClick={() => setDot(i)} style={{ width: dot === i ? 18 : 8, height: 8, borderRadius: 5, background: dot === i ? '#0284C7' : '#CBD5E1' }} />)}</div>
+          <div style={{ display: 'flex', gap: 4, background: '#111', padding: '4px 7px', borderRadius: 10 }}>
+            {[0, 1].map((i) => <span key={i} onClick={() => setDot(i)} style={{ width: 7, height: 7, borderRadius: '50%', background: dot === i ? '#FACC15' : '#64748B', cursor: 'pointer' }} />)}
+          </div>
         </div>
 
         {dot === 0 ? (
@@ -78,7 +80,7 @@ export default function Slide5EduFull() {
           </div>
         )}
       </div>
-      <div onClick={() => setDot(1)} style={{ position: 'fixed', bottom: 92, left: 0, right: 0, maxWidth: 480, margin: '0 auto', background: '#111827', borderTop: '1.5px solid #FACC15', padding: '5px 0', overflow: 'hidden', whiteSpace: 'nowrap', zIndex: 42 }}><span style={{ display: 'inline-block', color: '#FACC15', fontWeight: 'bold', fontSize: 10.5, animation: 'eduRtl 14s linear infinite' }}>👩‍🏫 Sir / Madam! ઘરે બેઠાં અમારા સમય મુજબ Online Live Lecture કરાવવા અહીં ટચ કરો અને ધોરણ/વિષય જણાવો →</span></div>
+      <div onClick={() => setDot(1)} style={{ position: 'fixed', bottom: 92, left: 0, right: 0, maxWidth: 480, margin: '0 auto', background: '#111827', borderTop: '1.5px solid #FACC15', padding: '5px 0', overflow: 'hidden', whiteSpace: 'nowrap', zIndex: 42 }}><span style={{ display: 'inline-block', color: '#FACC15', fontWeight: 'bold', fontSize: 10.5, animation: 'eduRtl 14s linear infinite' }}>👩‍🏫 Teachers / Professors! Teach Online Live Classes from Home on Your Schedule — Tap Here to Apply &amp; Select Your Standard/Subject →</span></div>
     </section>
   );
 }
