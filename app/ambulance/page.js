@@ -28,7 +28,7 @@ export default function Govind108Page() {
   return (
     <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FEF2F2', paddingBottom: 30, fontFamily: 'sans-serif' }}>
       <header style={{ background: 'linear-gradient(135deg,#7F1D1D,#DC2626)', color: '#fff', padding: 14, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 }}>
-        <p style={{ display: 'flex', justifyContent: 'space-between', margin: 0, fontSize: 11.5 }}><a href="/" style={{ color: '#FEF08A', textDecoration: 'none', fontWeight: 'bold' }}>← Back to Govind Home</a><a href="tel:108" style={{ background: '#FACC15', color: '#111', padding: '2px 8px', borderRadius: 10, textDecoration: 'none', fontWeight: 'bold' }}>📞 Govt 108</a></p>
+        <a href="/" style={{ color: '#FEF08A', textDecoration: 'none', fontSize: 12, fontWeight: 'bold' }}>← Back to Govind Home</a>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
           <GovindLogo size={32} />
           <div><h3 style={{ margin: 0, fontSize: 16, color: '#FEF08A' }}>🚑 GOVIND 108 &amp; JANANI CARE</h3><small style={{ color: '#FECACA', fontSize: 10 }}>Pregnancy Care • ICU Ventilator + Nurse • Auto-Assign Dispatch</small></div>
