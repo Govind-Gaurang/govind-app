@@ -4,10 +4,8 @@ import Slide2Gujari from './Slide2Gujari';
 import Slide3Reels from './Slide3Reels';
 import Slide4Poll from './Slide4Poll';
 import Slide5Edu from './Slide5Edu';
-import Slide6Cricket from './Slide6Cricket';
 import Slide7Store from './Slide7Store';
 import Slide8Travel from './Slide8Travel';
-import Slide9Movies from './Slide9Movies';
 
 export default function SlideRouter(p) {
   const { slide, setSlide, cat, setCat, bank, setBank, fCats, fShops, shops, city, onAllCats, onGps, wallet, ph, onCer } = p;
@@ -19,10 +17,10 @@ export default function SlideRouter(p) {
       {slide === 2 ? <Slide3Reels wallet={wallet} ph={ph} /> : null}
       {slide === 3 ? <Slide4Poll ph={ph} /> : null}
       {slide === 4 ? <Slide5Edu ph={ph} /> : null}
-      {slide === 5 ? <Slide6Cricket ph={ph} /> : null}
+      {slide === 5 ? <section style={{ padding: 20, textAlign: 'center' }}><h3>🏏 TATA IPL &amp; Live Cricket Hub</h3><p>Launching Next!</p></section> : null}
       {slide === 6 ? <Slide7Store ph={ph} /> : null}
       {slide === 7 ? <Slide8Travel ph={ph} /> : null}
-      {slide === 8 ? <Slide9Movies ph={ph} /> : null}
+      {slide === 8 ? <section style={{ padding: 20, textAlign: 'center' }}><h3>👑 12 Months – 12 Movies &amp; ₹10 Cr Producer Deal</h3><p>Launching Next!</p></section> : null}
 
       {slide <= 1 ? (
         <div style={{ position: 'fixed', bottom: 106, right: 10, display: 'flex', flexDirection: 'column', gap: 6, zIndex: 45 }}>
