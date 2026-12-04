@@ -25,6 +25,11 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }
         </div>
       </div>
 
+      <a href="/ride" style={{ display: 'block', background: '#FACC15', color: '#111', padding: 10, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginBottom: 7, border: '2px solid #111' }}>
+        <b style={{ fontSize: 13.5, display: 'block' }}>⚡ GOVIND GO — Bike ₹19 • Auto ₹39 • Cab ₹79</b>
+        <small style={{ fontSize: 10, fontWeight: 'bold' }}>1-Second Fast Ride • Permanent 4-Digit PIN • Only 7% Captain Fee →</small>
+      </a>
+
       <p style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, margin: '0 0 6px' }}>
         <a href="/agent" style={{ background: '#DCFCE7', border: '1px solid #16A34A', padding: 8, borderRadius: 10, textAlign: 'center', fontWeight: 'bold', fontSize: 11, textDecoration: 'none', color: '#14532D' }}>🎓 Affiliate ₹39 &amp; Agent →</a>
         <a href="/stocks" style={{ background: '#0F172A', border: '1.5px solid #FACC15', padding: 8, borderRadius: 10, textAlign: 'center', fontWeight: 'bold', fontSize: 11, textDecoration: 'none', color: '#FACC15' }}>📈 Share Market →</a>
