@@ -26,8 +26,8 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }
       </div>
 
       <p style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, margin: '0 0 6px' }}>
-        <a href="/vendor" style={{ background: '#FEF9C3', border: '1px solid #EAB308', padding: 8, borderRadius: 10, textAlign: 'center', fontWeight: 'bold', fontSize: 11, textDecoration: 'none', color: '#111' }}>🏪 Add Shop (Max MRP) →</a>
         <a href="/agent" style={{ background: '#DCFCE7', border: '1px solid #16A34A', padding: 8, borderRadius: 10, textAlign: 'center', fontWeight: 'bold', fontSize: 11, textDecoration: 'none', color: '#14532D' }}>🎓 Affiliate ₹39 &amp; Agent →</a>
+        <a href="/stocks" style={{ background: '#0F172A', border: '1.5px solid #FACC15', padding: 8, borderRadius: 10, textAlign: 'center', fontWeight: 'bold', fontSize: 11, textDecoration: 'none', color: '#FACC15' }}>📈 Share Market →</a>
       </p>
 
       <a href="/ambulance" style={{ display: 'block', background: 'linear-gradient(135deg,#7F1D1D,#DC2626)', color: '#fff', padding: 10, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginBottom: 8, border: '1.5px solid #FCA5A5' }}>
