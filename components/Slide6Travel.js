@@ -38,8 +38,8 @@ export default function Slide6Travel() {
       <div style={{ position: 'fixed', inset: 0, maxWidth: 480, margin: '0 auto', background: '#F8FAFC', zIndex: 130, overflowY: 'auto', fontFamily: 'sans-serif' }}>
         <header style={{ background: '#0284C7', color: '#fff', padding: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span onClick={() => { setApp(''); setPaid(false); }} style={{ background: '#111', color: '#FACC15', padding: '5px 10px', borderRadius: 8, fontWeight: 'bold' }}>← Back</span>
-          <b>{app === 'Flight' ? '✈️ GOVIND FLIGHTS' : '🚗 GOVIND OUTSTATION CABS'}</b>
-          <span style={{ fontSize: 10 }}>API Ready</span>
+          <b>{app === 'Flight' ? '✈️ GOVIND FLIGHT' : '🚗 GOVIND CAB'}</b>
+          <span style={{ fontSize: 10 }}>Live Booking</span>
         </header>
         <div style={{ padding: 11, fontSize: 12 }}>
           <input placeholder="From City / Airport (Kolkata, Mumbai, London...) *" value={from} onChange={(e) => searchPlace(e.target.value, 'from')} style={inp} />
@@ -57,10 +57,10 @@ export default function Slide6Travel() {
     <section style={{ padding: 11, fontSize: 12 }}>
       <div style={{ background: '#0F172A', color: '#FACC15', padding: 11, borderRadius: 13, textAlign: 'center', marginBottom: 9, border: '1.5px solid #FACC15' }}>
         <b style={{ fontSize: 14.5 }}>✈️ GOVIND TRAVELS &amp; STAY DESK</b><br />
-        <small style={{ color: '#CBD5E1', fontSize: 10 }}>Tap any service to open its full-screen booking app</small>
+        <small style={{ color: '#CBD5E1', fontSize: 10 }}>Tap any Govind service to open full-screen booking</small>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
-        {[['Bus', '🚌', 'RedBus System', 'Pink Seats • Max 6 • Cancel', '#DC2626'], ['Hotel', '🏨', 'OYO Hotel System', 'Check-In/Out • Rooms • Cancel', '#111827'], ['Flight', '✈️', 'Domestic & Global', 'Kolkata • Mumbai • London', '#0284C7'], ['Car', '🚗', 'Outstation Cabs', 'One-Way • Round-Trip • SUV', '#16A34A']].map(([k, ic, title, sub, bg]) => (
+        {[['Bus', '🚌', 'Govind Bus', 'Pink Seats • Max 6 • Cancel', '#DC2626'], ['Hotel', '🏨', 'Govind Hotel', 'Check-In/Out • Rooms • Cancel', '#111827'], ['Flight', '✈️', 'Govind Flight', 'Kolkata • Mumbai • London', '#0284C7'], ['Car', '🚗', 'Govind Cab', 'One-Way • Round-Trip • SUV', '#16A34A']].map(([k, ic, title, sub, bg]) => (
           <div key={k} onClick={() => setApp(k)} style={{ background: bg, color: '#fff', padding: 13, borderRadius: 13, textAlign: 'center', border: '1.5px solid #FACC15' }}>
             <span style={{ fontSize: 26, display: 'block' }}>{ic}</span>
             <b style={{ fontSize: 13, color: '#FEF08A', display: 'block', marginTop: 3 }}>{title}</b>
@@ -69,7 +69,7 @@ export default function Slide6Travel() {
         ))}
       </div>
       <div style={{ background: '#FEF9C3', border: '1.5px solid #EAB308', padding: 10, borderRadius: 11, textAlign: 'center' }}>
-        <b style={{ color: '#713F12' }}>🚆 Indian Railways IRCTC E-Ticketing</b><br />
+        <b style={{ color: '#713F12' }}>🚆 Govind Train (IRCTC E-Ticketing)</b><br />
         <small style={{ color: '#854D0E', fontSize: 10 }}>IRCTC Authorized B2B Partner Permission in Progress — Launching Very Soon!</small>
       </div>
     </section>
