@@ -25,8 +25,8 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }
         </div>
       </div>
 
-      <a href="/ride" style={{ display: 'block', background: '#FACC15', color: '#111', padding: 10, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginBottom: 7, border: '2px solid #111' }}>
-        <b style={{ fontSize: 13.5, display: 'block' }}>⚡ GOVIND GO — Bike ₹19 • Auto ₹39 • Cab ₹79</b>
+      <a href="/ride" style={{ display: 'block', background: '#FACC15', color: '#111', padding: 9, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginBottom: 7, border: '2px solid #111' }}>
+        <b style={{ fontSize: 13, display: 'block' }}>⚡ GOVIND GO — Bike ₹19 • Auto ₹39 • Cab ₹79</b>
         <small style={{ fontSize: 10, fontWeight: 'bold' }}>1-Second Fast Ride • Permanent 4-Digit PIN • Only 7% Captain Fee →</small>
       </a>
 
@@ -35,13 +35,8 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }
         <a href="/stocks" style={{ background: '#0F172A', border: '1.5px solid #FACC15', padding: 8, borderRadius: 10, textAlign: 'center', fontWeight: 'bold', fontSize: 11, textDecoration: 'none', color: '#FACC15' }}>📈 Share Market →</a>
       </p>
 
-      <a href="/ambulance" style={{ display: 'block', background: 'linear-gradient(135deg,#7F1D1D,#DC2626)', color: '#fff', padding: 9, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginBottom: 6, border: '1.5px solid #FCA5A5' }}>
-        <b style={{ fontSize: 12.5, display: 'block', color: '#FEF08A' }}>🏥 GOVIND 108, DR &amp; NURSE CARE</b>
-        <small style={{ fontSize: 10 }}>Emergency Ambulance • Home Doctor/Nurse Visit • Pregnancy Care →</small>
-      </a>
-
       <a href="/astro" style={{ display: 'block', background: 'linear-gradient(135deg,#2E1065,#6D28D9)', color: '#fff', padding: 9, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginBottom: 8, border: '1.5px solid #FACC15' }}>
-        <b style={{ fontSize: 12.5, display: 'block', color: '#FACC15' }}>🔮 GOVIND AI JYOTISH, LOVE GURU &amp; SMART MARRIAGE</b>
+        <b style={{ fontSize: 12, display: 'block', color: '#FACC15' }}>🔮 GOVIND AI JYOTISH, LOVE GURU &amp; SMART MARRIAGE</b>
         <small style={{ fontSize: 10 }}>Free AI Kundli/Vastu • Heartbreak Guide • Court Marriage &amp; Reception →</small>
       </a>
 
@@ -68,10 +63,16 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }
         </div>
       ))}
 
-      <a href="/fuel" style={{ display: 'block', background: 'linear-gradient(135deg,#9A3412,#EA580C)', color: '#fff', padding: 10, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginTop: 6 }}>
-        <b style={{ fontSize: 13, display: 'block' }}>⛽ GOVIND PETROLEUM &amp; LPG GAS</b>
-        <small style={{ fontSize: 10, color: '#FEF08A' }}>15-Min Fuel SOS &amp; Home Gas Cylinder Delivery →</small>
-      </a>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
+        <a href="/ambulance" style={{ background: 'linear-gradient(135deg,#7F1D1D,#DC2626)', color: '#fff', padding: 9, borderRadius: 12, textAlign: 'center', textDecoration: 'none', border: '1.5px solid #FCA5A5' }}>
+          <b style={{ fontSize: 11.5, display: 'block', color: '#FEF08A' }}>🏥 GOVIND 108 &amp; DR</b>
+          <small style={{ fontSize: 9.5 }}>Ambulance &amp; Home Visit →</small>
+        </a>
+        <a href="/fuel" style={{ background: 'linear-gradient(135deg,#9A3412,#EA580C)', color: '#fff', padding: 9, borderRadius: 12, textAlign: 'center', textDecoration: 'none', border: '1.5px solid #FDBA74' }}>
+          <b style={{ fontSize: 11.5, display: 'block', color: '#FEF08A' }}>⛽ PETROL &amp; LPG GAS</b>
+          <small style={{ fontSize: 9.5 }}>15-Min Fuel &amp; Cylinder →</small>
+        </a>
+      </div>
     </section>
   );
 }
