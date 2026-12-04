@@ -1,4 +1,5 @@
 'use client';
+import GovindLogo from './GovindLogo';
 
 export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }) {
   function detect() {
@@ -10,12 +11,12 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }
 
   return (
     <section style={{ padding: 12 }}>
-      <style>{`@keyframes ltr { 0% { transform: translateX(-25%); } 100% { transform: translateX(45%); } }`}</style>
+      <style>{`@keyframes ltr { 0% { transform: translateX(-15%); } 100% { transform: translateX(35%); } }`}</style>
       <div style={{ background: 'linear-gradient(135deg,#0F172A,#1E3A8A)', color: '#FACC15', padding: 11, borderRadius: 14, border: '2px solid #FACC15', marginBottom: 8, overflow: 'hidden' }}>
         <b style={{ fontSize: 12.5, display: 'block', textAlign: 'center', marginBottom: 7 }}>🏦 GOVIND BANK — 0% SAVING ACCOUNT</b>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7, textAlign: 'center', marginBottom: 7 }}>
-          <a href="/bank?t=bank" style={{ background: '#16A34A', color: '#fff', padding: 10, borderRadius: 10, textDecoration: 'none', border: '1.5px solid #86EFAC' }}><span style={{ fontSize: 18, display: 'block' }}>🏦</span><b style={{ fontSize: 11.5 }}>My Bank A/C</b></a>
-          <a href="/pay" style={{ background: '#0284C7', color: '#fff', padding: 10, borderRadius: 10, textDecoration: 'none', border: '1.5px solid #7DD3FC' }}><span style={{ fontSize: 18, display: 'block' }}>💠</span><b style={{ fontSize: 11.5 }}>Govind Pay</b></a>
+          <a href="/bank" style={{ background: '#16A34A', color: '#fff', padding: 9, borderRadius: 10, textDecoration: 'none', border: '1.5px solid #86EFAC', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}><span style={{ fontSize: 20 }}>🏦</span><b style={{ fontSize: 11.5, marginTop: 2 }}>My Bank A/C</b></a>
+          <a href="/pay" style={{ background: '#0284C7', color: '#fff', padding: 9, borderRadius: 10, textDecoration: 'none', border: '1.5px solid #7DD3FC', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}><GovindLogo size={24} /><b style={{ fontSize: 11.5, marginTop: 2 }}>Govind Pay</b></a>
         </div>
         <div style={{ background: '#1E293B', padding: '5px 6px', borderRadius: 6, overflow: 'hidden', whiteSpace: 'nowrap' }}>
           <span style={{ display: 'inline-block', fontSize: 10.5, color: '#FEF08A', fontWeight: 'bold', animation: 'ltr 9s ease-in-out infinite alternate' }}>🏠 अब घर बैठे GOVIND BANK में Cash Deposit या Cash Withdrawal करें — 0% Balance के साथ! 💵</span>
@@ -50,7 +51,7 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }
         </div>
       ))}
 
-      <a href="/bank?t=fuel" style={{ display: 'block', background: 'linear-gradient(135deg,#9A3412,#EA580C)', color: '#fff', padding: 10, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginTop: 6 }}>
+      <a href="/fuel" style={{ display: 'block', background: 'linear-gradient(135deg,#9A3412,#EA580C)', color: '#fff', padding: 10, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginTop: 6 }}>
         <b style={{ fontSize: 13, display: 'block' }}>⛽ GOVIND PETROLEUM &amp; DIESEL SOS</b>
         <small style={{ fontSize: 10, color: '#FEF08A' }}>24×7 Emergency Road Rescue &amp; Home Fuel Delivery →</small>
       </a>
