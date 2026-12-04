@@ -13,9 +13,9 @@ export default function SlideRouter(p) {
       {slide === 2 ? <Slide3ReelsBox wallet={wallet} /> : null}
       {slide === 3 ? <Slide4PollBox /> : null}
       {slide === 4 ? <Slide5EduBox /> : null}
-      {slide === 5 ? <section style={{ padding: 20, textAlign: 'center' }}><h3>🏏 TATA IPL &amp; Live Cricket</h3><p>Launching Next!</p></section> : null}
+      {slide === 5 ? <Slide8TravelBox /> : null}
       {slide === 6 ? <Slide7BrandsBox /> : null}
-      {slide === 7 ? <Slide8TravelBox /> : null}
+      {slide === 7 ? <section style={{ padding: 20, textAlign: 'center' }}><h3>🏏 TATA IPL &amp; Live Cricket</h3><p>Launching Next!</p></section> : null}
       {slide === 8 ? <section style={{ padding: 20, textAlign: 'center' }}><h3>👑 12 Movies &amp; ₹10 Cr Deal</h3><p>Launching Next!</p></section> : null}
 
       {slide <= 1 ? (
