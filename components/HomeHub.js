@@ -30,9 +30,14 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps }
         <a href="/stocks" style={{ background: '#0F172A', border: '1.5px solid #FACC15', padding: 8, borderRadius: 10, textAlign: 'center', fontWeight: 'bold', fontSize: 11, textDecoration: 'none', color: '#FACC15' }}>📈 Share Market →</a>
       </p>
 
-      <a href="/ambulance" style={{ display: 'block', background: 'linear-gradient(135deg,#7F1D1D,#DC2626)', color: '#fff', padding: 10, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginBottom: 8, border: '1.5px solid #FCA5A5' }}>
+      <a href="/ambulance" style={{ display: 'block', background: 'linear-gradient(135deg,#7F1D1D,#DC2626)', color: '#fff', padding: 9, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginBottom: 6, border: '1.5px solid #FCA5A5' }}>
         <b style={{ fontSize: 12.5, display: 'block', color: '#FEF08A' }}>🏥 GOVIND 108, DR &amp; NURSE CARE</b>
         <small style={{ fontSize: 10 }}>Emergency Ambulance • Home Doctor/Nurse Visit • Pregnancy Care →</small>
+      </a>
+
+      <a href="/astro" style={{ display: 'block', background: 'linear-gradient(135deg,#2E1065,#6D28D9)', color: '#fff', padding: 9, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginBottom: 8, border: '1.5px solid #FACC15' }}>
+        <b style={{ fontSize: 12.5, display: 'block', color: '#FACC15' }}>🔮 GOVIND AI JYOTISH, LOVE GURU &amp; SMART MARRIAGE</b>
+        <small style={{ fontSize: 10 }}>Free AI Kundli/Vastu • Heartbreak Guide • Court Marriage &amp; Reception →</small>
       </a>
 
       <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 6px' }}><b>Services <small style={{ color: '#16A34A' }}>(🛡️ MRP &amp; ≤15% Cap)</small></b><span onClick={onAllCats} style={{ color: '#0284C7', fontSize: 12 }}>All →</span></p>
