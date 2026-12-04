@@ -1,22 +1,26 @@
 'use client';
 import HomeHub from './HomeHub';
-import { Slide3ReelsBox, Slide4PollBox, Slide5EduBox } from './SlidesCore';
-import { Slide7BrandsBox, Slide8TravelBox } from './SlidesBrandTravel';
+import Slide2Shop from './Slide2Shop';
+import Slide3Family from './Slide3Family';
+import Slide4Politics from './Slide4Politics';
+import Slide5EduFull from './Slide5EduFull';
+import Slide6Travel from './Slide6Travel';
+import Slide9BrandsLive from './Slide9BrandsLive';
 
 export default function SlideRouter(p) {
-  const { slide, setSlide, cat, setCat, fCats, fShops, onAllCats, onGps, wallet, onCer } = p;
+  const { slide, setSlide, cat, setCat, fCats, fShops, shops, onAllCats, onGps, wallet, onCer } = p;
 
   return (
     <>
       {slide === 0 ? <HomeHub cat={cat} setCat={setCat} fCats={fCats} fShops={fShops} onAllCats={onAllCats} onGps={onGps} /> : null}
-      {slide === 1 ? <section style={{ padding: 12, textAlign: 'center' }}><div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}><a href="/gujari" style={{ background: '#0F172A', color: '#FACC15', padding: 14, borderRadius: 12, textDecoration: 'none' }}><b>🛒 GUJARI BAZAAR</b><br /><small style={{ color: '#BAE6FD' }}>No-GST ₹199 →</small></a><a href="/vendor" style={{ background: '#fff', color: '#111', padding: 14, borderRadius: 12, border: '1.5px solid #EAB308', textDecoration: 'none' }}><b>🏪 ADD SHOP</b><br /><small style={{ color: '#16A34A' }}>Store Plan ₹499 →</small></a></div><a href="/agent" style={{ display: 'block', padding: 10, background: '#DCFCE7', color: '#14532D', borderRadius: 10, textDecoration: 'none', fontWeight: 'bold' }}>🎓 Affiliate ₹39 &amp; Agent →</a></section> : null}
-      {slide === 2 ? <Slide3ReelsBox wallet={wallet} /> : null}
-      {slide === 3 ? <Slide4PollBox /> : null}
-      {slide === 4 ? <Slide5EduBox /> : null}
-      {slide === 5 ? <Slide8TravelBox /> : null}
-      {slide === 6 ? <Slide7BrandsBox /> : null}
-      {slide === 7 ? <section style={{ padding: 20, textAlign: 'center' }}><h3>🏏 TATA IPL &amp; Live Cricket</h3><p>Launching Next!</p></section> : null}
-      {slide === 8 ? <section style={{ padding: 20, textAlign: 'center' }}><h3>👑 12 Movies &amp; ₹10 Cr Deal</h3><p>Launching Next!</p></section> : null}
+      {slide === 1 ? <Slide2Shop shops={shops} /> : null}
+      {slide === 2 ? <Slide3Family wallet={wallet} /> : null}
+      {slide === 3 ? <Slide4Politics /> : null}
+      {slide === 4 ? <Slide5EduFull /> : null}
+      {slide === 5 ? <Slide6Travel /> : null}
+      {slide === 6 ? <section style={{ padding: 16, textAlign: 'center' }}><h3>🏏 TATA IPL &amp; Live Cricket Hub</h3><p>Live Match Score &amp; Fan Zone Coming Next!</p></section> : null}
+      {slide === 7 ? <section style={{ padding: 16, textAlign: 'center' }}><h3>🎬 12 Months – 12 Movies &amp; ₹10 Cr Deal</h3><p>Producer Deal Coming Next!</p></section> : null}
+      {slide === 8 ? <Slide9BrandsLive /> : null}
 
       {slide <= 1 ? (
         <div style={{ position: 'fixed', bottom: 106, right: 10, display: 'flex', flexDirection: 'column', gap: 6, zIndex: 45 }}>
