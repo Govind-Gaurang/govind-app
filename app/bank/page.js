@@ -1,118 +1,106 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
+import { SimSelectScreen } from '../../components/PayTabs';
+import BankKycForm from '../../components/BankKycForm';
 
-export default function GovindBankPage() {
-  const [tab, setTab] = useState('bank');
-  const [svc, setSvc] = useState('💵 Cash Deposit (ઘરેથી કોઈ પણ બેંકમાં જમા)');
-  const [name, setName] = useState('');
-  const [ph, setPh] = useState('');
-  const [pan, setPan] = useState('');
-  const [aadhaar, setAadhaar] = useState('');
-  const [addr, setAddr] = useState('');
-  const [mpin, setMpin] = useState('');
-  const [amt, setAmt] = useState('');
+export default function GovindBankApp() {
+  const [simPh, setSimPh] = useState('');
+  const [devId, setDevId] = useState('');
   const [ac, setAc] = useState(null);
+  const [bTab, setBTab] = useState('Home');
   const [locked, setLocked] = useState(false);
+  const [svc, setSvc] = useState('💵 Cash Deposit (ઘરે બેઠાં Govind Bank માં જમા)');
+  const [amt, setAmt] = useState('');
+  const [addr, setAddr] = useState('');
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const q = window.location.search;
-    if (q.includes('t=fuel')) setTab('fuel');
-    else if (q.includes('t=pay')) setTab('pay');
-    else if (q.includes('t=loan')) setTab('loan');
+    let d = localStorage.getItem('govind_device_id');
+    if (!d) { d = 'DEV-' + Math.random().toString(36).slice(2, 10).toUpperCase(); localStorage.setItem('govind_device_id', d); }
+    setDevId(d);
+    const saved = localStorage.getItem('govind_bank_sim');
+    if (saved) { setSimPh(saved); loadAc(saved, d); }
   }, []);
 
-  async function openGovindBank(e) {
-    e.preventDefault();
-    if (mpin.length !== 4) return alert('🔐 Set a 4-Digit Secret MPIN for Bank Security!');
-    const account_no = 'GVND000' + Math.floor(100000 + Math.random() * 900000);
-    const row = { account_no, ifsc_code: 'GVND0000101', holder_name: name, phone: ph, pan_no: pan.toUpperCase(), aadhaar_last4: aadhaar.slice(-4), courier_address: addr, mpin, balance: 0 };
-    await supabase.from('govind_bank_accounts').insert([row]);
-    setAc(row);
+  async function loadAc(p, d) {
+    const { data } = await supabase.from('govind_bank_accounts').select('*').or(`phone.eq.${p},device_id.eq.${d}`).maybeSingle();
+    if (data) setAc(data);
   }
 
-  const inp = { width: '100%', padding: 8, marginBottom: 6, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 12, boxSizing: 'border-box' };
+  function verifySim(num) {
+    localStorage.setItem('govind_bank_sim', num);
+    setSimPh(num);
+    loadAc(num, devId);
+  }
+
+  if (!simPh) return <SimSelectScreen ph={simPh} setPh={setSimPh} onVerify={verifySim} />;
+  const inp = { width: '100%', padding: 9, marginBottom: 7, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 12, boxSizing: 'border-box' };
 
   return (
-    <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#F8FAFC', paddingBottom: 30, fontFamily: 'sans-serif' }}>
+    <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#F8FAFC', paddingBottom: 80, fontFamily: 'sans-serif' }}>
       <header style={{ background: 'linear-gradient(135deg,#0F172A,#1E3A8A)', color: '#FACC15', padding: 14, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }}>
-        <a href="/" style={{ color: '#fff', textDecoration: 'none', fontSize: 12 }}>← Back to Govind Home</a>
-        <h3 style={{ margin: '6px 0 2px', fontSize: 16 }}>🏦 GOVIND BANK, PAY, LOAN &amp; FUEL</h3>
-        <small style={{ color: '#BAE6FD' }}>0% Min Balance • RuPay ATM Card • 4-Digit MPIN • Sunday Auto-Split</small>
+        <p style={{ display: 'flex', justifyContent: 'space-between', margin: 0, fontSize: 11 }}>
+          <a href="/" style={{ color: '#fff', textDecoration: 'none' }}>← Govind Super-App</a>
+          <span style={{ color: '#86EFAC' }}>🔒 Device Lock: {devId}</span>
+        </p>
+        <h3 style={{ margin: '6px 0 2px', fontSize: 17 }}>🏦 GOVIND BANK (0% SAVING A/C)</h3>
+        <small style={{ color: '#BAE6FD' }}>1 Device + 1 SIM = 1 Account • RuPay ATM Card • Doorstep Banking</small>
       </header>
-      <section style={{ padding: 12 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, marginBottom: 10 }}>
-          {[['bank', '🏦 Bank/ATM'], ['pay', '💳 Govind Pay'], ['loan', '💰 Loan'], ['fuel', '⛽ Fuel']].map(([k, l]) => (
-            <span key={k} onClick={() => setTab(k)} style={{ padding: '8px 2px', borderRadius: 8, textAlign: 'center', fontWeight: 'bold', fontSize: 10, background: tab === k ? '#1E3A8A' : '#fff', color: tab === k ? '#FACC15' : '#111', border: '1.5px solid #1E3A8A' }}>{l}</span>
-          ))}
-        </div>
 
-        {tab === 'bank' ? (
-          <div style={{ background: '#fff', border: '1.5px solid #1E3A8A', borderRadius: 12, padding: 11, fontSize: 12 }}>
-            <b style={{ fontSize: 13, color: '#166534' }}>💳 Open 0% Govind Bank A/C + RuPay ATM Card</b>
-            {ac ? (
-              <div style={{ background: '#0F172A', color: '#FACC15', padding: 12, borderRadius: 11, marginTop: 6, border: '2px solid #FACC15' }}>
-                <small style={{ color: '#94A3B8' }}>GOVIND BANK PLATINUM RUPAY CARD</small><br />
-                <b style={{ fontSize: 15, display: 'block', margin: '4px 0' }}>{ac.account_no} • IFSC: {ac.ifsc_code}</b>
-                <small style={{ color: '#fff' }}>Holder: {ac.holder_name} • Sunday Payout: ₹0.00</small><br />
-                <small style={{ color: '#86EFAC' }}>📦 ATM Card &amp; QR Courier to: {ac.courier_address}</small>
-                <p style={{ margin: '8px 0 0' }}><span onClick={() => setLocked(!locked)} style={{ background: locked ? '#16A34A' : '#DC2626', color: '#fff', padding: '5px 10px', borderRadius: 7, fontWeight: 'bold', fontSize: 11 }}>{locked ? '🔓 Unlock ATM Card' : '🔒 Instant Freeze / Block Card'}</span></p>
+      <section style={{ padding: 12 }}>
+        {!ac ? <BankKycForm simPh={simPh} devId={devId} onCreated={(row) => setAc(row)} /> : (
+          <>
+            <div style={{ background: 'linear-gradient(135deg,#1E3A8A,#2563EB)', color: '#fff', padding: 14, borderRadius: 16, marginBottom: 12 }}>
+              <small style={{ color: '#BFDBFE' }}>GOVIND BANK DIGITAL PASSBOOK</small><br />
+              <b style={{ fontSize: 16, color: '#FACC15' }}>{ac.account_no} • IFSC: {ac.ifsc_code}</b><br />
+              <span style={{ fontSize: 12 }}>Holder: <b>{ac.holder_name}</b> • PAN: {ac.pan_no}</span>
+              <p style={{ display: 'flex', justifyContent: 'space-between', background: 'rgba(0,0,0,0.25)', padding: 8, borderRadius: 9, margin: '8px 0 0', fontSize: 12 }}>
+                <span>Available: <b>₹{ac.balance}</b></span>
+                <span>Sunday Payout: <b style={{ color: '#4ADE80' }}>₹{ac.sunday_pending || 0}</b></span>
+              </p>
+            </div>
+
+            {bTab === 'Card' ? (
+              <div style={{ background: '#0F172A', color: '#FACC15', padding: 14, borderRadius: 16, border: '2px solid #FACC15', marginBottom: 12 }}>
+                <small style={{ color: '#94A3B8' }}>PLATINUM RUPAY DEBIT CARD</small>
+                <h3 style={{ margin: '10px 0', letterSpacing: 2 }}>4591 •••• •••• {ac.account_no.slice(-4)}</h3>
+                <small style={{ color: '#fff', display: 'block' }}>{ac.holder_name} • Valid Thru: 12/31 • CVV: ***</small>
+                <small style={{ color: '#86EFAC', display: 'block', marginTop: 6 }}>📦 Courier Address: {ac.courier_address}</small>
+                <button onClick={() => setLocked(!locked)} style={{ width: '100%', marginTop: 10, padding: 9, background: locked ? '#16A34A' : '#DC2626', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>{locked ? '🔓 Unlock / Unfreeze ATM Card' : '🔒 Instant Freeze / Block ATM Card'}</button>
+              </div>
+            ) : bTab === 'Passbook' ? (
+              <div style={{ background: '#fff', border: '1.5px solid #1E3A8A', borderRadius: 12, padding: 12, fontSize: 12 }}>
+                <b>📒 Digital Passbook &amp; KYC Details</b><br /><br />
+                <b>Permanent Address:</b> {ac.permanent_address}<br />
+                <b>Courier Address:</b> {ac.courier_address}<br />
+                <b>Account Type:</b> 0% Zero-Balance Saving / Merchant A/C<br />
+                <p style={{ background: '#F1F5F9', padding: 8, borderRadius: 8, marginTop: 8 }}>No transactions yet. All Sunday Merchant &amp; Saturday Delivery payouts appear here.</p>
               </div>
             ) : (
-              <form onSubmit={openGovindBank} style={{ marginTop: 6 }}>
-                <input placeholder="Full Name (As per PAN Card) *" value={name} onChange={(e) => setName(e.target.value)} required style={inp} />
-                <input type="tel" placeholder="10-Digit Aadhaar-Linked Mobile *" value={ph} onChange={(e) => setPh(e.target.value)} required style={inp} />
-                <p style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, margin: 0 }}>
-                  <input placeholder="PAN (ABCDE1234F) *" value={pan} onChange={(e) => setPan(e.target.value)} required style={inp} />
-                  <input type="number" placeholder="Aadhaar Last 4 *" value={aadhaar} onChange={(e) => setAadhaar(e.target.value)} required style={inp} />
-                </p>
-                <input placeholder="Full Courier Address + Pincode (For ATM Card & QR) *" value={addr} onChange={(e) => setAddr(e.target.value)} required style={inp} />
-                <input type="password" maxLength={4} placeholder="Set 4-Digit Secret MPIN (Security) *" value={mpin} onChange={(e) => setMpin(e.target.value)} required style={inp} />
-                <button type="submit" style={{ width: '100%', padding: 9, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>⚡ Activate Govind Bank A/C &amp; Order ATM Card →</button>
-              </form>
+              <div style={{ background: '#fff', border: '1.5px solid #1E3A8A', borderRadius: 12, padding: 12, fontSize: 12 }}>
+                <b style={{ color: '#1E3A8A', fontSize: 13 }}>🏠 Doorstep Govind Bank Agent (Home Service)</b>
+                <select value={svc} onChange={(e) => setSvc(e.target.value)} style={{ ...inp, marginTop: 6, background: '#EFF6FF', fontWeight: 'bold' }}>
+                  <option>💵 Cash Deposit (ઘરે બેઠાં Govind Bank માં જમા)</option>
+                  <option>💸 Cash Withdrawal (ઘરે બેઠાં રોકડા ઉપાડો)</option>
+                  <option>🔄 Daily Shop Cash Pickup (રોજ સાંજે દુકાનના પૈસા જમા)</option>
+                  <option>💰 Apply Instant Govind Loan</option>
+                </select>
+                <input placeholder="Home / Shop Pickup Address *" value={addr} onChange={(e) => setAddr(e.target.value)} style={inp} />
+                <input type="number" placeholder="Amount ₹ *" value={amt} onChange={(e) => setAmt(e.target.value)} style={inp} />
+                <a href={'https://wa.me' + encodeURIComponent(`🏦 GOVIND BANK DOORSTEP:\nA/C: ${ac.account_no} (${ac.holder_name})\nService: ${svc}\nAddress: ${addr || ac.courier_address}\nAmount: ₹${amt}`)} target="_blank" style={{ display: 'block', padding: 10, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>📲 Book Govind Bank Agent Now →</a>
+              </div>
             )}
-
-            <hr style={{ margin: '10px 0', border: '0.5px solid #CBD5E1' }} />
-            <b style={{ color: '#1E3A8A' }}>🏠 Doorstep All-Bank Agent (Home Service)</b>
-            <select value={svc} onChange={(e) => setSvc(e.target.value)} style={{ ...inp, marginTop: 5, background: '#EFF6FF' }}>
-              <option>💵 Cash Deposit (ઘરેથી કોઈ પણ બેંકમાં જમા)</option>
-              <option>💸 Cash Withdrawal (ઘરે બેઠાં આધારથી ઉપાડ)</option>
-              <option>🔄 Daily Shop Cash Pickup (સાંજે દુકાનના પૈસા જમા)</option>
-              <option>🔒 Instant Account / ATM Card Block</option>
-            </select>
-            <input type="number" placeholder="Cash Amount ₹" value={amt} onChange={(e) => setAmt(e.target.value)} style={inp} />
-            <a href={'https://wa.me' + encodeURIComponent(`🏦 GOVIND DOORSTEP BANK:\n${svc}\nName: ${name}\nPhone: ${ph}\nAmount: ₹${amt}`)} target="_blank" style={{ display: 'block', padding: 9, background: '#111', color: '#FACC15', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>📲 Call Govind Home Bank Agent →</a>
-          </div>
-        ) : null}
-
-        {tab === 'pay' ? (
-          <div style={{ background: '#fff', border: '1.5px solid #0284C7', borderRadius: 12, padding: 12, fontSize: 12 }}>
-            <b>💳 Govind Pay — Scan QR, Send Money &amp; Bills</b>
-            <input placeholder="Enter UPI ID / Mobile / Consumer No *" value={ph} onChange={(e) => setPh(e.target.value)} style={{ ...inp, marginTop: 7 }} />
-            <input type="number" placeholder="Amount (₹) *" value={amt} onChange={(e) => setAmt(e.target.value)} style={inp} />
-            <a href={`upi://pay?pa=paytm.s4p7cwf@pty&pn=GOVIND.SHOP&am=${amt || 100}&cu=INR&tn=Govind%20Pay`} style={{ display: 'block', padding: 10, background: '#0284C7', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>⚡ Pay Now &amp; Earn Cashback →</a>
-          </div>
-        ) : null}
-
-        {tab === 'loan' ? (
-          <div style={{ background: '#fff', border: '1.5px solid #16A34A', borderRadius: 12, padding: 12, fontSize: 12 }}>
-            <b>💰 Govind Instant Loan Center (Personal • Business • Gold • EMI)</b>
-            <input placeholder="Applicant Name *" value={name} onChange={(e) => setName(e.target.value)} style={{ ...inp, marginTop: 7 }} />
-            <input type="number" placeholder="Required Loan Amount (₹) *" value={amt} onChange={(e) => setAmt(e.target.value)} style={inp} />
-            <a href={'https://wa.me' + encodeURIComponent(`💰 GOVIND LOAN:\nName: ${name}\nPhone: ${ph}\nLoan: ₹${amt}`)} target="_blank" style={{ display: 'block', padding: 10, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>Check Loan Eligibility →</a>
-          </div>
-        ) : null}
-
-        {tab === 'fuel' ? (
-          <div style={{ background: '#FEF9C3', border: '2px solid #EAB308', borderRadius: 12, padding: 12, fontSize: 12 }}>
-            <b>⛽ Govind Petroleum — 1–2L Emergency Fuel SOS &amp; Bulk Diesel</b>
-            <input placeholder="Your Location / Landmark *" value={name} onChange={(e) => setName(e.target.value)} style={{ ...inp, marginTop: 7 }} />
-            <input placeholder="Fuel Type & Litres (e.g. 2L Petrol / 200L Diesel) *" value={amt} onChange={(e) => setAmt(e.target.value)} style={inp} />
-            <a href={'https://wa.me' + encodeURIComponent(`⛽ GOVIND PETROLEUM SOS:\nLocation: ${name}\nFuel: ${amt}`)} target="_blank" style={{ display: 'block', padding: 10, background: '#111', color: '#FACC15', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>🚨 Order Fuel Delivery Now →</a>
-          </div>
-        ) : null}
+          </>
+        )}
       </section>
+
+      <nav style={{ position: 'fixed', bottom: 0, left: 0, right: 0, maxWidth: 480, margin: '0 auto', background: '#fff', borderTop: '1px solid #CBD5E1', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', padding: '6px 0', textAlign: 'center', fontSize: 10.5 }}>
+        {[['🏦', 'Home'], ['📒', 'Passbook'], ['💳', 'Card'], ['💠', 'Govind Pay']].map(([ic, lb]) => (
+          <div key={lb} onClick={() => (lb === 'Govind Pay' ? (window.location.href = '/pay') : setBTab(lb))} style={{ fontWeight: bTab === lb ? 'bold' : 'normal', color: bTab === lb ? '#1D4ED8' : '#475569' }}>
+            <span style={{ fontSize: 16 }}>{ic}</span><br />{lb}
+          </div>
+        ))}
+      </nav>
     </main>
   );
 }
