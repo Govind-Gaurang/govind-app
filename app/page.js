@@ -1,12 +1,9 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import { OtpScreen } from '../components/AuthBox';
 import BottomBar from '../components/BottomBar';
 import SideDrawer from '../components/SideDrawer';
 import GovindLogo from '../components/GovindLogo';
-import HelpChat from '../components/HelpChat';
-import UserZone from '../components/UserZone';
 import SlideRouter from '../components/SlideRouter';
 import { matchSmart } from '../components/SmartSearch';
 
@@ -16,30 +13,25 @@ export default function HomePage() {
   const [tx, setTx] = useState(0);
   const [city, setCity] = useState('');
   const [menu, setMenu] = useState(false);
-  const [pop, setPop] = useState('');
   const [ph, setPh] = useState('');
-  const [otp, setOtp] = useState(true);
-  const [prof, setProf] = useState({ wallet_balance: 0 });
+  const [inPh, setInPh] = useState('');
+  const [prof, setProf] = useState({ wallet_balance: 0, pincode: '' });
   const [q, setQ] = useState('');
   const [cats, setCats] = useState([]);
   const [shops, setShops] = useState([]);
   const [cat, setCat] = useState('');
-  const [bank, setBank] = useState('');
-  const [orders, setOrders] = useState([]);
 
   useEffect(() => {
-    const s = localStorage.getItem('govind_phone');
-    if (s) { setPh(s); setOtp(false); load(s); }
+    const s = localStorage.getItem('govind_phone') || '';
+    setPh(s);
+    if (s) {
+      supabase.from('user_profiles').select('*').eq('phone', s).maybeSingle().then(({ data }) => {
+        if (data) { setProf(data); if (data.pincode) setCity(data.pincode); }
+      });
+    }
     supabase.from('categories').select('*').then(({ data }) => data && setCats(data));
     supabase.from('shops').select('*').eq('status', 'approved').then(({ data }) => data && setShops(data));
   }, []);
-
-  async function load(p) {
-    const { data } = await supabase.from('user_profiles').select('*').eq('phone', p).maybeSingle();
-    if (data) { setProf(data); if (data.pincode) setCity(data.pincode); }
-    const { data: o } = await supabase.from('orders').select('*').eq('customer_phone', p).order('created_at', { ascending: false });
-    if (o) setOrders(o);
-  }
 
   function liveGps() {
     navigator.geolocation?.getCurrentPosition(async (pos) => {
@@ -48,11 +40,16 @@ export default function HomePage() {
     });
   }
 
+  function saveLogin() {
+    if (inPh.trim().length < 10) return alert('Enter 10-digit mobile!');
+    localStorage.setItem('govind_phone', inPh.trim());
+    setPh(inPh.trim());
+  }
+
   const fCats = cats.filter((c) => matchSmart(c.name_en, q));
   const fShops = shops.filter((s) => {
     const h = `${s.shop_name_en} ${s.category_name} ${s.area_text} ${s.pincode}`;
-    const ok = !cat || (cat === 'BANK' ? /bank|mitra|aeps|csp|finance/i.test(h) : cat === 'CER' ? /ceramic|tiles|marble/i.test(h) : matchSmart(h, cat));
-    return ok && (!bank || h.toLowerCase().includes(bank.split(' ')[0].toLowerCase())) && (!city || h.toLowerCase().includes(city.toLowerCase())) && matchSmart(h, q);
+    return (!cat || matchSmart(h, cat)) && (!city || h.toLowerCase().includes(city.toLowerCase())) && matchSmart(h, q);
   });
 
   const isDry = /^(36|37|38|39|80|81|82|83|84|85)/.test(String(city || prof.pincode || ''));
@@ -61,23 +58,20 @@ export default function HomePage() {
     { icon: '🛒', label: '2. Gujari & Shops', onClick: () => { setTab('home'); setSlide(1); } },
     { icon: '🏦', label: 'Govind Bank (0% A/C)', href: '/bank' },
     { icon: '💠', label: 'Govind Pay (UPI)', href: '/pay' },
+    { icon: '⚡', label: 'Govind Go (Bike/Cab)', href: '/ride' },
     { icon: '🏥', label: 'Govind 108, Dr & Nurse', href: '/ambulance' },
     { icon: '🔮', label: 'AI Jyotish & Love Guru', href: '/astro' },
     { icon: '📈', label: 'Govind Share Market', href: '/stocks' },
     { icon: '⛽', label: 'Govind Petroleum & Gas', href: '/fuel' },
     { icon: '🎓', label: 'Affiliate ₹39 & Agent', href: '/agent' },
-    ...(!isDry && city ? [{ icon: '🍷', label: 'Licensed Beverages (21+)', href: '/liquor' }] : []),
-    { icon: '📦', label: '7. B2B Brand Store', onClick: () => { setTab('home'); setSlide(6); } },
-    { icon: '✈️', label: '8. Travels Desk', onClick: () => { setTab('home'); setSlide(7); } }
+    ...(!isDry && city ? [{ icon: '🍷', label: 'Licensed Beverages (21+)', href: '/liquor' }] : [])
   ];
 
   const showSearch = (tab === 'home' && slide === 0) || tab === 'cats';
-  if (otp) return <OtpScreen onSuccess={(p) => { setPh(p); setOtp(false); load(p); }} onSkip={() => setOtp(false)} />;
 
   return (
-    <main onTouchStart={(e) => setTx(e.touches[0].clientX)} onTouchEnd={(e) => { const d = tx - e.changedTouches[0].clientX; if (tab === 'home' && d > 55 && slide < 8) setSlide(slide + 1); if (tab === 'home' && d < -55 && slide > 0) setSlide(slide - 1); }} style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FAFAFA', paddingBottom: 145, touchAction: 'pan-y' }}>
+    <main onTouchStart={(e) => setTx(e.touches[0].clientX)} onTouchEnd={(e) => { const d = tx - e.changedTouches[0].clientX; if (tab === 'home' && d > 55 && slide < 8) setSlide(slide + 1); if (tab === 'home' && d < -55 && slide > 0) setSlide(slide - 1); }} style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FAFAFA', paddingBottom: 145, touchAction: 'pan-y', fontFamily: 'sans-serif' }}>
       <SideDrawer open={menu} onClose={() => setMenu(false)} title="Govind" items={nav} />
-      <HelpChat open={pop === 'help'} onClose={() => setPop('')} />
       <header style={{ background: '#FACC15', padding: 12, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }}>
         <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: showSearch ? '0 0 6px' : 0 }}>
           <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
@@ -88,24 +82,37 @@ export default function HomePage() {
           </span>
           <span style={{ display: 'flex', gap: 4 }}>
             <span onClick={() => { setTab('home'); setSlide(2); }} style={{ background: '#16A34A', color: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>💰 ₹{Number(prof.wallet_balance || 0).toFixed(2)}</span>
-            <span onClick={() => setPop('help')} style={{ background: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>🎧 Help</span>
+            <a href="https://wa.me" target="_blank" style={{ background: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10, textDecoration: 'none', color: '#111' }}>🎧 Help</a>
           </span>
         </p>
-        {showSearch ? <input placeholder='🔍 Search baby, girl, dudh, shak, dava, pincode...' value={q} onChange={(e) => { setQ(e.target.value); if (tab === 'home') setCity(''); }} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} /> : null}
+        {showSearch ? <input placeholder="🔍 Search baby, girl, dudh, shak, dava, pincode..." value={q} onChange={(e) => { setQ(e.target.value); if (tab === 'home') setCity(''); }} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} /> : null}
       </header>
-      {tab === 'home' ? <SlideRouter slide={slide} setSlide={setSlide} cat={cat} setCat={setCat} bank={bank} setBank={setBank} fCats={fCats} fShops={fShops} shops={shops} city={city} onAllCats={() => setTab('cats')} onGps={(p) => setCity(p)} wallet={prof.wallet_balance} ph={ph} onCer={() => { setCat(cat === 'CER' ? '' : 'CER'); setSlide(0); }} onSos={() => (window.location.href = '/ambulance')} /> : null}
+
+      {tab === 'home' ? <SlideRouter slide={slide} setSlide={setSlide} cat={cat} setCat={setCat} fCats={fCats} fShops={fShops} onAllCats={() => setTab('cats')} onGps={(p) => setCity(p)} wallet={prof.wallet_balance} onCer={() => { setCat(cat === 'ceramic' ? '' : 'ceramic'); setSlide(0); }} /> : null}
+
       {tab === 'cats' ? (
         <section style={{ padding: 12 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 10 }}>
             {fCats.map((c) => <div key={c.id} onClick={() => { setCat(c.name_en); setTab('home'); setSlide(0); }} style={{ padding: 8, borderRadius: 10, border: '1px solid #ddd', background: '#fff', textAlign: 'center' }}><span style={{ fontSize: 20, display: 'block' }}>{c.icon || '🛍️'}</span><b style={{ fontSize: 10 }}>{c.name_en}</b></div>)}
           </div>
-          <div onClick={liveGps} style={{ background: '#EFF6FF', border: '1.5px solid #3B82F6', padding: 11, borderRadius: 12, textAlign: 'center' }}>
-            <b style={{ color: '#1D4ED8', fontSize: 12.5 }}>📍 Use My Current Location</b><br />
-            <small style={{ color: '#475569', fontSize: 10 }}>Tap to auto-detect Pincode &amp; find nearby Milk, Petrol &amp; Shops</small>
-          </div>
+          <div onClick={liveGps} style={{ background: '#EFF6FF', border: '1.5px solid #3B82F6', padding: 10, borderRadius: 12, textAlign: 'center' }}><b style={{ color: '#1D4ED8', fontSize: 12 }}>📍 Use My Current Location</b></div>
         </section>
       ) : null}
-      {tab !== 'home' && tab !== 'cats' ? <UserZone tab={tab} userPhone={ph} prof={prof} setProf={setProf} orders={orders} reload={() => load(ph)} onLogin={() => setOtp(true)} onHome={() => setTab('home')} /> : null}
+
+      {tab === 'account' ? (
+        <section style={{ padding: 14 }}>
+          <h3>👤 Govind Account</h3>
+          {ph ? <p>Logged in: <b>+91 {ph}</b> • Pincode: <b>{city || 'Not Set'}</b></p> : (
+            <>
+              <input type="tel" maxLength={10} placeholder="Enter 10-Digit Mobile *" value={inPh} onChange={(e) => setInPh(e.target.value)} style={{ width: '100%', padding: 9, marginBottom: 8, borderRadius: 8, border: '1px solid #CBD5E1', boxSizing: 'border-box' }} />
+              <button onClick={saveLogin} style={{ width: '100%', padding: 10, background: '#111', color: '#FACC15', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>Login Now →</button>
+            </>
+          )}
+        </section>
+      ) : null}
+
+      {tab === 'cart' ? <section style={{ padding: 20, textAlign: 'center' }}><h3>🛒 Your Govind Cart</h3><p>Add items from any nearby shop or Gujari Bazaar!</p></section> : null}
+
       <BottomBar tab={tab} setTab={setTab} cartCount={0} />
     </main>
   );
