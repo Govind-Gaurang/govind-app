@@ -5,21 +5,16 @@ import { supabase } from '../../lib/supabase';
 export default function AdminPage() {
   const [pin, setPin] = useState('');
   const [ok, setOk] = useState(false);
-  const [cfg, setCfg] = useState({ bitla_api: '', mantis_api: '', tbo_api: '', travel_markup: 40, govind_pay_api: '', govind_bank_api: '', govind_loan_api: '', govind_b2b_api: '', govind_fuel_api: '' });
+  const [cfg, setCfg] = useState({ bitla_api: '', mantis_api: '', tbo_api: '', travel_markup: 40, govind_pay_api: '', govind_bank_api: '', govind_loan_api: '', govind_b2b_api: '', govind_fuel_api: '', govind_stock_api: '', govind_astro_api: '', govind_108_api: '' });
 
   useEffect(() => {
-    if (ok) load();
+    if (ok) supabase.from('app_settings').select('*').eq('id', 1).maybeSingle().then(({ data }) => data && setCfg((p) => ({ ...p, ...data })));
   }, [ok]);
-
-  async function load() {
-    const { data } = await supabase.from('app_settings').select('*').eq('id', 1).maybeSingle();
-    if (data) setCfg((p) => ({ ...p, ...data }));
-  }
 
   async function saveKeys(e) {
     e.preventDefault();
     await supabase.from('app_settings').upsert([{ id: 1, ...cfg }]);
-    alert('✅ All Govind Brand API Keys & Markups Saved Securely!');
+    alert('✅ All Govind Master API Keys Saved!');
   }
 
   const inp = { width: '100%', padding: 8, marginBottom: 6, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 12, boxSizing: 'border-box' };
@@ -42,16 +37,17 @@ export default function AdminPage() {
       </header>
 
       <form onSubmit={saveKeys} style={{ background: '#fff', border: '1.5px solid #1E3A8A', borderRadius: 12, padding: 12, fontSize: 12 }}>
-        <b style={{ color: '#1E3A8A', display: 'block', marginBottom: 6 }}>🔌 Connect All White-Label APIs (100% Govind Brand):</b>
-        <input placeholder="🏦 Govind Bank (BaaS / Zero-Balance A/C) API Key" value={cfg.govind_bank_api || ''} onChange={(e) => setCfg({ ...cfg, govind_bank_api: e.target.value })} style={inp} />
+        <b style={{ color: '#1E3A8A', display: 'block', marginBottom: 6 }}>🔌 All White-Label APIs (100% Govind Brand):</b>
+        <input placeholder="🏦 Govind Bank (BaaS Zero-Balance A/C) API Key" value={cfg.govind_bank_api || ''} onChange={(e) => setCfg({ ...cfg, govind_bank_api: e.target.value })} style={inp} />
         <input placeholder="💳 Govind Pay (UPI / QR / BBPS Bills) API Key" value={cfg.govind_pay_api || ''} onChange={(e) => setCfg({ ...cfg, govind_pay_api: e.target.value })} style={inp} />
-        <input placeholder="💰 Govind Loan Center (NBFC / Bank Split) API Key" value={cfg.govind_loan_api || ''} onChange={(e) => setCfg({ ...cfg, govind_loan_api: e.target.value })} style={inp} />
-        <input placeholder="📦 Govind B2B Store & Delivery (Porter/Shiprocket) API Key" value={cfg.govind_b2b_api || ''} onChange={(e) => setCfg({ ...cfg, govind_b2b_api: e.target.value })} style={inp} />
-        <input placeholder="⛽ Govind Petroleum (Fuel SOS & Fleet) API Key" value={cfg.govind_fuel_api || ''} onChange={(e) => setCfg({ ...cfg, govind_fuel_api: e.target.value })} style={inp} />
-        <input placeholder="🚌 Govind Travels — Bus GDS 1 API Key" value={cfg.bitla_api || ''} onChange={(e) => setCfg({ ...cfg, bitla_api: e.target.value })} style={inp} />
-        <input placeholder="🚌 Govind Travels — Bus GDS 2 API Key" value={cfg.mantis_api || ''} onChange={(e) => setCfg({ ...cfg, mantis_api: e.target.value })} style={inp} />
-        <input placeholder="✈️ Govind Travels — Flight & Hotel GDS API Key" value={cfg.tbo_api || ''} onChange={(e) => setCfg({ ...cfg, tbo_api: e.target.value })} style={inp} />
-        <input type="number" placeholder="💵 Govind Travel Commission Markup (₹)" value={cfg.travel_markup || 40} onChange={(e) => setCfg({ ...cfg, travel_markup: Number(e.target.value) })} style={inp} />
+        <input placeholder="📈 Govind Share Market (Angel/Dhan/Upstox) API Key" value={cfg.govind_stock_api || ''} onChange={(e) => setCfg({ ...cfg, govind_stock_api: e.target.value })} style={inp} />
+        <input placeholder="🔮 Govind AI Jyotish & Kundli API Key" value={cfg.govind_astro_api || ''} onChange={(e) => setCfg({ ...cfg, govind_astro_api: e.target.value })} style={inp} />
+        <input placeholder="🏥 Govind 108 & Healthcare Dispatch API Key" value={cfg.govind_108_api || ''} onChange={(e) => setCfg({ ...cfg, govind_108_api: e.target.value })} style={inp} />
+        <input placeholder="💰 Govind Loan Center (NBFC / Bank) API Key" value={cfg.govind_loan_api || ''} onChange={(e) => setCfg({ ...cfg, govind_loan_api: e.target.value })} style={inp} />
+        <input placeholder="📦 Govind B2B Store & Delivery API Key" value={cfg.govind_b2b_api || ''} onChange={(e) => setCfg({ ...cfg, govind_b2b_api: e.target.value })} style={inp} />
+        <input placeholder="⛽ Govind Petroleum & LPG Gas API Key" value={cfg.govind_fuel_api || ''} onChange={(e) => setCfg({ ...cfg, govind_fuel_api: e.target.value })} style={inp} />
+        <input placeholder="🚌 Govind Travels (Bitla / Mantis / TBO) API Keys" value={cfg.bitla_api || ''} onChange={(e) => setCfg({ ...cfg, bitla_api: e.target.value })} style={inp} />
+        <input type="number" placeholder="💵 Travel Commission Markup (₹)" value={cfg.travel_markup || 40} onChange={(e) => setCfg({ ...cfg, travel_markup: Number(e.target.value) })} style={inp} />
         <button type="submit" style={{ width: '100%', padding: 11, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 13 }}>💾 Save All Govind API Keys →</button>
       </form>
     </main>
