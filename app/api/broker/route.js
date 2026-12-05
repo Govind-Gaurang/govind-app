@@ -3,8 +3,6 @@ import { NextResponse } from 'next/server';
 const HEADERS = (key, jwt = '') => ({
   'Content-Type': 'application/json',
   'Accept': 'application/json',
-  'Accept-Encoding': 'identity',
-  'User-Agent': 'Mozilla/5.0',
   'X-UserType': 'USER',
   'X-SourceID': 'WEB',
   'X-ClientLocalIP': '127.0.0.1',
@@ -17,7 +15,7 @@ const HEADERS = (key, jwt = '') => ({
 async function safeFetch(url, opts) {
   const r = await fetch(url, opts);
   const txt = await r.text();
-  try { return JSON.parse(txt); } catch { return { status: false, message: `Angel Response (${r.status}): ${txt.slice(0, 120)}` }; }
+  try { return JSON.parse(txt); } catch { return { status: false, message: `Angel Server (${r.status}): Check Client ID / MPIN / TOTP` }; }
 }
 
 export async function POST(req) {
@@ -26,7 +24,7 @@ export async function POST(req) {
   if (action === 'connect') {
     if (!apiKey || !clientId) return NextResponse.json({ ok: false, msg: 'Enter Client ID & API Key' });
     if (broker === 'Angel One SmartAPI' && mpin && totp) {
-      const d = await safeFetch('https://angelone.in', {
+      const d = await safeFetch('https://angelbroking.com', {
         method: 'POST',
         headers: HEADERS(apiKey.trim()),
         body: JSON.stringify({ clientcode: clientId.trim().toUpperCase(), password: mpin.trim(), totp: totp.trim() })
@@ -39,7 +37,7 @@ export async function POST(req) {
 
   if (action === 'order' && broker === 'Angel One SmartAPI' && jwtToken) {
     const cleanSym = String(symbol).split(' ')[0].toUpperCase();
-    const d = await safeFetch('https://angelone.in', {
+    const d = await safeFetch('https://angelbroking.com', {
       method: 'POST',
       headers: HEADERS(apiKey.trim(), jwtToken),
       body: JSON.stringify({ variety: 'NORMAL', tradingsymbol: `${cleanSym}-EQ`, symboltoken: '3045', transactiontype: side.includes('BUY') ? 'BUY' : 'SELL', exchange: 'NSE', ordertype: 'MARKET', producttype: 'DELIVERY', duration: 'DAY', quantity: String(qty) })
