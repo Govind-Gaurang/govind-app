@@ -1,108 +1,119 @@
 'use client';
 import { useState, useEffect } from 'react';
 
-const CHAIN = [[24750, 185.5, 62.0], [24800, 148.0, 84.5], [24850, 112.4, 109.8], [24900, 82.0, 142.5]];
+const PRODUCTS = [['📊', 'Stocks'], ['⚡', 'F&O'], ['💰', 'Mutual Funds'], ['🪙', 'Commodity'], ['📢', 'IPO (7)'], ['🏷️', 'OFS'], ['📈', 'ETF'], ['💳', 'Pay Later MTF'], ['🏦', 'FD']];
 
 export default function StocksPage() {
-  const [tab, setTab] = useState('stocks');
+  const [nav, setNav] = useState('HOME');
+  const [cat, setCat] = useState('Stocks');
+  const [prodOpen, setProdOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(null);
-  const [qty, setQty] = useState('10');
+  const [qty, setQty] = useState('1');
   const [orders, setOrders] = useState([]);
-  const [kyc, setKyc] = useState('');
-
-  async function loadLive() {
-    try {
-      const d = await (await fetch('/api/stocks')).json();
-      if (d.items?.length) { setItems(d.items); if (!sel) setSel(d.items[0]); }
-    } catch {}
-  }
+  const [api, setApi] = useState({ broker: 'Angel One SmartAPI', apiKey: '', clientId: '', jwtToken: '', connected: false });
 
   useEffect(() => {
-    loadLive();
-    try { setOrders(JSON.parse(localStorage.getItem('govind_stock_orders') || '[]')); } catch {}
+    fetch('/api/stocks').then((r) => r.json()).then((d) => { if (d.items?.length) { setItems(d.items); setSel(d.items[0]); } });
+    try {
+      setOrders(JSON.parse(localStorage.getItem('govind_stock_orders') || '[]'));
+      const saved = JSON.parse(localStorage.getItem('govind_broker_api') || 'null');
+      if (saved) setApi(saved);
+    } catch {}
   }, []);
 
-  function buySell(side, name, price, n) {
-    const c = Math.max(1, Number(n || 1));
-    const next = [{ id: Date.now(), side, name, qty: c, price, time: new Date().toLocaleTimeString('en-IN') }, ...orders];
-    setOrders(next);
-    try { localStorage.setItem('govind_stock_orders', JSON.stringify(next)); } catch {}
-    alert(`✅ ${side}: ${name} × ${c} @ ₹${Number(price).toLocaleString('en-IN')}`);
+  async function connectBroker() {
+    const res = await (await fetch('/api/broker', { method: 'POST', body: JSON.stringify({ ...api, action: 'connect' }) })).json();
+    if (!res.ok) return alert(res.msg);
+    const next = { ...api, connected: true };
+    setApi(next);
+    localStorage.setItem('govind_broker_api', JSON.stringify(next));
+    alert('✅ ' + res.msg);
   }
 
-  const list = items.filter((x) => !q || (x.name + ' ' + x.seg).toLowerCase().includes(q.toLowerCase()));
-  const inp = { width: '100%', padding: 8, marginBottom: 6, borderRadius: 8, border: '1px solid #334155', background: '#0F172A', color: '#fff', fontSize: 12, boxSizing: 'border-box' };
+  async function sendOrder(side) {
+    if (!sel) return;
+    const res = await (await fetch('/api/broker', { method: 'POST', body: JSON.stringify({ ...api, action: 'order', symbol: sel.name, qty, side }) })).json();
+    const next = [{ id: Date.now(), side, name: sel.name, qty, price: sel.price, status: res.msg }, ...orders];
+    setOrders(next);
+    localStorage.setItem('govind_stock_orders', JSON.stringify(next));
+    alert(`⚡ ${res.msg}`);
+  }
+
+  const list = items.filter((x) => !q || x.name.toLowerCase().includes(q.toLowerCase()));
+  const inp = { width: '100%', padding: 8, marginBottom: 6, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 12, boxSizing: 'border-box' };
 
   return (
-    <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#060911', color: '#fff', padding: 11, fontFamily: 'sans-serif', paddingBottom: 30 }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <a href="/" style={{ background: '#FACC15', color: '#111', padding: '5px 10px', borderRadius: 8, textDecoration: 'none', fontWeight: 'bold', fontSize: 11.5 }}>← Home</a>
-        <b style={{ color: '#FACC15', fontSize: 13.5 }}>📈 GOVIND PRO BROKER</b>
-        <button onClick={loadLive} style={{ background: '#16A34A', color: '#fff', border: 'none', padding: '5px 8px', borderRadius: 7, fontSize: 10, fontWeight: 'bold' }}>↻ Live</button>
+    <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#F8FAFC', color: '#0F172A', fontFamily: 'sans-serif', paddingBottom: 70 }}>
+      <header style={{ background: '#fff', padding: 10, borderBottom: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <a href="/" style={{ background: '#111', color: '#FACC15', padding: '5px 8px', borderRadius: 7, textDecoration: 'none', fontWeight: 'bold', fontSize: 11 }}>←</a>
+        <span onClick={() => setProdOpen(!prodOpen)} style={{ background: '#EFF6FF', color: '#1D4ED8', padding: '5px 8px', borderRadius: 7, fontWeight: 'bold', fontSize: 10.5 }}>❖ Products</span>
+        <input placeholder="Search Niftybees, Reliance, Gold..." value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1, padding: '6px 9px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 11.5 }} />
+        <span onClick={() => setNav('ACCOUNT')} style={{ background: api.connected ? '#DCFCE7' : '#FEF3C7', color: '#111', padding: '5px 8px', borderRadius: 7, fontSize: 10, fontWeight: 'bold' }}>{api.connected ? '🟢 API' : '👤 Link'}</span>
       </header>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, marginBottom: 8 }}>
-        {[['stocks', '📊 Stocks'], ['fno', '⚡ F&O Chain'], ['orders', `💼 Orders (${orders.length})`], ['broker', '🏦 Broker']].map(([k, lb]) => (
-          <span key={k} onClick={() => setTab(k)} style={{ padding: 7, borderRadius: 8, textAlign: 'center', fontWeight: 'bold', fontSize: 10, background: tab === k ? '#FACC15' : '#111827', color: tab === k ? '#111' : '#CBD5E1', border: '1px solid #334155' }}>{lb}</span>
-        ))}
+      {prodOpen ? (
+        <div style={{ background: '#fff', padding: 11, borderBottom: '2px solid #2563EB' }}>
+          <b style={{ fontSize: 12, display: 'block', marginBottom: 7 }}>Stocks &amp; Mutual Funds (All Products)</b>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+            {PRODUCTS.map(([ic, nm]) => <div key={nm} onClick={() => { setCat(nm); setProdOpen(false); }} style={{ padding: 8, background: '#F8FAFC', borderRadius: 9, textAlign: 'center', border: '1px solid #E2E8F0' }}><span style={{ fontSize: 18, display: 'block' }}>{ic}</span><b style={{ fontSize: 10 }}>{nm}</b></div>)}
+          </div>
+        </div>
+      ) : null}
+
+      <div style={{ display: 'flex', gap: 5, overflowX: 'auto', background: '#fff', padding: '7px 10px', borderBottom: '1px solid #E2E8F0' }}>
+        {['Stocks', 'F&O', 'Mutual Funds ₹10', 'Commodity', 'FD'].map((c) => <span key={c} onClick={() => setCat(c)} style={{ padding: '4px 9px', borderRadius: 12, whiteSpace: 'nowrap', fontSize: 10.5, fontWeight: 'bold', background: cat === c ? '#2563EB' : '#F1F5F9', color: cat === c ? '#fff' : '#334155' }}>{c}</span>)}
       </div>
 
-      {tab === 'stocks' ? (
-        <>
-          <input placeholder="🔍 Search NIFTY, Reliance, Tata, Gold, Bitcoin..." value={q} onChange={(e) => setQ(e.target.value)} style={inp} />
-          {sel ? (
-            <div style={{ background: '#0F172A', border: '1.5px solid #38BDF8', borderRadius: 12, padding: 10, marginBottom: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <div><b style={{ color: '#FACC15', fontSize: 13.5 }}>{sel.name}</b><br /><b style={{ fontSize: 15 }}>₹{sel.price.toLocaleString('en-IN')}</b> <small style={{ color: sel.diff >= 0 ? '#4ADE80' : '#F87171' }}>{sel.diff >= 0 ? `▲ +${sel.pct}%` : `▼ ${sel.pct}%`}</small></div>
-                <span onClick={() => setTab('fno')} style={{ background: '#7C3AED', color: '#fff', padding: '5px 8px', borderRadius: 7, fontSize: 10, fontWeight: 'bold' }}>⚡ Option Chain →</span>
-              </div>
-              <input type="number" placeholder="Quantity *" value={qty} onChange={(e) => setQty(e.target.value)} style={inp} />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                <button onClick={() => buySell('BUY', sel.name, sel.price, qty)} style={{ padding: 9, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>BUY (₹{(sel.price * Math.max(1, Number(qty || 1))).toLocaleString('en-IN')})</button>
-                <button onClick={() => buySell('SELL', sel.name, sel.price, qty)} style={{ padding: 9, background: '#DC2626', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>SELL</button>
-              </div>
-            </div>
-          ) : null}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-            {list.map((x) => (
-              <div key={x.sym} onClick={() => setSel(x)} style={{ background: sel?.sym === x.sym ? '#1E293B' : '#0F172A', border: sel?.sym === x.sym ? '1.5px solid #FACC15' : '1px solid #1E293B', borderRadius: 10, padding: 8 }}>
-                <b style={{ fontSize: 11, color: '#FEF08A', display: 'block' }}>{x.name}</b>
-                <b style={{ fontSize: 13 }}>₹{x.price.toLocaleString('en-IN')}</b> <small style={{ color: x.diff >= 0 ? '#4ADE80' : '#F87171', fontSize: 9.5 }}>{x.diff >= 0 ? `+${x.pct}%` : `${x.pct}%`}</small>
-              </div>
-            ))}
+      <div style={{ padding: 10, fontSize: 12 }}>
+        {nav === 'ACCOUNT' ? (
+          <div style={{ background: '#fff', border: '1.5px solid #2563EB', borderRadius: 12, padding: 12 }}>
+            <b style={{ fontSize: 14, color: '#1E3A8A' }}>🔗 Connect Real Broker Trading API</b>
+            <p style={{ fontSize: 10.5, color: '#475569', margin: '4px 0 8px' }}>Link your Angel One SmartAPI, DhanHQ, or Upstox API Key to execute live exchange orders directly from Govind.</p>
+            <select value={api.broker} onChange={(e) => setApi({ ...api, broker: e.target.value })} style={inp}><option>Angel One SmartAPI</option><option>DhanHQ Live API</option><option>Upstox API v2</option><option>Zerodha Kite Connect</option></select>
+            <input placeholder="Client ID (e.g. C158812) *" value={api.clientId} onChange={(e) => setApi({ ...api, clientId: e.target.value })} style={inp} />
+            <input placeholder="Broker API Key *" value={api.apiKey} onChange={(e) => setApi({ ...api, apiKey: e.target.value })} style={inp} />
+            <input type="password" placeholder="Session JWT / Access Token (Optional)" value={api.jwtToken} onChange={(e) => setApi({ ...api, jwtToken: e.target.value })} style={inp} />
+            <button onClick={connectBroker} style={{ width: '100%', padding: 10, background: '#2563EB', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>⚡ Connect Live Broker API →</button>
           </div>
-        </>
-      ) : null}
+        ) : nav === 'ORDERS' || nav === 'PORTFOLIO' ? (
+          <div style={{ background: '#fff', borderRadius: 12, padding: 11, border: '1px solid #CBD5E1' }}>
+            <b>{nav === 'PORTFOLIO' ? '💼 Live Portfolio Holdings' : '📋 Exchange Order Book'}</b>
+            {orders.length === 0 ? <p style={{ color: '#64748B', fontSize: 11 }}>No orders placed yet.</p> : orders.map((o) => <div key={o.id} style={{ borderTop: '1px solid #E2E8F0', padding: '7px 0', display: 'flex', justifyContent: 'space-between' }}><div><b style={{ color: o.side === 'BUY' ? '#16A34A' : '#DC2626' }}>{o.side}</b> <b>{o.name}</b> × {o.qty}<br /><small style={{ color: '#64748B', fontSize: 9.5 }}>{o.status}</small></div><b>₹{(o.price * o.qty).toLocaleString('en-IN')}</b></div>)}
+          </div>
+        ) : (
+          <>
+            {!api.connected ? <div onClick={() => setNav('ACCOUNT')} style={{ background: '#FEF3C7', border: '1px solid #F59E0B', padding: 8, borderRadius: 9, marginBottom: 8, fontSize: 10.5, fontWeight: 'bold', color: '#92400E' }}>⚠️ Broker API Not Linked — Tap here to connect Angel One / Dhan API Key for Live Orders →</div> : null}
 
-      {tab === 'fno' ? (
-        <div style={{ background: '#0F172A', borderRadius: 12, padding: 10, border: '1.5px solid #7C3AED', fontSize: 11 }}>
-          <b style={{ color: '#FACC15', fontSize: 13, display: 'block', marginBottom: 6 }}>⚡ NIFTY 50 OPTION CHAIN (Lot = 75 Qty)</b>
-          {CHAIN.map(([st, ce, pe]) => (
-            <div key={st} style={{ display: 'grid', gridTemplateColumns: '1fr 0.8fr 1fr', gap: 5, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid #1E293B', textAlign: 'center' }}>
-              <button onClick={() => buySell('BUY CALL', `NIFTY ${st} CE`, ce, 75)} style={{ padding: 6, background: '#14532D', color: '#4ADE80', border: '1px solid #22C55E', borderRadius: 6, fontWeight: 'bold' }}>CE ₹{ce}</button>
-              <b style={{ color: st === 24850 ? '#FACC15' : '#fff' }}>{st}</b>
-              <button onClick={() => buySell('BUY PUT', `NIFTY ${st} PE`, pe, 75)} style={{ padding: 6, background: '#7F1D1D', color: '#FCA5A5', border: '1px solid #EF4444', borderRadius: 6, fontWeight: 'bold' }}>PE ₹{pe}</button>
+            {sel ? (
+              <div style={{ background: '#fff', border: '1.5px solid #2563EB', borderRadius: 12, padding: 10, marginBottom: 8 }}>
+                <p style={{ display: 'flex', justifyContent: 'space-between', margin: '0 0 6px' }}><b>{sel.name} ({cat})</b><b style={{ color: sel.diff >= 0 ? '#16A34A' : '#DC2626' }}>₹{sel.price.toLocaleString('en-IN')} ({sel.pct}%)</b></p>
+                <input type="number" placeholder="Quantity *" value={qty} onChange={(e) => setQty(e.target.value)} style={inp} />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                  <button onClick={() => sendOrder('BUY')} style={{ padding: 9, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>BUY (₹{(sel.price * Math.max(1, Number(qty || 1))).toLocaleString('en-IN')})</button>
+                  <button onClick={() => sendOrder('SELL')} style={{ padding: 9, background: '#DC2626', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>SELL</button>
+                </div>
+              </div>
+            ) : null}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              {list.map((x) => (
+                <div key={x.sym} onClick={() => setSel(x)} style={{ background: '#fff', border: sel?.sym === x.sym ? '1.5px solid #2563EB' : '1px solid #E2E8F0', borderRadius: 10, padding: 8 }}>
+                  <b style={{ fontSize: 11 }}>{x.name}</b><br />
+                  <b style={{ fontSize: 13 }}>₹{x.price.toLocaleString('en-IN')}</b> <small style={{ color: x.diff >= 0 ? '#16A34A' : '#DC2626', fontWeight: 'bold', fontSize: 9.5 }}>{x.diff >= 0 ? `+${x.pct}%` : `${x.pct}%`}</small>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      ) : null}
+          </>
+        )}
+      </div>
 
-      {tab === 'orders' ? (
-        <div style={{ background: '#0F172A', borderRadius: 12, padding: 11, border: '1px solid #334155', fontSize: 11.5 }}>
-          <b style={{ color: '#FACC15', display: 'block', marginBottom: 6 }}>💼 Holdings &amp; F&amp;O Positions</b>
-          {orders.length === 0 ? <small style={{ color: '#94A3B8' }}>No orders yet.</small> : orders.map((o) => <div key={o.id} style={{ borderTop: '1px solid #1E293B', padding: '6px 0', display: 'flex', justifyContent: 'space-between' }}><span><b style={{ color: o.side.includes('BUY') ? '#4ADE80' : '#F87171' }}>{o.side}</b> {o.name} ({o.qty})</span><b>₹{(o.price * o.qty).toLocaleString('en-IN')}</b></div>)}
-        </div>
-      ) : null}
-
-      {tab === 'broker' ? (
-        <div style={{ background: '#0F172A', borderRadius: 12, padding: 12, border: '1.5px solid #FACC15', fontSize: 12 }}>
-          <b style={{ color: '#FACC15', fontSize: 14 }}>🏦 Govind ₹0 AMC Broker &amp; Demat KYC</b>
-          <input placeholder="Full Name & 10-Digit PAN Card *" value={kyc} onChange={(e) => setKyc(e.target.value)} style={{ ...inp, marginTop: 7 }} />
-          <a href={'https://wa.me' + encodeURIComponent('🏦 GOVIND BROKER KYC: ' + kyc)} target="_blank" style={{ display: 'block', padding: 10, background: '#16A34A', color: '#fff', borderRadius: 8, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>⚡ Open Free Broker Account →</a>
-        </div>
-      ) : null}
+      <nav style={{ position: 'fixed', bottom: 0, left: 0, right: 0, maxWidth: 480, margin: '0 auto', background: '#fff', borderTop: '1px solid #CBD5E1', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', padding: '6px 0', textAlign: 'center', fontSize: 9.5 }}>
+        {[['HOME', '🏠'], ['WATCHLIST', '⭐'], ['PORTFOLIO', '💼'], ['ORDERS', '📋'], ['ACCOUNT', '👤']].map(([k, ic]) => (
+          <div key={k} onClick={() => setNav(k)} style={{ color: nav === k ? '#2563EB' : '#64748B', fontWeight: nav === k ? 'bold' : 'normal' }}><span style={{ fontSize: 15, display: 'block' }}>{ic}</span>{k}</div>
+        ))}
+      </nav>
     </main>
   );
 }
