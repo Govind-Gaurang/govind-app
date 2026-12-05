@@ -33,9 +33,8 @@ export default function HomePage() {
   async function lookupPin(pin) {
     if (!/^\d{6}$/.test(pin)) return setAreaLabel('');
     try {
-      const res = await (await fetch(`https://postalpincode.in{pin}`)).json();
-      const po = res?.[0]?.PostOffice?.[0];
-      if (po) setAreaLabel(`${po.District}, ${po.State}`);
+      const d = await (await fetch(`/api/pincode?pin=${pin}`)).json();
+      if (d.label) setAreaLabel(d.label);
     } catch {}
   }
 
@@ -57,7 +56,7 @@ export default function HomePage() {
   function onSearchInput(v) {
     setQ(v);
     if (/^\d{6}$/.test(v.trim())) { setCity(v.trim()); lookupPin(v.trim()); }
-    else if (tab === 'home') setCity('');
+    else if (tab === 'home') { setCity(''); setAreaLabel(''); }
   }
 
   function saveLogin() {
@@ -106,7 +105,7 @@ export default function HomePage() {
               {tab !== 'home' ? <span onClick={() => { setTab('home'); setSlide(0); }} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 8px', fontWeight: 'bold' }}>←</span> : null}
               <span onClick={() => setMenu(true)} style={{ background: '#111', color: '#fff', borderRadius: 8, padding: '4px 8px' }}>☰</span>
               <GovindLogo size={24} />
-              <span onClick={liveGps} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 6px', fontSize: 10 }}>📍 {city ? `${city}${areaLabel ? ' • ' + areaLabel : ''}` : 'GPS'}</span>
+              <span onClick={liveGps} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 6px', fontSize: 10 }}>📍 {city || 'GPS'}</span>
             </span>
             <span style={{ display: 'flex', gap: 4 }}>
               <span onClick={() => { setTab('home'); setSlide(2); }} style={{ background: '#16A34A', color: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>💰 ₹{Number(prof.wallet_balance || 0).toFixed(2)}</span>
@@ -114,6 +113,7 @@ export default function HomePage() {
             </span>
           </p>
           {showSearch ? <input placeholder="🔍 Search baby, girl, dudh, shak, or 6-digit Pincode..." value={q} onChange={(e) => onSearchInput(e.target.value)} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} /> : null}
+          {areaLabel ? <div style={{ background: '#111', color: '#86EFAC', padding: '4px 9px', borderRadius: 8, marginTop: 5, fontSize: 10.5, fontWeight: 'bold' }}>📮 Live Post Office: {areaLabel}</div> : null}
         </header>
       ) : null}
 
