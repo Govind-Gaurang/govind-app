@@ -27,31 +27,40 @@ export default function GovindGoRidePage() {
 
   function detectExactStreet() {
     if (!navigator.geolocation) return;
-    setPickup('⏳ Detecting exact street & landmark...');
+    setPickup('Detecting exact street & landmark...');
     navigator.geolocation.getCurrentPosition(async (p) => {
       try {
-        const r = await fetch(`https://openstreetmap.org{p.coords.latitude}&lon=${p.coords.longitude}`);
+        const url = 'https://openstreetmap.org' + p.coords.latitude + '&lon=' + p.coords.longitude;
+        const r = await fetch(url);
         const d = await r.json();
-        setPickup(d.display_name ? d.display_name.split(',').slice(0, 4).join(', ') : `${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`);
-      } catch { setPickup(`Exact GPS: ${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`); }
+        setPickup(d.display_name ? d.display_name.split(',').slice(0, 4).join(', ') : p.coords.latitude.toFixed(5) + ', ' + p.coords.longitude.toFixed(5));
+      } catch {
+        setPickup('Exact GPS: ' + p.coords.latitude.toFixed(5) + ', ' + p.coords.longitude.toFixed(5));
+      }
     }, () => setPickup('Waghawadi Road, Near Takhteshwar, Bhavnagar'));
   }
 
   const fare = Math.round(sel[4] + Math.max(0, km - 2) * sel[5]);
 
   function bookNow() {
-    if (!drop.trim()) return alert('📍 Please enter or tap Drop Location first!');
+    if (!drop.trim()) return alert('Please enter or tap Drop Location first!');
     const otp = String(Math.floor(1000 + Math.random() * 9000));
-    const b = { id: 'GOV' + Date.now().toString().slice(-5), vehicle: `${sel[1]} ${sel[2]}`, pickup, drop, km, total: fare, otp, status: '🟢 Captain Assigned • Reaching Exact Pin' };
-    setActiveRide(b); localStorage.setItem('govind_active_ride', JSON.stringify(b));
+    const b = { id: 'GOV' + Date.now().toString().slice(-5), vehicle: sel[1] + ' ' + sel[2], pickup, drop, km, total: fare, otp, status: 'Captain Assigned • Reaching Exact Pin' };
+    setActiveRide(b);
+    localStorage.setItem('govind_active_ride', JSON.stringify(b));
   }
 
   function verifyOtp(code) {
-    if (!activeRide || code !== activeRide.otp) return alert('❌ Wrong 4-Digit Ride PIN!');
-    const upd = { ...activeRide, status: '🚀 Ride In Progress • Live GPS Active' };
-    setActiveRide(upd); localStorage.setItem('govind_active_ride', JSON.stringify(upd));
-    alert('✅ PIN Verified! Ride Started.');
+    if (!activeRide || code !== activeRide.otp) return alert('Wrong 4-Digit Ride PIN!');
+    const upd = { ...activeRide, status: 'Ride In Progress • Live GPS Active' };
+    setActiveRide(upd);
+    localStorage.setItem('govind_active_ride', JSON.stringify(upd));
+    alert('PIN Verified! Ride Started.');
   }
+
+  const qrUrl = activeRide
+    ? 'https://qrserver.com' + encodeURIComponent('upi://pay?pa=8401426326@govind&pn=GovindGo&am=' + activeRide.total + '&cu=INR')
+    : '';
 
   const inp = { width: '100%', padding: 10, marginBottom: 7, borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 12.5, boxSizing: 'border-box' };
 
@@ -60,7 +69,7 @@ export default function GovindGoRidePage() {
       <div style={{ background: '#FACC15', padding: '11px 12px 14px', borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <a href="/" style={{ fontSize: 11.5, fontWeight: 'bold', color: '#111', textDecoration: 'none' }}>← Back to Govind</a>
-          <span style={{ background: '#111', color: '#FACC15', padding: '4px 10px', borderRadius: 12, fontSize: 10.5, fontWeight: 'bold' }}>🔐 {activeRide ? `Ride PIN: ${activeRide.otp}` : '0% Commission • Recharge Pass'}</span>
+          <span style={{ background: '#111', color: '#FACC15', padding: '4px 10px', borderRadius: 12, fontSize: 10.5, fontWeight: 'bold' }}>{activeRide ? 'Ride PIN: ' + activeRide.otp : '0% Commission • Recharge Pass'}</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <div style={{ width: 38, height: 38, borderRadius: 10, background: '#111', color: '#FACC15', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '900', fontSize: 20 }}>G</div>
@@ -103,13 +112,17 @@ export default function GovindGoRidePage() {
 
             <button onClick={bookNow} style={{ width: '100%', padding: 13, background: '#FACC15', color: '#111', border: 'none', borderRadius: 12, fontWeight: '900', fontSize: 14 }}>⚡ Book {sel[2]} (₹{fare}) →</button>
 
+            <div onClick={() => setTab('CAPTAIN')} style={{ marginTop: 9, background: '#DCFCE7', border: '1.5px solid #16A34A', borderRadius: 10, padding: '8px 10px', textAlign: 'center', cursor: 'pointer' }}>
+              <b style={{ fontSize: 11.5, color: '#14532D' }}>🛺 0% Commission! Recharge Pass &amp; Keep 100% Ride Profit — Join Our Govind Go Partner →</b>
+            </div>
+
             {activeRide && (
               <div style={{ marginTop: 10, background: '#fff', border: '1.5px solid #16A34A', borderRadius: 12, padding: 11 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div><b>{activeRide.vehicle} • ₹{activeRide.total}</b><br /><small style={{ color: '#16A34A', fontWeight: 'bold' }}>{activeRide.status}</small><br /><small style={{ fontSize: 10, color: '#475569' }}>Pickup: {activeRide.pickup}</small></div>
-                  <img src={`https://qrserver.com{encodeURIComponent(`upi://pay?pa=8401426326@govind&pn=GovindGo&am=${activeRide.total}&cu=INR`)}`} alt="Pay QR" style={{ width: 68, height: 68, borderRadius: 8, border: '1px solid #CBD5E1' }} />
+                  <img src={qrUrl} alt="Pay QR" style={{ width: 68, height: 68, borderRadius: 8, border: '1px solid #CBD5E1' }} />
                 </div>
-                <small style={{ display: 'block', marginTop: 5, color: '#1E3A8A', fontSize: 10, fontWeight: 'bold' }}>📲 Scan above QR to pay exact ₹{activeRide.total} directly (No amount typing needed!)</small>
+                <small style={{ display: 'block', marginTop: 5, color: '#1E3A8A', fontSize: 10, fontWeight: 'bold' }}>Scan above QR to pay exact ₹{activeRide.total} directly (No amount typing needed!)</small>
                 <button onClick={() => { setActiveRide(null); localStorage.removeItem('govind_active_ride'); }} style={{ marginTop: 6, width: '100%', padding: 7, background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: 8, fontSize: 11, fontWeight: 'bold' }}>Complete / Cancel Ride</button>
               </div>
             )}
