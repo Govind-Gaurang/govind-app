@@ -1,6 +1,12 @@
 'use client';
 import { useState, useEffect } from 'react';
 
+const BARS = {
+  '1D':,
+  '1W':,
+  '1Y': [25, 38, 49, 62, 58, 74, 86, 95]
+};
+
 export default function StocksPage() {
   const [tab, setTab] = useState('market');
   const [items, setItems] = useState([]);
@@ -37,7 +43,7 @@ export default function StocksPage() {
   }
 
   const list = items.filter((x) => !q || (x.name + ' ' + x.seg).toLowerCase().includes(q.toLowerCase()));
-  const bars = tf === '1D' ? [42, 55, 48, 66, 61, 78, 72, 88] : tf === '1W' ? [35, 44, 58, 52, 69, 75, 84, 92] :;
+  const bars = BARS[tf] || BARS['1D'];
   const inp = { width: '100%', padding: 8, marginBottom: 6, borderRadius: 8, border: '1px solid #334155', background: '#0F172A', color: '#fff', fontSize: 12, boxSizing: 'border-box' };
 
   return (
