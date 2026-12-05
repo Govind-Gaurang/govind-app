@@ -2,8 +2,6 @@
 import { useState, useEffect } from 'react';
 import { SegmentScreen } from '../../components/BrokerPanels';
 
-const BARS =;
-
 export default function StocksPage() {
   const [nav, setNav] = useState('HOME');
   const [cat, setCat] = useState('Stocks');
@@ -29,7 +27,7 @@ export default function StocksPage() {
     const next = { ...api, connected: true };
     setApi(next);
     localStorage.setItem('govind_broker_api', JSON.stringify(next));
-    alert('✅ ' + res.msg);
+    alert('Connected: ' + res.msg);
   }
 
   async function sendOrder(side, sym, price, n) {
@@ -38,7 +36,7 @@ export default function StocksPage() {
     const next = [{ id: Date.now(), side, name: sym, qty: c, price, status: res.msg }, ...orders];
     setOrders(next);
     localStorage.setItem('govind_stock_orders', JSON.stringify(next));
-    alert(`⚡ ${res.msg}`);
+    alert(res.msg);
   }
 
   const list = items.filter((x) => !q || x.name.toLowerCase().includes(q.toLowerCase()));
@@ -49,7 +47,7 @@ export default function StocksPage() {
       <header style={{ background: '#fff', padding: 10, borderBottom: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: 6 }}>
         <a href="/" style={{ background: '#111', color: '#FACC15', padding: '5px 9px', borderRadius: 7, textDecoration: 'none', fontWeight: 'bold', fontSize: 11 }}>←</a>
         <input placeholder="Search NIFTY, SENSEX, Reliance, Gold..." value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1, padding: '6px 9px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 11.5 }} />
-        <span onClick={() => setNav('ACCOUNT')} style={{ background: api.connected ? '#DCFCE7' : '#FEF3C7', color: '#111', padding: '5px 8px', borderRadius: 7, fontSize: 10, fontWeight: 'bold' }}>{api.connected ? '🟢 API' : '👤 Link'}</span>
+        <span onClick={() => setNav('ACCOUNT')} style={{ background: api.connected ? '#DCFCE7' : '#FEF3C7', color: '#111', padding: '5px 8px', borderRadius: 7, fontSize: 10, fontWeight: 'bold' }}>{api.connected ? 'API OK' : 'Link API'}</span>
       </header>
 
       <div style={{ display: 'flex', gap: 5, overflowX: 'auto', background: '#fff', padding: '7px 10px', borderBottom: '1px solid #E2E8F0' }}>
@@ -59,29 +57,25 @@ export default function StocksPage() {
       <div style={{ padding: 10, fontSize: 12 }}>
         {nav === 'ACCOUNT' ? (
           <div style={{ background: '#fff', border: '1.5px solid #2563EB', borderRadius: 12, padding: 12 }}>
-            <b style={{ fontSize: 14, color: '#1E3A8A' }}>🔗 Connect Real Broker Trading API</b>
-            <p style={{ fontSize: 10.5, color: '#475569', margin: '4px 0 8px' }}>Link Angel One SmartAPI, DhanHQ, or Upstox API Key for Live Exchange Orders.</p>
-            <select value={api.broker} onChange={(e) => setApi({ ...api, broker: e.target.value })} style={inp}><option>Angel One SmartAPI</option><option>DhanHQ Live API</option><option>Upstox API v2</option></select>
+            <b style={{ fontSize: 14, color: '#1E3A8A' }}>Connect Real Broker Trading API</b>
+            <select value={api.broker} onChange={(e) => setApi({ ...api, broker: e.target.value })} style={{ ...inp, marginTop: 8 }}><option>Angel One SmartAPI</option><option>DhanHQ Live API</option><option>Upstox API v2</option></select>
             <input placeholder="Client ID (e.g. C158812) *" value={api.clientId} onChange={(e) => setApi({ ...api, clientId: e.target.value })} style={inp} />
             <input placeholder="Broker API Key *" value={api.apiKey} onChange={(e) => setApi({ ...api, apiKey: e.target.value })} style={inp} />
             <input type="password" placeholder="Session JWT Token (Optional)" value={api.jwtToken} onChange={(e) => setApi({ ...api, jwtToken: e.target.value })} style={inp} />
-            <button onClick={connectBroker} style={{ width: '100%', padding: 10, background: '#2563EB', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>⚡ Connect Live Broker API →</button>
+            <button onClick={connectBroker} style={{ width: '100%', padding: 10, background: '#2563EB', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>Connect Live Broker API →</button>
           </div>
         ) : nav === 'ORDERS' || nav === 'PORTFOLIO' ? (
           <div style={{ background: '#fff', borderRadius: 12, padding: 11, border: '1px solid #CBD5E1' }}>
-            <b>{nav === 'PORTFOLIO' ? '💼 Live Portfolio Holdings' : '📋 Exchange Order Book'}</b>
+            <b>{nav === 'PORTFOLIO' ? 'Live Portfolio Holdings' : 'Exchange Order Book'}</b>
             {orders.length === 0 ? <p style={{ color: '#64748B', fontSize: 11 }}>No orders placed yet.</p> : orders.map((o) => <div key={o.id} style={{ borderTop: '1px solid #E2E8F0', padding: '7px 0', display: 'flex', justifyContent: 'space-between' }}><div><b style={{ color: o.side.includes('BUY') ? '#16A34A' : '#DC2626' }}>{o.side}</b> <b>{o.name}</b> × {o.qty}<br /><small style={{ color: '#64748B', fontSize: 9.5 }}>{o.status}</small></div><b>₹{(o.price * o.qty).toLocaleString('en-IN')}</b></div>)}
           </div>
         ) : sel ? (
           <div style={{ background: '#fff', border: '1.5px solid #2563EB', borderRadius: 12, padding: 11 }}>
-            <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 0 6px' }}>
+            <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 0 8px' }}>
               <button onClick={() => setSel(null)} style={{ padding: '4px 9px', background: '#111', color: '#FACC15', border: 'none', borderRadius: 7, fontWeight: 'bold', fontSize: 11 }}>← Back</button>
               <b style={{ fontSize: 14 }}>{sel.name}</b>
-              <b style={{ color: sel.diff >= 0 ? '#16A34A' : '#DC2626' }}>₹{sel.price.toLocaleString('en-IN')}</b>
+              <b style={{ color: sel.diff >= 0 ? '#16A34A' : '#DC2626' }}>₹{sel.price.toLocaleString('en-IN')} ({sel.pct}%)</b>
             </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: 4, height: 65, alignItems: 'end', background: '#F1F5F9', padding: 6, borderRadius: 8, marginBottom: 8 }}>
-              {BARS.map((h, i) => <div key={i} style={{ height: `${h}%`, background: sel.diff >= 0 ? '#16A34A' : '#DC2626', borderRadius: 3 }} />)}
-            </div>
             <input type="number" placeholder="Quantity *" value={qty} onChange={(e) => setQty(e.target.value)} style={inp} />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
               <button onClick={() => sendOrder('BUY', sel.name, sel.price, qty)} style={{ padding: 10, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>BUY (₹{(sel.price * Math.max(1, Number(qty || 1))).toLocaleString('en-IN')})</button>
