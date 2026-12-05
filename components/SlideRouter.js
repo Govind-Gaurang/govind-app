@@ -6,6 +6,7 @@ import Slide4Politics from './Slide4Politics';
 import Slide5EduFull from './Slide5EduFull';
 import Slide6Travel from './Slide6Travel';
 import Slide7Cricket from './Slide7Cricket';
+import Slide8Movies from './Slide8Movies';
 import Slide9BrandsLive from './Slide9BrandsLive';
 
 export default function SlideRouter(p) {
@@ -20,7 +21,7 @@ export default function SlideRouter(p) {
       {slide === 4 ? <Slide5EduFull /> : null}
       {slide === 5 ? <Slide6Travel /> : null}
       {slide === 6 ? <Slide7Cricket /> : null}
-      {slide === 7 ? <section style={{ padding: 16, textAlign: 'center' }}><h3>🎬 12 Months – 12 Movies &amp; ₹10 Cr Deal</h3><p>Producer Deal Coming Next!</p></section> : null}
+      {slide === 7 ? <Slide8Movies /> : null}
       {slide === 8 ? <Slide9BrandsLive /> : null}
 
       {slide <= 1 ? (
