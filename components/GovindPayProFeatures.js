@@ -4,6 +4,7 @@ import { useState, useRef } from 'react';
 export function PulseGuardAndBolo({ onVoiceCommand }) {
   const [consent, setConsent] = useState(false);
   const [famMob, setFamMob] = useState('');
+  const [lang, setLang] = useState('hi-IN');
   const [bpm, setBpm] = useState(null);
   const [scanning, setScanning] = useState(false);
   const [sosSec, setSosSec] = useState(0);
@@ -26,10 +27,10 @@ export function PulseGuardAndBolo({ onVoiceCommand }) {
     }
   }
 
-  function boloPayGujarati() {
+  function boloPayIndia() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return onVoiceCommand('Rameshbhai', '500');
-    const rec = new SR(); rec.lang = 'gu-IN';
+    if (!SR) return onVoiceCommand('Ramesh', '500');
+    const rec = new SR(); rec.lang = lang;
     rec.onresult = (e) => {
       const txt = e.results[0][0].transcript;
       const num = (txt.match(/\d+/) || ['200'])[0];
@@ -42,9 +43,17 @@ export function PulseGuardAndBolo({ onVoiceCommand }) {
 
   return (
     <div style={{ background: '#fff', border: '1.5px solid #DC2626', borderRadius: 12, padding: 11, marginBottom: 9 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-        <b style={{ color: '#DC2626', fontSize: 12.5 }}>💓 Govind Pulse-Guard &amp; 🎙️ ગુજરાતી Bolo-Pay</b>
-        <button onClick={boloPayGujarati} style={{ padding: '5px 9px', background: '#111', color: '#FACC15', border: 'none', borderRadius: 8, fontSize: 10.5, fontWeight: 'bold' }}>🎙️ બોલીને Pay કરો</button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 4 }}>
+        <b style={{ color: '#DC2626', fontSize: 12 }}>💓 Pulse-Guard &amp; 🎙️ India Bolo-Pay</b>
+        <select value={lang} onChange={(e) => setLang(e.target.value)} style={{ padding: '4px 6px', borderRadius: 7, border: '1px solid #CBD5E1', fontSize: 10 }}>
+          <option value="hi-IN">हिन्दी</option>
+          <option value="en-IN">English</option>
+          <option value="gu-IN">ગુજરાતી</option>
+          <option value="mr-IN">मराठी</option>
+          <option value="ta-IN">தமிழ்</option>
+          <option value="bn-IN">বাংলা</option>
+        </select>
+        <button onClick={boloPayIndia} style={{ padding: '5px 8px', background: '#111', color: '#FACC15', border: 'none', borderRadius: 8, fontSize: 10, fontWeight: 'bold' }}>🎙️ Speak &amp; Pay</button>
       </div>
       <video ref={videoRef} autoPlay playsInline muted style={{ display: scanning ? 'block' : 'none', width: '100%', height: 48, objectFit: 'cover', borderRadius: 8, marginBottom: 6 }} />
       <input type="tel" maxLength={10} placeholder="Family Emergency Mobile (for GPS Alert) *" value={famMob} onChange={(e) => setFamMob(e.target.value)} style={inp} />
@@ -54,7 +63,7 @@ export function PulseGuardAndBolo({ onVoiceCommand }) {
       </label>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
         <button onClick={startPulseScan} style={{ padding: 9, background: '#DC2626', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 11 }}>{scanning ? '⏳ Finger on Camera...' : '💓 Check Heart BPM'}</button>
-        <a href="tel:108" style={{ padding: 9, background: '#FEF2F2', color: '#DC2626', border: '1px solid #FCA5A5', borderRadius: 8, fontWeight: 'bold', fontSize: 11, textAlign: 'center', textDecoration: 'none' }}>🚑 Call 108 + GPS</a>
+        <a href="tel:108" style={{ padding: 9, background: '#FEF2F2', color: '#DC2626', border: '1px solid #FCA5A5', borderRadius: 8, fontWeight: 'bold', fontSize: 11, textAlign: 'center', textDecoration: 'none' }}>🚑 Call 108 / 112 + GPS</a>
       </div>
       {bpm && <p style={{ margin: '6px 0 0', padding: 7, background: '#DCFCE7', color: '#14532D', borderRadius: 8, fontSize: 11, fontWeight: 'bold' }}>✅ Resting Pulse: {bpm} BPM (Normal Wellness Range) • Family Alert Ready</p>}
       {sosSec > 0 && <p style={{ margin: '6px 0 0', padding: 7, background: '#FEE2E2', color: '#991B1B', borderRadius: 8, fontSize: 11 }}>🚨 Abnormal BPM! <button onClick={() => setSosSec(0)} style={{ marginLeft: 6, padding: '2px 7px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 5 }}>I am OK (Cancel)</button></p>}
