@@ -10,10 +10,11 @@ export default function StocksPage() {
   const [sel, setSel] = useState(null);
   const [qty, setQty] = useState('1');
   const [orders, setOrders] = useState([]);
+  const [busy, setBusy] = useState(false);
   const [api, setApi] = useState({ broker: 'Angel One SmartAPI', apiKey: '', clientId: '', mpin: '', totp: '', jwtToken: '', connected: false });
 
   useEffect(() => {
-    fetch('/api/stocks').then((r) => r.json()).then((d) => { if (d.items?.length) setItems(d.items); });
+    fetch('/api/stocks').then((r) => r.json()).then((d) => { if (d.items?.length) setItems(d.items); }).catch(() => {});
     try {
       setOrders(JSON.parse(localStorage.getItem('govind_stock_orders') || '[]'));
       const saved = JSON.parse(localStorage.getItem('govind_broker_api') || 'null');
@@ -22,22 +23,34 @@ export default function StocksPage() {
   }, []);
 
   async function connectBroker() {
-    const res = await (await fetch('/api/broker', { method: 'POST', body: JSON.stringify({ ...api, action: 'connect' }) })).json();
-    if (!res.ok) return alert(res.msg);
-    const next = { ...api, jwtToken: res.jwtToken || api.jwtToken, connected: true };
-    setApi(next);
-    localStorage.setItem('govind_broker_api', JSON.stringify(next));
-    alert('✅ ' + res.msg);
-    setNav('HOME');
+    if (!api.clientId || !api.apiKey) return alert('Enter Client ID & API Key!');
+    setBusy(true);
+    try {
+      const r = await fetch('/api/broker', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...api, action: 'connect' }) });
+      const res = await r.json();
+      setBusy(false);
+      if (!res.ok) return alert('⚠️ ' + (res.msg || 'Connection Failed'));
+      const next = { ...api, jwtToken: res.jwtToken || api.jwtToken, connected: true };
+      setApi(next);
+      localStorage.setItem('govind_broker_api', JSON.stringify(next));
+      alert('✅ ' + res.msg);
+      setNav('HOME');
+    } catch (e) {
+      setBusy(false);
+      alert('Network Error: ' + e.message);
+    }
   }
 
   async function sendOrder(side, sym, price, n) {
     const c = Math.max(1, Number(n || 1));
-    const res = await (await fetch('/api/broker', { method: 'POST', body: JSON.stringify({ ...api, action: 'order', symbol: sym, qty: c, side }) })).json();
-    const next = [{ id: Date.now(), side, name: sym, qty: c, price, status: res.msg }, ...orders];
-    setOrders(next);
-    localStorage.setItem('govind_stock_orders', JSON.stringify(next));
-    alert(`⚡ ${res.msg}`);
+    try {
+      const r = await fetch('/api/broker', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...api, action: 'order', symbol: sym, qty: c, side }) });
+      const res = await r.json();
+      const next = [{ id: Date.now(), side, name: sym, qty: c, price, status: res.msg }, ...orders];
+      setOrders(next);
+      localStorage.setItem('govind_stock_orders', JSON.stringify(next));
+      alert(`⚡ ${res.msg}`);
+    } catch (e) { alert('Order Error: ' + e.message); }
   }
 
   const list = items.filter((x) => !q || x.name.toLowerCase().includes(q.toLowerCase()));
@@ -48,7 +61,7 @@ export default function StocksPage() {
       <header style={{ background: '#fff', padding: 10, borderBottom: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', gap: 6 }}>
         <a href="/" style={{ background: '#111', color: '#FACC15', padding: '5px 9px', borderRadius: 7, textDecoration: 'none', fontWeight: 'bold', fontSize: 11 }}>←</a>
         <input placeholder="Search NIFTY, SENSEX, Reliance, Gold..." value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1, padding: '6px 9px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 11.5 }} />
-        <span onClick={() => setNav('ACCOUNT')} style={{ background: api.connected ? '#DCFCE7' : '#FEF3C7', color: '#111', padding: '5px 8px', borderRadius: 7, fontSize: 10, fontWeight: 'bold' }}>{api.connected ? '🟢 API Live' : 'Link API'}</span>
+        <span onClick={() => setNav('ACCOUNT')} style={{ background: api.connected ? '#DCFCE7' : '#FEF3C7', color: '#111', padding: '5px 8px', borderRadius: 7, fontSize: 10, fontWeight: 'bold', cursor: 'pointer' }}>{api.connected ? '🟢 API Live' : 'Link API'}</span>
       </header>
 
       <div style={{ display: 'flex', gap: 5, overflowX: 'auto', background: '#fff', padding: '7px 10px', borderBottom: '1px solid #E2E8F0' }}>
@@ -66,7 +79,7 @@ export default function StocksPage() {
               <input type="password" maxLength={4} placeholder="4-Digit MPIN *" value={api.mpin} onChange={(e) => setApi({ ...api, mpin: e.target.value })} style={inp} />
               <input type="tel" maxLength={6} placeholder="6-Digit TOTP *" value={api.totp} onChange={(e) => setApi({ ...api, totp: e.target.value })} style={inp} />
             </p>
-            <button onClick={connectBroker} style={{ width: '100%', padding: 10, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>⚡ Login &amp; Connect Live Exchange →</button>
+            <button type="button" onClick={connectBroker} disabled={busy} style={{ width: '100%', padding: 11, background: busy ? '#64748B' : '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 12.5 }}>{busy ? '⏳ Connecting Angel One...' : '⚡ Login & Connect Live Exchange →'}</button>
           </div>
         ) : nav === 'ORDERS' || nav === 'PORTFOLIO' ? (
           <div style={{ background: '#fff', borderRadius: 12, padding: 11, border: '1px solid #CBD5E1' }}>
