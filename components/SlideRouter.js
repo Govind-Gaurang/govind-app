@@ -10,11 +10,11 @@ import Slide8Movies from './Slide8Movies';
 import Slide9BrandsLive from './Slide9BrandsLive';
 
 export default function SlideRouter(p) {
-  const { slide, setSlide, cat, setCat, fCats, fShops, shops, city, onAllCats, onGps, wallet } = p;
+  const { slide, setSlide, cat, setCat, fCats, fShops, shops, city, onAllCats, onGps, onOtherLoc, gpsBusy, areaLabel, mapUrl, wallet } = p;
 
   return (
     <>
-      {slide === 0 ? <HomeHub cat={cat} setCat={setCat} fCats={fCats} fShops={fShops} onAllCats={onAllCats} onGps={onGps} /> : null}
+      {slide === 0 ? <HomeHub cat={cat} setCat={setCat} fCats={fCats} fShops={fShops} onAllCats={onAllCats} onGps={onGps} onOtherLoc={onOtherLoc} gpsBusy={gpsBusy} areaLabel={areaLabel} mapUrl={mapUrl} /> : null}
       {slide === 1 ? <Slide2Shop shops={shops} city={city} /> : null}
       {slide === 2 ? <Slide3Family wallet={wallet} /> : null}
       {slide === 3 ? <Slide4Politics /> : null}
