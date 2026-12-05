@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import { DigitalCardAndPassbook, AutoAiHelpdesk } from '../../components/GovindMoneyPanels';
 
-export default function GovindMoneyPage() {
+export default function GovindBanqPage() {
   const [acc, setAcc] = useState(null);
   const [form, setForm] = useState({ name: '', mobile: '', pan: '' });
   const [bal, setBal] = useState(0);
@@ -45,14 +45,14 @@ export default function GovindMoneyPage() {
     <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#F8FAFC', color: '#0F172A', fontFamily: 'sans-serif', padding: 11 }}>
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
         <a href="/" style={{ background: '#111', color: '#FACC15', padding: '5px 10px', borderRadius: 8, textDecoration: 'none', fontWeight: 'bold', fontSize: 11 }}>← Home</a>
-        <b style={{ fontSize: 14, color: '#1E3A8A' }}>🏛️ GOVIND MONEY</b>
+        <b style={{ fontSize: 14, color: '#1E3A8A' }}>🏛️ GOVIND BANQ</b>
         <span style={{ background: '#DCFCE7', color: '#14532D', padding: '4px 8px', borderRadius: 7, fontSize: 9.5, fontWeight: 'bold' }}>0% Balance</span>
       </header>
 
       {!acc ? (
         <div style={{ background: '#fff', border: '1.5px solid #2563EB', borderRadius: 12, padding: 13 }}>
           <b style={{ fontSize: 14, color: '#1E3A8A' }}>Open 0% Balance Digital Account (2 Mins)</b>
-          <small style={{ display: 'block', color: '#475569', fontSize: 10.5, margin: '3px 0 9px' }}>Powered by RBI-Approved Partner Escrow • Instant A/C No, IFSC &amp; UPI</small>
+          <small style={{ display: 'block', color: '#475569', fontSize: 10.5, margin: '3px 0 9px' }}>Instant A/C Number, IFSC, UPI ID &amp; Virtual Debit Card</small>
           <input placeholder="Full Name (as per PAN) *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={inp} />
           <input type="tel" maxLength={10} placeholder="10-Digit Mobile Number *" value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} style={inp} />
           <input placeholder="PAN Number (Optional for Mini-KYC)" value={form.pan} onChange={(e) => setForm({ ...form, pan: e.target.value })} style={inp} />
@@ -65,9 +65,9 @@ export default function GovindMoneyPage() {
             <small style={{ color: '#64748B' }}>Available Balance (Zero Maintenance Fee)</small>
             <h2 style={{ margin: '2px 0 8px', color: '#16A34A' }}>₹{bal.toLocaleString('en-IN')}</h2>
             <select value={mode} onChange={(e) => setMode(e.target.value)} style={inp}>
-              <option value="UPI">⚡ Instant UPI (Razorpay Engine • ₹0 Fee)</option>
+              <option value="UPI">⚡ Instant UPI Deposit / Transfer (₹0 Fee)</option>
               <option value="CASH_DOORSTEP">🛵 15-Min Doorstep Cash Deposit / Withdrawal</option>
-              <option value="CARD">💳 Debit / Credit Card (Cashfree Engine)</option>
+              <option value="CARD">💳 Debit / Credit Card Transfer</option>
             </select>
             <input type="number" placeholder="Enter Amount ₹ *" value={amt} onChange={(e) => setAmt(e.target.value)} style={inp} />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
