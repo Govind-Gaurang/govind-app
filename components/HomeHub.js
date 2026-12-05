@@ -1,8 +1,10 @@
 'use client';
+import GovindLogo from './GovindLogo';
 
 export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, onOtherLoc, gpsBusy, areaLabel, mapUrl }) {
   return (
     <section style={{ padding: 11, fontSize: 12 }}>
+      <style>{`@keyframes bankRtl { 0% { transform: translateX(30%); } 100% { transform: translateX(-100%); } }`}</style>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
         <b>Services (🛡️ MRP &amp; ≤15% Cap)</b>
         <span onClick={onAllCats} style={{ color: '#1E3A8A', fontWeight: 'bold', cursor: 'pointer' }}>All →</span>
@@ -47,9 +49,12 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, 
 
       <div style={{ background: '#0F172A', color: '#fff', borderRadius: 14, padding: 10, marginBottom: 8, border: '1.5px solid #FACC15' }}>
         <b style={{ color: '#FACC15', fontSize: 11, display: 'block', textAlign: 'center', marginBottom: 6 }}>🏛️ GOVIND BANK — 0% SAVING ACCOUNT</b>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
           <a href="/bank" style={{ padding: 9, background: '#16A34A', color: '#fff', borderRadius: 9, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>🏦 My Bank A/C</a>
-          <a href="/pay" style={{ padding: 9, background: '#0284C7', color: '#fff', borderRadius: 9, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>💠 Govind Pay</a>
+          <a href="/pay" style={{ padding: 9, background: '#0284C7', color: '#fff', borderRadius: 9, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}><GovindLogo size={20} /> Govind Pay</a>
+        </div>
+        <div style={{ background: '#1E293B', borderRadius: 7, padding: '4px 0', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+          <span style={{ display: 'inline-block', color: '#FEF08A', fontSize: 10, fontWeight: 'bold', animation: 'bankRtl 14s linear infinite' }}>🏠 अब घर बैठे GOVIND BANK में Cash Deposit या Cash Withdrawal करें — 0% Balance A/C • Instant UPI</span>
         </div>
       </div>
 
