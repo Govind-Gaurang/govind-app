@@ -1,18 +1,31 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { CRICKET_POLLS, SCORE_TABS } from './CricketData';
 
 export default function Slide7Cricket() {
   const [cat, setCat] = useState('Indian ODI Captain');
   const [period, setPeriod] = useState('y');
-  const [extra, setExtra] = useState({});
+  const [votedMap, setVotedMap] = useState({});
   const [sTab, setSTab] = useState('T20I');
   const [msg, setMsg] = useState('');
   const [chat, setChat] = useState(['Bhavnagar Fan: Dhoni & Virat era is unbeatable!', 'Surat Fan: Live Govind Cricket Show is pure fire!']);
 
+  useEffect(() => {
+    try { setVotedMap(JSON.parse(localStorage.getItem('govind_cricket_votes') || '{}')); } catch {}
+  }, []);
+
   const raw = CRICKET_POLLS[cat] || CRICKET_POLLS['Indian ODI Captain'];
-  const getCount = (item) => Number(item[period] || 0) + Number(extra[`${period}_${item.id}`] || 0);
-  const addVote = (id) => setExtra((e) => ({ ...e, [`${period}_${id}`]: (e[`${period}_${id}`] || 0) + 1 }));
+  const pollKey = `${period}_${cat}`;
+  const chosenId = votedMap[pollKey] || '';
+  const getCount = (item) => Number(item[period] || 0) + (chosenId === item.id ? 1 : 0);
+
+  function castVote(id) {
+    if (chosenId) return alert('⚠️ You have already cast your 1 official vote in this category!');
+    const next = { ...votedMap, [pollKey]: id };
+    setVotedMap(next);
+    try { localStorage.setItem('govind_cricket_votes', JSON.stringify(next)); } catch {}
+  }
+
   const winner = [...raw].sort((a, b) => getCount(b) - getCount(a))[0];
   const top4 = raw.slice(0, 4);
   const topTotal = top4.reduce((s, x) => s + getCount(x), 0) || 1;
@@ -53,9 +66,9 @@ export default function Slide7Cricket() {
           {top4.map((c) => {
             const pct = Math.round((getCount(c) / topTotal) * 100);
             return (
-              <div key={c.id} onClick={() => addVote(c.id)} style={{ textAlign: 'center' }}>
+              <div key={c.id} onClick={() => castVote(c.id)} style={{ textAlign: 'center', cursor: chosenId ? 'default' : 'pointer' }}>
                 <small style={{ fontWeight: 'bold', fontSize: 9, color: '#16A34A' }}>{pct}%</small>
-                <div style={{ height: Math.max(12, pct * 1.1), background: '#1E3A8A', borderRadius: '4px 4px 0 0', margin: '2px auto', width: '55%' }} />
+                <div style={{ height: Math.max(12, pct * 1.1), background: chosenId === c.id ? '#16A34A' : '#1E3A8A', borderRadius: '4px 4px 0 0', margin: '2px auto', width: '55%' }} />
                 <b style={{ fontSize: 8.5 }}>{c.name.split(' ')[0]}</b>
               </div>
             );
@@ -63,12 +76,15 @@ export default function Slide7Cricket() {
         </div>
 
         <div style={{ maxHeight: 130, overflowY: 'auto' }}>
-          {raw.map((c) => (
-            <div key={c.id} style={{ borderTop: '1px solid #E2E8F0', padding: '5px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div><b>{c.name}</b><br /><small style={{ color: '#475569', fontSize: 9 }}>{c.role}</small></div>
-              <button type="button" onClick={() => addVote(c.id)} style={{ padding: '4px 8px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 6, fontSize: 9.5, fontWeight: 'bold' }}>Vote ({getCount(c).toLocaleString()})</button>
-            </div>
-          ))}
+          {raw.map((c) => {
+            const isMine = chosenId === c.id;
+            return (
+              <div key={c.id} style={{ borderTop: '1px solid #E2E8F0', padding: '5px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div><b>{c.name}</b><br /><small style={{ color: '#475569', fontSize: 9 }}>{c.role}</small></div>
+                <button type="button" onClick={() => castVote(c.id)} style={{ padding: '4px 8px', background: isMine ? '#1E3A8A' : chosenId ? '#94A3B8' : '#16A34A', color: '#fff', border: 'none', borderRadius: 6, fontSize: 9.5, fontWeight: 'bold' }}>{isMine ? `✅ Voted (${getCount(c).toLocaleString()})` : chosenId ? `Locked (${getCount(c).toLocaleString()})` : `Vote (${getCount(c).toLocaleString()})`}</button>
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>
