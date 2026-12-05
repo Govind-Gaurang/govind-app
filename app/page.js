@@ -1,19 +1,11 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { QUICK_APPS, resolvePinInstant, detectRealLocation } from '../lib/smartEngine';
 import BottomBar from '../components/BottomBar';
 import SideDrawer from '../components/SideDrawer';
 import GovindLogo from '../components/GovindLogo';
 import SlideRouter from '../components/SlideRouter';
-
-const SYN = [['kids', 'baby', 'chokra', 'bacha', 'toys'], ['women', 'girl', 'ladies', 'mahila', 'saree', 'kurti'], ['men', 'gents', 'kapda', 'clothes', 'shirt'], ['milk', 'dudh', 'dairy', 'paneer', 'ghee'], ['vegetable', 'fruits', 'shak', 'bhaji', 'sabji'], ['medical', 'pharmacy', 'dava', 'medicine'], ['footwear', 'shoes', 'boot', 'chappal'], ['hardware', 'paint', 'tiles', 'ceramic']];
-
-function matchSmart(txt, q) {
-  const h = (txt || '').toLowerCase();
-  const wds = (q || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
-  if (!wds.length) return true;
-  return wds.every((w) => h.includes(w) || SYN.some((g) => g.some((k) => k.includes(w) || w.includes(k)) && g.some((k) => h.includes(k))));
-}
 
 export default function HomePage() {
   const [tab, setTab] = useState('home');
@@ -21,6 +13,7 @@ export default function HomePage() {
   const [tx, setTx] = useState(0);
   const [city, setCity] = useState('');
   const [areaLabel, setAreaLabel] = useState('');
+  const [gpsBusy, setGpsBusy] = useState(false);
   const [menu, setMenu] = useState(false);
   const [ph, setPh] = useState('');
   const [inPh, setInPh] = useState('');
@@ -30,33 +23,28 @@ export default function HomePage() {
   const [shops, setShops] = useState([]);
   const [cat, setCat] = useState('');
 
-  async function lookupPin(pin) {
-    if (!/^\d{6}$/.test(pin)) return setAreaLabel('');
-    try {
-      const d = await (await fetch(`/api/pincode?pin=${pin}`)).json();
-      if (d.label) setAreaLabel(d.label);
-    } catch {}
-  }
-
   useEffect(() => {
     const s = localStorage.getItem('govind_phone') || '';
     setPh(s);
-    if (s) supabase.from('user_profiles').select('*').eq('phone', s).maybeSingle().then(({ data }) => { if (data) { setProf(data); if (data.pincode) { setCity(data.pincode); lookupPin(data.pincode); } } });
+    if (s) supabase.from('user_profiles').select('*').eq('phone', s).maybeSingle().then(({ data }) => { if (data) { setProf(data); if (data.pincode) { setCity(data.pincode); setAreaLabel(resolvePinInstant(data.pincode)); } } });
     supabase.from('categories').select('*').then(({ data }) => data && setCats(data));
     supabase.from('shops').select('*').eq('status', 'approved').then(({ data }) => data && setShops(data));
   }, []);
 
-  function liveGps() {
-    navigator.geolocation?.getCurrentPosition(async (pos) => {
-      const d = await (await fetch(`https://openstreetmap.org{pos.coords.latitude}&lon=${pos.coords.longitude}`)).json();
-      if (d.address?.postcode) { setCity(d.address.postcode); lookupPin(d.address.postcode); }
-    });
+  async function runGps() {
+    setGpsBusy(true);
+    const loc = await detectRealLocation();
+    setCity(loc.pin);
+    setAreaLabel(loc.label);
+    setGpsBusy(false);
+    if (ph) supabase.from('user_profiles').upsert([{ phone: ph, pincode: loc.pin }]);
   }
 
-  function onSearchInput(v) {
+  function onSearch(v) {
     setQ(v);
-    if (/^\d{6}$/.test(v.trim())) { setCity(v.trim()); lookupPin(v.trim()); }
-    else if (tab === 'home') { setCity(''); setAreaLabel(''); }
+    const inst = resolvePinInstant(v);
+    if (inst) { setCity(v.trim()); setAreaLabel(inst); }
+    else if (!v.trim()) { setAreaLabel(''); }
   }
 
   function saveLogin() {
@@ -65,11 +53,13 @@ export default function HomePage() {
     setPh(inPh.trim());
   }
 
-  const fCats = cats.filter((c) => matchSmart(c.name_en, q));
+  const wds = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const fCats = cats.filter((c) => !wds.length || wds.every((w) => (c.name_en || '').toLowerCase().includes(w)));
   const fShops = shops.filter((s) => {
-    const h = `${s.shop_name_en} ${s.category_name} ${s.area_text} ${s.pincode}`;
-    return (!cat || matchSmart(h, cat)) && (!city || h.toLowerCase().includes(city.toLowerCase())) && matchSmart(h, q);
+    const h = `${s.shop_name_en} ${s.category_name} ${s.area_text} ${s.pincode}`.toLowerCase();
+    return (!cat || h.includes(cat.toLowerCase())) && (!city || h.includes(city.toLowerCase())) && (!wds.length || wds.every((w) => h.includes(w)));
   });
+  const quickHits = wds.length && !resolvePinInstant(q) ? QUICK_APPS.filter((a) => wds.every((w) => (a.k + ' ' + a.t).toLowerCase().includes(w))) : [];
 
   const isDry = /^(36|37|38|39|80|81|82|83|84|85)/.test(String(city || prof.pincode || ''));
   const nav = [
@@ -105,26 +95,31 @@ export default function HomePage() {
               {tab !== 'home' ? <span onClick={() => { setTab('home'); setSlide(0); }} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 8px', fontWeight: 'bold' }}>←</span> : null}
               <span onClick={() => setMenu(true)} style={{ background: '#111', color: '#fff', borderRadius: 8, padding: '4px 8px' }}>☰</span>
               <GovindLogo size={24} />
-              <span onClick={liveGps} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 6px', fontSize: 10 }}>📍 {city || 'GPS'}</span>
+              <span onClick={runGps} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 6px', fontSize: 10, cursor: 'pointer' }}>📍 {gpsBusy ? 'Locating...' : city || 'GPS'}</span>
             </span>
             <span style={{ display: 'flex', gap: 4 }}>
               <span onClick={() => { setTab('home'); setSlide(2); }} style={{ background: '#16A34A', color: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10 }}>💰 ₹{Number(prof.wallet_balance || 0).toFixed(2)}</span>
               <a href="https://wa.me" target="_blank" style={{ background: '#fff', padding: '5px 7px', borderRadius: 12, fontSize: 10, textDecoration: 'none', color: '#111' }}>🎧 Help</a>
             </span>
           </p>
-          {showSearch ? <input placeholder="🔍 Search baby, girl, dudh, shak, or 6-digit Pincode..." value={q} onChange={(e) => onSearchInput(e.target.value)} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} /> : null}
-          {areaLabel ? <div style={{ background: '#111', color: '#86EFAC', padding: '4px 9px', borderRadius: 8, marginTop: 5, fontSize: 10.5, fontWeight: 'bold' }}>📮 Live Post Office: {areaLabel}</div> : null}
+          {showSearch ? <input placeholder="🔍 Search anything (Bank, Ride, 108, Bus, School, 364001)..." value={q} onChange={(e) => onSearch(e.target.value)} style={{ width: '100%', padding: 9, borderRadius: 10, border: 'none', boxSizing: 'border-box' }} /> : null}
+          {areaLabel ? <div style={{ background: '#111', color: '#86EFAC', padding: '5px 9px', borderRadius: 8, marginTop: 5, fontSize: 10.5, fontWeight: 'bold' }}>📍 {city} • {areaLabel}</div> : null}
+          {quickHits.length > 0 ? (
+            <div style={{ background: '#fff', borderRadius: 10, marginTop: 5, padding: 5, border: '1.5px solid #111' }}>
+              {quickHits.map((h) => <div key={h.t} onClick={() => { setQ(''); if (h.href) window.location.href = h.href; else { setTab('home'); setSlide(h.slide); } }} style={{ padding: '6px 8px', borderBottom: '1px solid #E2E8F0', fontSize: 11.5, fontWeight: 'bold', cursor: 'pointer' }}>{h.t} →</div>)}
+            </div>
+          ) : null}
         </header>
       ) : null}
 
-      {tab === 'home' ? <SlideRouter slide={slide} setSlide={setSlide} cat={cat} setCat={setCat} fCats={fCats} fShops={fShops} shops={shops} city={city} onAllCats={() => setTab('cats')} onGps={(p) => { setCity(p); lookupPin(p); }} wallet={prof.wallet_balance} /> : null}
+      {tab === 'home' ? <SlideRouter slide={slide} setSlide={setSlide} cat={cat} setCat={setCat} fCats={fCats} fShops={fShops} shops={shops} city={city} onAllCats={() => setTab('cats')} onGps={(p) => { setCity(p); setAreaLabel(resolvePinInstant(p)); }} wallet={prof.wallet_balance} /> : null}
 
       {tab === 'cats' ? (
         <section style={{ padding: 12 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 10 }}>
             {fCats.map((c) => <div key={c.id} onClick={() => { setCat(c.name_en); setTab('home'); setSlide(0); }} style={{ padding: 8, borderRadius: 10, border: '1px solid #ddd', background: '#fff', textAlign: 'center' }}><span style={{ fontSize: 20, display: 'block' }}>{c.icon || '🛍️'}</span><b style={{ fontSize: 10 }}>{c.name_en}</b></div>)}
           </div>
-          <div onClick={liveGps} style={{ background: '#EFF6FF', border: '1.5px solid #3B82F6', padding: 10, borderRadius: 12, textAlign: 'center' }}><b style={{ color: '#1D4ED8', fontSize: 12 }}>📍 Use My Current Location</b></div>
+          <div onClick={runGps} style={{ background: '#EFF6FF', border: '1.5px solid #3B82F6', padding: 10, borderRadius: 12, textAlign: 'center', cursor: 'pointer' }}><b style={{ color: '#1D4ED8', fontSize: 12 }}>📍 {gpsBusy ? 'Detecting Live Location...' : areaLabel ? `Detected: ${city} (${areaLabel})` : 'Use My Current Location'}</b></div>
         </section>
       ) : null}
 
