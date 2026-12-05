@@ -5,6 +5,7 @@ import Slide3Family from './Slide3Family';
 import Slide4Politics from './Slide4Politics';
 import Slide5EduFull from './Slide5EduFull';
 import Slide6Travel from './Slide6Travel';
+import Slide7Cricket from './Slide7Cricket';
 import Slide9BrandsLive from './Slide9BrandsLive';
 
 export default function SlideRouter(p) {
@@ -18,7 +19,7 @@ export default function SlideRouter(p) {
       {slide === 3 ? <Slide4Politics /> : null}
       {slide === 4 ? <Slide5EduFull /> : null}
       {slide === 5 ? <Slide6Travel /> : null}
-      {slide === 6 ? <section style={{ padding: 16, textAlign: 'center' }}><h3>🏏 TATA IPL &amp; Live Cricket Hub</h3><p>Live Match Score &amp; Fan Zone Coming Next!</p></section> : null}
+      {slide === 6 ? <Slide7Cricket /> : null}
       {slide === 7 ? <section style={{ padding: 16, textAlign: 'center' }}><h3>🎬 12 Months – 12 Movies &amp; ₹10 Cr Deal</h3><p>Producer Deal Coming Next!</p></section> : null}
       {slide === 8 ? <Slide9BrandsLive /> : null}
 
