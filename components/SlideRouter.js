@@ -5,7 +5,7 @@ import Slide3Family from './Slide3Family';
 import Slide4Politics from './Slide4Politics';
 import Slide5EduFull from './Slide5EduFull';
 import Slide6Travel from './Slide6Travel';
-import Slide7Cricket from './Slide7Cricket';
+import Slide7Cricket from './slide7cricket';
 import Slide8Movies from './Slide8Movies';
 import Slide9BrandsLive from './Slide9BrandsLive';
 
