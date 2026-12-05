@@ -35,7 +35,11 @@ export default function SlideRouter(p) {
         <div style={{ display: 'flex', justifyContent: 'center', gap: 5, marginBottom: 4 }}>
           {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => <span key={i} onClick={() => setSlide(i)} style={{ width: slide === i ? 16 : 6, height: 6, borderRadius: 4, background: slide === i ? '#111' : '#CBD5E1' }} />)}
         </div>
-        <button onClick={() => setSlide(2)} style={{ width: '100%', background: '#16A34A', color: '#fff', padding: '6px 4px', borderRadius: 9, fontWeight: 'bold', border: 'none', fontSize: 11 }}>🎬 Govind Earn Family &amp; Brand Ads →</button>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 5 }}>
+          <button onClick={() => setSlide(2)} style={{ background: '#16A34A', color: '#fff', padding: '6px 2px', borderRadius: 8, fontWeight: 'bold', border: 'none', fontSize: 10 }}>🎬 Earn Family</button>
+          <button onClick={() => setSlide(7)} style={{ background: '#5B21B6', color: '#FACC15', padding: '6px 2px', borderRadius: 8, fontWeight: 'bold', border: 'none', fontSize: 10 }}>🎭 Ki Bhavai</button>
+          <button onClick={() => setSlide(6)} style={{ background: '#1E3A8A', color: '#fff', padding: '6px 2px', borderRadius: 8, fontWeight: 'bold', border: 'none', fontSize: 10 }}>🏏 Cricket</button>
+        </div>
       </div>
     </>
   );
