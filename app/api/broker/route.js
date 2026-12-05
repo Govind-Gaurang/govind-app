@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server';
 const HEADERS = (key, jwt = '') => ({
   'Content-Type': 'application/json',
   'Accept': 'application/json',
+  'Accept-Encoding': 'identity',
+  'User-Agent': 'Mozilla/5.0',
   'X-UserType': 'USER',
   'X-SourceID': 'WEB',
   'X-ClientLocalIP': '127.0.0.1',
@@ -15,7 +17,7 @@ const HEADERS = (key, jwt = '') => ({
 async function safeFetch(url, opts) {
   const r = await fetch(url, opts);
   const txt = await r.text();
-  try { return JSON.parse(txt); } catch { return { status: false, message: `Angel One Server (${r.status}): Check Client ID / MPIN / TOTP` }; }
+  try { return JSON.parse(txt); } catch { return { status: false, message: `Angel Response (${r.status}): ${txt.slice(0, 120)}` }; }
 }
 
 export async function POST(req) {
@@ -30,7 +32,7 @@ export async function POST(req) {
         body: JSON.stringify({ clientcode: clientId.trim().toUpperCase(), password: mpin.trim(), totp: totp.trim() })
       });
       if (d.status && d.data?.jwtToken) return NextResponse.json({ ok: true, jwtToken: d.data.jwtToken, msg: `Angel One Live Connected (${clientId.toUpperCase()})!` });
-      return NextResponse.json({ ok: false, msg: d.message || 'Invalid MPIN or TOTP' });
+      return NextResponse.json({ ok: false, msg: d.message || 'Check Client ID / MPIN / TOTP' });
     }
     return NextResponse.json({ ok: true, jwtToken: jwtToken || '', msg: `Connected (${clientId})` });
   }
