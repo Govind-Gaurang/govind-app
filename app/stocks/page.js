@@ -12,8 +12,8 @@ export default function StocksPage() {
   const [sel, setSel] = useState(null);
   const [qty, setQty] = useState('1');
   const [orders, setOrders] = useState([]);
-  const [funds, setFunds] = useState(25000);
-  const [api, setApi] = useState({ broker: 'Angel One SmartAPI', apiKey: 'gdrOQaHH', clientId: 'C158812', mpin: '', totp: '' });
+  const [funds, setFunds] = useState(0);
+  const [api, setApi] = useState({ broker: 'Govind NSE/BSE', apiKey: 'gdrOQaHH', clientId: '', mpin: '', totp: '' });
 
   useEffect(() => {
     const load = () => fetch('/api/stocks').then((r) => r.json()).then((d) => d.items?.length && setItems(d.items)).catch(() => {});
@@ -58,6 +58,12 @@ export default function StocksPage() {
     alert(add ? `✅ ₹${v.toLocaleString('en-IN')} Added via Govind Bank / UPI!` : `✅ ₹${v.toLocaleString('en-IN')} Withdrawn to Bank!`);
   }
 
+  function clearHistory() {
+    setOrders([]); setFunds(0);
+    localStorage.removeItem('govind_stock_orders'); localStorage.removeItem('govind_demat_funds');
+    alert('✅ History & Demo Balance Cleared!');
+  }
+
   const combined = [...extra, ...items.filter((x) => !q || x.name.toLowerCase().includes(q.toLowerCase()))];
   const inp = { width: '100%', padding: 8, marginBottom: 6, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 12, boxSizing: 'border-box' };
 
@@ -74,7 +80,7 @@ export default function StocksPage() {
       <div style={{ padding: 10, fontSize: 12 }}>
         {nav === 'ACCOUNT' ? <AccountFundsPanel funds={funds} updateFunds={updateFunds} api={api} setApi={setApi} connectAngel={connectAngel} /> : nav === 'ORDERS' || nav === 'PORTFOLIO' ? (
           <div style={{ background: '#fff', borderRadius: 12, padding: 11, border: '1px solid #CBD5E1' }}>
-            <b>{nav === 'PORTFOLIO' ? '💼 Live Portfolio Holdings' : '📋 Exchange Order Book'}</b>
+            <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 0 6px' }}><b>{nav === 'PORTFOLIO' ? '💼 Live Portfolio Holdings' : '📋 Exchange Order Book'}</b>{orders.length > 0 ? <button onClick={clearHistory} style={{ padding: '3px 7px', background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5', borderRadius: 6, fontSize: 10 }}>Clear</button> : null}</p>
             {orders.length === 0 ? <p style={{ color: '#64748B', fontSize: 11 }}>No orders placed yet.</p> : orders.map((o) => <div key={o.id} style={{ borderTop: '1px solid #E2E8F0', padding: '7px 0', display: 'flex', justifyContent: 'space-between' }}><div><b style={{ color: o.side.includes('BUY') ? '#16A34A' : '#DC2626' }}>{o.side}</b> <b>{o.name}</b> × {o.qty}<br /><small style={{ color: '#64748B', fontSize: 9.5 }}>{o.status}</small></div><b>₹{(o.price * o.qty).toLocaleString('en-IN')}</b></div>)}
           </div>
         ) : sel ? (
