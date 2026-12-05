@@ -12,41 +12,37 @@ const HEADERS = (key, jwt = '') => ({
   ...(jwt ? { 'Authorization': `Bearer ${jwt}` } : {})
 });
 
+async function safeFetch(url, opts) {
+  const r = await fetch(url, opts);
+  const txt = await r.text();
+  try { return JSON.parse(txt); } catch { return { status: false, message: `Angel One Server (${r.status}): Check Client ID / MPIN / TOTP` }; }
+}
+
 export async function POST(req) {
   const { broker, apiKey, clientId, mpin, totp, jwtToken, action, symbol, qty, side } = await req.json();
 
   if (action === 'connect') {
     if (!apiKey || !clientId) return NextResponse.json({ ok: false, msg: 'Enter Client ID & API Key' });
     if (broker === 'Angel One SmartAPI' && mpin && totp) {
-      try {
-        const r = await fetch('https://angelone.in', {
-          method: 'POST',
-          headers: HEADERS(apiKey),
-          body: JSON.stringify({ clientcode: clientId.trim(), password: mpin.trim(), totp: totp.trim() })
-        });
-        const d = await r.json();
-        if (d.status && d.data?.jwtToken) return NextResponse.json({ ok: true, jwtToken: d.data.jwtToken, msg: `Angel One Live Connected (${clientId})!` });
-        return NextResponse.json({ ok: false, msg: d.message || 'Invalid MPIN or TOTP' });
-      } catch (e) {
-        return NextResponse.json({ ok: false, msg: e.message });
-      }
+      const d = await safeFetch('https://angelone.in', {
+        method: 'POST',
+        headers: HEADERS(apiKey.trim()),
+        body: JSON.stringify({ clientcode: clientId.trim().toUpperCase(), password: mpin.trim(), totp: totp.trim() })
+      });
+      if (d.status && d.data?.jwtToken) return NextResponse.json({ ok: true, jwtToken: d.data.jwtToken, msg: `Angel One Live Connected (${clientId.toUpperCase()})!` });
+      return NextResponse.json({ ok: false, msg: d.message || 'Invalid MPIN or TOTP' });
     }
-    return NextResponse.json({ ok: true, jwtToken: jwtToken || '', msg: `Connected to ${broker} (${clientId})` });
+    return NextResponse.json({ ok: true, jwtToken: jwtToken || '', msg: `Connected (${clientId})` });
   }
 
   if (action === 'order' && broker === 'Angel One SmartAPI' && jwtToken) {
-    try {
-      const cleanSym = String(symbol).split(' ')[0].toUpperCase();
-      const r = await fetch('https://angelone.in', {
-        method: 'POST',
-        headers: HEADERS(apiKey, jwtToken),
-        body: JSON.stringify({ variety: 'NORMAL', tradingsymbol: `${cleanSym}-EQ`, symboltoken: '3045', transactiontype: side.includes('BUY') ? 'BUY' : 'SELL', exchange: 'NSE', ordertype: 'MARKET', producttype: 'DELIVERY', duration: 'DAY', quantity: String(qty) })
-      });
-      const d = await r.json();
-      return NextResponse.json({ ok: d.status, msg: d.message || 'Order Sent to NSE/BSE Exchange!' });
-    } catch (e) {
-      return NextResponse.json({ ok: false, msg: e.message });
-    }
+    const cleanSym = String(symbol).split(' ')[0].toUpperCase();
+    const d = await safeFetch('https://angelone.in', {
+      method: 'POST',
+      headers: HEADERS(apiKey.trim(), jwtToken),
+      body: JSON.stringify({ variety: 'NORMAL', tradingsymbol: `${cleanSym}-EQ`, symboltoken: '3045', transactiontype: side.includes('BUY') ? 'BUY' : 'SELL', exchange: 'NSE', ordertype: 'MARKET', producttype: 'DELIVERY', duration: 'DAY', quantity: String(qty) })
+    });
+    return NextResponse.json({ ok: d.status, msg: d.message || 'Order Sent to NSE/BSE Exchange!' });
   }
 
   return NextResponse.json({ ok: true, msg: `Order Routed (${broker || 'Live'}): ${side} ${qty} ${symbol}` });
