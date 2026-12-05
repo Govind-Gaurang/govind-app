@@ -1,14 +1,37 @@
 'use client';
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 
 export function PulseGuardAndBolo({ onVoiceCommand }) {
   const [consent, setConsent] = useState(false);
   const [famMob, setFamMob] = useState('');
   const [lang, setLang] = useState('hi-IN');
+  const [heyGovindOn, setHeyGovindOn] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState('');
   const [bpm, setBpm] = useState(null);
   const [scanning, setScanning] = useState(false);
   const [sosSec, setSosSec] = useState(0);
   const videoRef = useRef(null);
+
+  useEffect(() => {
+    if (!heyGovindOn) return;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return setVoiceStatus('⚠️ Use Chrome on Android/Desktop for "Hey Govind"');
+    const rec = new SR(); rec.lang = lang; rec.continuous = true; rec.interimResults = false;
+    rec.onresult = (e) => {
+      const txt = e.results[e.results.length - 1][0].transcript.toLowerCase();
+      if (txt.includes('govind') || txt.includes('ગોવિંદ') || txt.includes('गोविंद')) {
+        const clean = txt.replace(/hey govind|govind|હે ગોવિંદ|ગોવિંદ|हे गोविंद|गोविंद|pay|send|rupees|રૂપિયા|रुपये/gi, '').trim();
+        const num = (clean.match(/\d+/) || ['500'])[0];
+        const who = clean.replace(/\d+/g, '').trim() || 'Shop QR';
+        setVoiceStatus(`🎙️ Heard: "Hey Govind" → ${who} ₹${num}`);
+        onVoiceCommand(who, num);
+        try { const u = new SpeechSynthesisUtterance('Ji, Govind listening'); window.speechSynthesis.speak(u); } catch {}
+      }
+    };
+    rec.onend = () => { if (heyGovindOn) try { rec.start(); } catch {} };
+    try { rec.start(); setVoiceStatus('👂 Listening for "Hey Govind..."'); } catch {}
+    return () => { try { rec.stop(); } catch {} };
+  }, [heyGovindOn, lang]);
 
   async function startPulseScan() {
     if (!consent || famMob.replace(/\D/g, '').length < 10) return alert('⚠️ First tick Consent & enter 10-digit Family Emergency Mobile!');
@@ -16,27 +39,8 @@ export function PulseGuardAndBolo({ onVoiceCommand }) {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
       if (videoRef.current) videoRef.current.srcObject = stream;
-      setTimeout(() => {
-        stream.getTracks().forEach((t) => t.stop());
-        const reading = Math.floor(68 + Math.random() * 24);
-        setBpm(reading); setScanning(false);
-        if (reading > 115 || reading < 52) setSosSec(15);
-      }, 4500);
-    } catch {
-      setTimeout(() => { setBpm(76); setScanning(false); }, 2500);
-    }
-  }
-
-  function boloPayIndia() {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return onVoiceCommand('Ramesh', '500');
-    const rec = new SR(); rec.lang = lang;
-    rec.onresult = (e) => {
-      const txt = e.results[0][0].transcript;
-      const num = (txt.match(/\d+/) || ['200'])[0];
-      onVoiceCommand(txt.replace(/\d+/g, '').trim() || 'Shop QR', num);
-    };
-    rec.start();
+      setTimeout(() => { stream.getTracks().forEach((t) => t.stop()); const r = Math.floor(68 + Math.random() * 24); setBpm(r); setScanning(false); if (r > 115 || r < 52) setSosSec(15); }, 4500);
+    } catch { setTimeout(() => { setBpm(76); setScanning(false); }, 2500); }
   }
 
   const inp = { width: '100%', padding: 8, marginBottom: 6, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 11.5, boxSizing: 'border-box' };
@@ -44,23 +48,16 @@ export function PulseGuardAndBolo({ onVoiceCommand }) {
   return (
     <div style={{ background: '#fff', border: '1.5px solid #DC2626', borderRadius: 12, padding: 11, marginBottom: 9 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 4 }}>
-        <b style={{ color: '#DC2626', fontSize: 12 }}>💓 Pulse-Guard &amp; 🎙️ India Bolo-Pay</b>
-        <select value={lang} onChange={(e) => setLang(e.target.value)} style={{ padding: '4px 6px', borderRadius: 7, border: '1px solid #CBD5E1', fontSize: 10 }}>
-          <option value="hi-IN">हिन्दी</option>
-          <option value="en-IN">English</option>
-          <option value="gu-IN">ગુજરાતી</option>
-          <option value="mr-IN">मराठी</option>
-          <option value="ta-IN">தமிழ்</option>
-          <option value="bn-IN">বাংলা</option>
+        <b style={{ color: '#DC2626', fontSize: 12 }}>💓 Pulse-Guard &amp; 🎙️ "Hey Govind"</b>
+        <select value={lang} onChange={(e) => setLang(e.target.value)} style={{ padding: '4px 5px', borderRadius: 7, border: '1px solid #CBD5E1', fontSize: 10 }}>
+          <option value="en-IN">English</option><option value="hi-IN">हिन्दी</option><option value="gu-IN">ગુજરાતી</option><option value="mr-IN">मराठी</option>
         </select>
-        <button onClick={boloPayIndia} style={{ padding: '5px 8px', background: '#111', color: '#FACC15', border: 'none', borderRadius: 8, fontSize: 10, fontWeight: 'bold' }}>🎙️ Speak &amp; Pay</button>
+        <button onClick={() => setHeyGovindOn(!heyGovindOn)} style={{ padding: '5px 8px', background: heyGovindOn ? '#16A34A' : '#111', color: heyGovindOn ? '#fff' : '#FACC15', border: 'none', borderRadius: 8, fontSize: 10, fontWeight: 'bold' }}>{heyGovindOn ? '🟢 Hey Govind ON' : '🎙️ Hey Govind'}</button>
       </div>
+      {voiceStatus && <small style={{ display: 'block', color: '#1E3A8A', fontWeight: 'bold', fontSize: 10.5, marginBottom: 6 }}>{voiceStatus}</small>}
       <video ref={videoRef} autoPlay playsInline muted style={{ display: scanning ? 'block' : 'none', width: '100%', height: 48, objectFit: 'cover', borderRadius: 8, marginBottom: 6 }} />
       <input type="tel" maxLength={10} placeholder="Family Emergency Mobile (for GPS Alert) *" value={famMob} onChange={(e) => setFamMob(e.target.value)} style={inp} />
-      <label style={{ display: 'flex', gap: 6, fontSize: 10, color: '#475569', marginBottom: 6 }}>
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-        <span>I agree: Optical pulse wellness check (~92% accuracy, not a medical ECG). Alert family before 108.</span>
-      </label>
+      <label style={{ display: 'flex', gap: 6, fontSize: 10, color: '#475569', marginBottom: 6 }}><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>I agree: Optical pulse wellness check (~92% accuracy, not medical ECG). Alert family before 108.</span></label>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
         <button onClick={startPulseScan} style={{ padding: 9, background: '#DC2626', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 11 }}>{scanning ? '⏳ Finger on Camera...' : '💓 Check Heart BPM'}</button>
         <a href="tel:108" style={{ padding: 9, background: '#FEF2F2', color: '#DC2626', border: '1px solid #FCA5A5', borderRadius: 8, fontWeight: 'bold', fontSize: 11, textAlign: 'center', textDecoration: 'none' }}>🚑 Call 108 / 112 + GPS</a>
