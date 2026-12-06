@@ -43,7 +43,7 @@ export default function RideApnaGovindPage() {
       pinned.push('ride_apna_govind');
       localStorage.setItem('govind_pinned_apps', JSON.stringify(pinned));
     }
-    alert('📲 "Ride Apna Govind" pinned for your Phone Home Screen!\nTap Chrome Menu (⋮) → "Add to Home screen" to launch it as an independent app.');
+    alert('📲 "Ride Apna Govind" pinned for your Phone Home Screen!\nTap Chrome Menu (⋮) → "Add to Home screen" to launch it independently.');
   }
 
   const isFuelLpg = sel[0] === 'FUEL_LPG';
@@ -82,7 +82,7 @@ export default function RideApnaGovindPage() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <div style={{ width: 38, height: 38, borderRadius: 10, background: '#111', color: '#FACC15', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '900', fontSize: 20 }}>G</div>
-          <div><b style={{ fontSize: 15 }}>⚡ RIDE APNA GOVIND</b><br /><small style={{ fontSize: 10.5, color: '#1E293B' }}>Bike • Petrol/Diesel/LPG • Auto • Laundry • Ghar-Nu Tiffin</small></div>
+          <div><b style={{ fontSize: 15 }}>⚡ RIDE APNA GOVIND</b><br /><small style={{ fontSize: 10.5, color: '#1E293B' }}>Bike • Petrol/Diesel/LPG • Auto • Laundry • Home Tiffin</small></div>
         </div>
       </div>
 
@@ -136,7 +136,7 @@ export default function RideApnaGovindPage() {
       </div>
 
       <nav style={{ position: 'fixed', bottom: 0, left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 480, background: '#111', borderTop: '2px solid #FACC15', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', padding: '6px 4px', zIndex: 50 }}>
-        {[['RIDE', '⚡ Ride Apna Govind'], ['LAUNDRY', '👕 Laundry'], ['TIFFIN', '🍱 Ghar-Nu Tiffin']].map(([k, lbl]) => (
+        {[['RIDE', '⚡ Ride Apna Govind'], ['LAUNDRY', '👕 Laundry'], ['TIFFIN', '🍱 Home Tiffin']].map(([k, lbl]) => (
           <button key={k} onClick={() => { setBottomTab(k); setCaptainView(false); }} style={{ padding: '7px 3px', borderRadius: 8, border: 'none', background: bottomTab === k ? '#FACC15' : 'transparent', color: bottomTab === k ? '#111' : '#fff', fontWeight: 'bold', fontSize: 10.5 }}>{lbl}</button>
         ))}
       </nav>
