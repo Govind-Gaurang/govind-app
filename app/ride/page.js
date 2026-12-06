@@ -12,7 +12,7 @@ const FLEET = [
 export default function GovindGoRidePage() {
   const [tab, setTab] = useState('RIDER');
   const [sel, setSel] = useState(FLEET[0]);
-  const [pickup, setPickup] = useState('Kalanala Road, Near Railway Crossing, Bhavnagar');
+  const [pickup, setPickup] = useState('');
   const [drop, setDrop] = useState('');
   const [km, setKm] = useState(3);
   const [payMode, setPayMode] = useState('CASH');
@@ -23,27 +23,34 @@ export default function GovindGoRidePage() {
       const s = JSON.parse(localStorage.getItem('govind_active_ride') || 'null');
       if (s) setActiveRide(s);
     } catch {}
+    detectExactStreet();
   }, []);
 
   function detectExactStreet() {
-    if (!navigator.geolocation) return;
-    setPickup('Detecting exact street & landmark...');
-    navigator.geolocation.getCurrentPosition(async (p) => {
-      try {
-        const url = 'https://openstreetmap.org' + p.coords.latitude + '&lon=' + p.coords.longitude;
-        const r = await fetch(url);
-        const d = await r.json();
-        setPickup(d.display_name ? d.display_name.split(',').slice(0, 4).join(', ') : p.coords.latitude.toFixed(5) + ', ' + p.coords.longitude.toFixed(5));
-      } catch {
-        setPickup('Exact GPS: ' + p.coords.latitude.toFixed(5) + ', ' + p.coords.longitude.toFixed(5));
-      }
-    }, () => setPickup('Waghawadi Road, Near Takhteshwar, Bhavnagar'));
+    setPickup('Detecting live satellite GPS...');
+    if (!navigator.geolocation) return setPickup('Enter your exact Society / Circle / Pincode');
+    navigator.geolocation.getCurrentPosition(
+      async (p) => {
+        const lat = p.coords.latitude;
+        const lon = p.coords.longitude;
+        try {
+          const url = 'https://bigdatacloud.net' + lat + '&longitude=' + lon + '&localityLanguage=en';
+          const d = await (await fetch(url)).json();
+          const parts = [d.locality, d.city, d.postcode].filter(Boolean);
+          setPickup(parts.length ? parts.join(', ') + ' (' + lat.toFixed(4) + ',' + lon.toFixed(4) + ')' : lat.toFixed(5) + ', ' + lon.toFixed(5));
+        } catch {
+          setPickup('GPS Pin: ' + lat.toFixed(5) + ', ' + lon.toFixed(5));
+        }
+      },
+      () => setPickup('Allow Chrome Location Permission or type Society/Circle'),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
   }
 
   const fare = Math.round(sel[4] + Math.max(0, km - 2) * sel[5]);
 
   function bookNow() {
-    if (!drop.trim()) return alert('Please enter or tap Drop Location first!');
+    if (!pickup.trim() || !drop.trim()) return alert('Please confirm Pickup & Drop Location first!');
     const otp = String(Math.floor(1000 + Math.random() * 9000));
     const b = { id: 'GOV' + Date.now().toString().slice(-5), vehicle: sel[1] + ' ' + sel[2], pickup, drop, km, total: fare, otp, status: 'Captain Assigned • Reaching Exact Pin' };
     setActiveRide(b);
@@ -87,7 +94,7 @@ export default function GovindGoRidePage() {
           <>
             <div style={{ background: '#fff', borderRadius: 14, padding: 11, border: '1px solid #E2E8F0', marginBottom: 9 }}>
               <div style={{ display: 'flex', gap: 5, marginBottom: 7 }}>
-                <input value={pickup} onChange={(e) => setPickup(e.target.value)} placeholder="Exact Street / Society / Landmark *" style={{ ...inp, marginBottom: 0, flex: 1, background: '#F0FDF4', borderColor: '#86EFAC' }} />
+                <input value={pickup} onChange={(e) => setPickup(e.target.value)} placeholder="Type Society / Circle / Pincode *" style={{ ...inp, marginBottom: 0, flex: 1, background: '#F0FDF4', borderColor: '#86EFAC' }} />
                 <button onClick={detectExactStreet} style={{ padding: '0 10px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 10, fontSize: 11, fontWeight: 'bold' }}>📍 Exact GPS</button>
               </div>
               <input value={drop} onChange={(e) => setDrop(e.target.value)} placeholder="🔴 Where are you going? (Area, Mall, Station...)" style={{ ...inp, border: '1.5px solid #111' }} />
