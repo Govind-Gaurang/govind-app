@@ -11,9 +11,6 @@ export default function BookApnaGovindPage() {
   const [date, setDate] = useState('2026-12-07');
   const [pax, setPax] = useState('1');
   const [results, setResults] = useState([]);
-  const [selItem, setSelItem] = useState(null);
-  const [passengerName, setPassengerName] = useState('');
-  const [mobile, setMobile] = useState('');
   const [tickets, setTickets] = useState([]);
 
   useEffect(() => {
@@ -23,7 +20,6 @@ export default function BookApnaGovindPage() {
 
   async function searchNow(m) {
     const activeMode = m || mode;
-    setSelItem(null);
     const res = await (await fetch('/api/book', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -32,18 +28,14 @@ export default function BookApnaGovindPage() {
     if (res.ok) setResults(res.results);
   }
 
-  async function confirmBooking() {
-    const res = await (await fetch('/api/book', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'confirm', item: selItem, passengerName, mobile })
-    })).json();
-    if (!res.ok) return alert('⚠️ ' + res.msg);
-    const next = [res.ticket, ...tickets];
+  function openPartnerCheckout(item) {
+    const refId = 'APNA-' + Date.now().toString().slice(-6);
+    const rec = { pnr: refId, title: item.title, route: item.route, date: item.date, total: item.total };
+    const next = [rec, ...tickets];
     setTickets(next);
     localStorage.setItem('govind_booked_tickets', JSON.stringify(next));
-    setSelItem(null);
-    alert('✅ E-Ticket Confirmed! PNR: ' + res.ticket.pnr);
+    const targetUrl = item.bookUrl || ('https://aviasales.com');
+    window.open(targetUrl, '_blank');
   }
 
   function addToPhoneHome() {
@@ -68,7 +60,7 @@ export default function BookApnaGovindPage() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <div style={{ width: 38, height: 38, borderRadius: 10, background: '#FACC15', color: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '900', fontSize: 20 }}>G</div>
-          <div><b style={{ fontSize: 15, color: '#FACC15' }}>✈️ BOOK APNA GOVIND</b><br /><small style={{ fontSize: 10.5, color: '#CBD5E1' }}>Book your flight, bus, hotel • Geeta Mandir &amp; All Stops</small></div>
+          <div><b style={{ fontSize: 15, color: '#FACC15' }}>✈️ BOOK APNA GOVIND</b><br /><small style={{ fontSize: 10.5, color: '#CBD5E1' }}>Official Partner ID 817703 • Live Airlines &amp; Hotels</small></div>
         </div>
       </div>
 
@@ -94,22 +86,13 @@ export default function BookApnaGovindPage() {
         {results.map((r) => (
           <div key={r.id} style={{ background: '#fff', borderRadius: 11, padding: 10, marginBottom: 7, border: '1px solid #CBD5E1', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div><b style={{ fontSize: 12.5 }}>{r.title}</b><br /><small style={{ color: '#475569', fontSize: 10.5 }}>{r.route} • {r.time}</small></div>
-            <button onClick={() => setSelItem(r)} style={{ padding: '7px 10px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 11.5 }}>₹{r.total} Book</button>
+            <button onClick={() => openPartnerCheckout(r)} style={{ padding: '7px 10px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 11.5 }}>₹{r.total} Book →</button>
           </div>
         ))}
 
-        {selItem && (
-          <div style={{ background: '#FEF9C3', border: '1.5px solid #F59E0B', borderRadius: 12, padding: 11, marginBottom: 9 }}>
-            <b style={{ fontSize: 12.5 }}>🎫 Confirm: {selItem.title} (₹{selItem.total})</b>
-            <input placeholder="Passenger Full Name *" value={passengerName} onChange={(e) => setPassengerName(e.target.value)} style={{ ...inp, marginTop: 7 }} />
-            <input type="tel" maxLength={10} placeholder="10-Digit Mobile *" value={mobile} onChange={(e) => setMobile(e.target.value)} style={inp} />
-            <button onClick={confirmBooking} style={{ width: '100%', padding: 10, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>✅ Issue E-Ticket (₹{selItem.total}) →</button>
-          </div>
-        )}
-
         {tickets.map((t) => (
           <div key={t.pnr} style={{ background: '#fff', borderRadius: 10, padding: 9, marginBottom: 6, border: '1px solid #CBD5E1', fontSize: 11 }}>
-            <b>🎟️ PNR: {t.pnr}</b> • {t.title} ({t.passengerName})<br /><small style={{ color: '#16A34A' }}>{t.route} • {t.date} • ₹{t.total}</small>
+            <b>🎟️ Ref: {t.pnr}</b> • {t.title}<br /><small style={{ color: '#16A34A' }}>{t.route} • {t.date} • Tracked via ID 817703</small>
           </div>
         ))}
       </div>
