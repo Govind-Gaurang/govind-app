@@ -15,7 +15,7 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, 
   }
 
   return (
-    <section style={{ padding: 11, fontSize: 12 }}>
+    <section style={{ padding: '11px 11px 65px', fontSize: 12 }}>
       <style>{`@keyframes bankRtl { 0% { transform: translateX(30%); } 100% { transform: translateX(-100%); } }`}</style>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
         <b>Services (🛡️ MRP &amp; ≤15% Cap)</b>
@@ -60,10 +60,12 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, 
       </div>
 
       <div style={{ background: '#0F172A', color: '#fff', borderRadius: 14, padding: 10, marginBottom: 8, border: '1.5px solid #FACC15' }}>
-        <b style={{ color: '#FACC15', fontSize: 11, display: 'block', textAlign: 'center', marginBottom: 6 }}>🏛️ GOVIND BANQ — 0% SAVING ACCOUNT</b>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: 6 }}>
+          <GovindLogo size={20} /><b style={{ color: '#FACC15', fontSize: 11 }}>🏛️ GOVIND BANQ — 0% SAVING ACCOUNT</b>
+        </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
-          <a href="/bank" style={{ padding: 9, background: '#16A34A', color: '#fff', borderRadius: 9, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>🏦 My Bank A/C</a>
-          <a href="/pay" style={{ padding: 9, background: '#0284C7', color: '#fff', borderRadius: 9, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}><GovindLogo size={20} /> Govind Pay</a>
+          <a href="/bank" style={{ padding: 9, background: '#16A34A', color: '#fff', borderRadius: 9, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}><GovindLogo size={18} /> My Bank A/C</a>
+          <a href="/pay" style={{ padding: 9, background: '#0284C7', color: '#fff', borderRadius: 9, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}><GovindLogo size={18} /> Govind Pay</a>
         </div>
         <div style={{ background: '#1E293B', borderRadius: 7, padding: '4px 0', overflow: 'hidden', whiteSpace: 'nowrap' }}>
           <span style={{ display: 'inline-block', color: '#FEF08A', fontSize: 10, fontWeight: 'bold', animation: 'bankRtl 14s linear infinite' }}>🏠 अब घर बैठे GOVIND BANQ में Cash Deposit या Cash Withdrawal करें — 0% Balance A/C • Instant UPI</span>
@@ -71,26 +73,32 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, 
       </div>
 
       {!pinned.includes('ride_apna_govind') && (
-        <a href="/ride" style={{ display: 'block', background: '#FACC15', color: '#111', padding: 10, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginBottom: 8, border: '1.5px solid #111' }}>
-          <b>⚡ RIDE APNA GOVIND — Bike • Petrol/LPG • Auto</b><br />
-          <small style={{ fontSize: 9.5 }}>1-Second Fast Ride • 0% Commission Pass • Laundry &amp; Home Tiffin →</small>
+        <a href="/ride" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#FACC15', color: '#111', padding: '9px 11px', borderRadius: 12, textDecoration: 'none', marginBottom: 8, border: '1.5px solid #111' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <GovindLogo size={28} />
+            <div><b style={{ fontSize: 11.5 }}>🛵 RIDE APNA GOVIND — Bike • Fuel/LPG • Auto</b><br /><small style={{ fontSize: 9.5 }}>0% Commission Pass • Laundry &amp; Home Tiffin →</small></div>
+          </div>
+          <span style={{ fontSize: 22 }}>🛵</span>
         </a>
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
-        <a href="/agent" style={{ padding: 9, background: '#ECFDF5', border: '1px solid #10B981', borderRadius: 10, textAlign: 'center', textDecoration: 'none', color: '#065F46', fontWeight: 'bold', fontSize: 10.5 }}>🎓 Affiliate ₹39 &amp; Agent →</a>
-        <a href="/stocks" style={{ padding: 9, background: '#0F172A', border: '1px solid #38BDF8', borderRadius: 10, textAlign: 'center', textDecoration: 'none', color: '#FACC15', fontWeight: 'bold', fontSize: 10.5 }}>📈 Share Market Apna Govind →</a>
+        <a href="/agent" style={{ padding: 8, background: '#ECFDF5', border: '1px solid #10B981', borderRadius: 10, textDecoration: 'none', color: '#065F46', fontWeight: 'bold', fontSize: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}><GovindLogo size={18} /> Affiliate ₹39 →</a>
+        <a href="/stocks" style={{ padding: 8, background: '#0F172A', border: '1px solid #38BDF8', borderRadius: 10, textDecoration: 'none', color: '#FACC15', fontWeight: 'bold', fontSize: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}><GovindLogo size={18} /> 📈 Share Market Apna Govind</a>
       </div>
 
-      <a href="/astro" style={{ display: 'block', background: 'linear-gradient(135deg,#4C1D95,#6D28D9)', color: '#fff', padding: 10, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginBottom: 8 }}>
-        <b style={{ color: '#FACC15' }}>🔮 ASTRO APNA GOVIND — AI JYOTISH &amp; LOVE GURU</b><br />
-        <small style={{ fontSize: 9.5 }}>Free AI Kundli/Vastu • Heartbreak Guide • Court Marriage &amp; Reception →</small>
+      <a href="/astro" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'linear-gradient(135deg,#4C1D95,#6D28D9)', color: '#fff', padding: '9px 11px', borderRadius: 12, textDecoration: 'none', marginBottom: 8, border: '1px solid #FACC15' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <GovindLogo size={28} />
+          <div><b style={{ color: '#FACC15', fontSize: 11 }}>🕉️ ASTRO APNA GOVIND — AI JYOTISH &amp; LOVE GURU</b><br /><small style={{ fontSize: 9.5 }}>Free AI Kundli/Vastu • Heartbreak Guide • Marriage →</small></div>
+        </div>
+        <span style={{ fontSize: 22 }}>🔮</span>
       </a>
 
       <div style={{ display: 'grid', gridTemplateColumns: pinned.includes('book_apna_govind') ? '1fr' : '1fr 1fr', gap: 6 }}>
-        <a href="/ambulance" style={{ padding: 10, background: '#DC2626', color: '#fff', borderRadius: 11, textAlign: 'center', textDecoration: 'none' }}><b>🏥 GOVIND 108 &amp; DR</b><br /><small style={{ fontSize: 9.5 }}>Emergency &amp; Home Visit →</small></a>
+        <a href="/ambulance" style={{ padding: 9, background: '#DC2626', color: '#fff', borderRadius: 11, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6 }}><GovindLogo size={22} /><div><b>🏥 GOVIND 108 &amp; DR</b><br /><small style={{ fontSize: 9 }}>Emergency &amp; Home Visit →</small></div></a>
         {!pinned.includes('book_apna_govind') && (
-          <a href="/tickets" style={{ padding: 10, background: '#111827', color: '#FACC15', borderRadius: 11, textAlign: 'center', textDecoration: 'none' }}><b>✈️ BOOK APNA GOVIND</b><br /><small style={{ fontSize: 9.5, color: '#CBD5E1' }}>Book your flight, bus, hotel →</small></a>
+          <a href="/tickets" style={{ padding: 9, background: '#111827', color: '#FACC15', borderRadius: 11, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6 }}><GovindLogo size={22} /><div><b>✈️ BOOK APNA GOVIND</b><br /><small style={{ fontSize: 9, color: '#CBD5E1' }}>Book your flight, bus, hotel →</small></div></a>
         )}
       </div>
 
