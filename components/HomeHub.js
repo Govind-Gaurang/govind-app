@@ -1,7 +1,19 @@
 'use client';
+import { useState, useEffect } from 'react';
 import GovindLogo from './GovindLogo';
 
 export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, onOtherLoc, gpsBusy, areaLabel, mapUrl }) {
+  const [pinned, setPinned] = useState([]);
+
+  useEffect(() => {
+    try { setPinned(JSON.parse(localStorage.getItem('govind_pinned_apps') || '[]')); } catch {}
+  }, []);
+
+  function restorePinned() {
+    localStorage.removeItem('govind_pinned_apps');
+    setPinned([]);
+  }
+
   return (
     <section style={{ padding: 11, fontSize: 12 }}>
       <style>{`@keyframes bankRtl { 0% { transform: translateX(30%); } 100% { transform: translateX(-100%); } }`}</style>
@@ -48,35 +60,45 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, 
       </div>
 
       <div style={{ background: '#0F172A', color: '#fff', borderRadius: 14, padding: 10, marginBottom: 8, border: '1.5px solid #FACC15' }}>
-        <b style={{ color: '#FACC15', fontSize: 11, display: 'block', textAlign: 'center', marginBottom: 6 }}>🏛️ GOVIND BANK — 0% SAVING ACCOUNT</b>
+        <b style={{ color: '#FACC15', fontSize: 11, display: 'block', textAlign: 'center', marginBottom: 6 }}>🏛️ GOVIND BANQ — 0% SAVING ACCOUNT</b>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
           <a href="/bank" style={{ padding: 9, background: '#16A34A', color: '#fff', borderRadius: 9, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold' }}>🏦 My Bank A/C</a>
           <a href="/pay" style={{ padding: 9, background: '#0284C7', color: '#fff', borderRadius: 9, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}><GovindLogo size={20} /> Govind Pay</a>
         </div>
         <div style={{ background: '#1E293B', borderRadius: 7, padding: '4px 0', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-          <span style={{ display: 'inline-block', color: '#FEF08A', fontSize: 10, fontWeight: 'bold', animation: 'bankRtl 14s linear infinite' }}>🏠 अब घर बैठे GOVIND BANK में Cash Deposit या Cash Withdrawal करें — 0% Balance A/C • Instant UPI</span>
+          <span style={{ display: 'inline-block', color: '#FEF08A', fontSize: 10, fontWeight: 'bold', animation: 'bankRtl 14s linear infinite' }}>🏠 अब घर बैठे GOVIND BANQ में Cash Deposit या Cash Withdrawal करें — 0% Balance A/C • Instant UPI</span>
         </div>
       </div>
 
-      <a href="/ride" style={{ display: 'block', background: '#FACC15', color: '#111', padding: 10, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginBottom: 8, border: '1.5px solid #111' }}>
-        <b>⚡ GOVIND GO — Bike ₹19 • Auto ₹39 • Cab ₹79</b><br />
-        <small style={{ fontSize: 9.5 }}>1-Second Fast Ride • Permanent 4-Digit PIN • Only 7% Captain Fee →</small>
-      </a>
+      {!pinned.includes('ride_apna_govind') && (
+        <a href="/ride" style={{ display: 'block', background: '#FACC15', color: '#111', padding: 10, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginBottom: 8, border: '1.5px solid #111' }}>
+          <b>⚡ RIDE APNA GOVIND — Bike • Petrol/LPG • Auto</b><br />
+          <small style={{ fontSize: 9.5 }}>1-Second Fast Ride • 0% Commission Pass • Laundry &amp; Home Tiffin →</small>
+        </a>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
-        <a href="/agent" style={{ padding: 9, background: '#ECFDF5', border: '1px solid #10B981', borderRadius: 10, textAlign: 'center', textDecoration: 'none', color: '#065F46', fontWeight: 'bold', fontSize: 11 }}>🎓 Affiliate ₹39 &amp; Agent →</a>
-        <a href="/stocks" style={{ padding: 9, background: '#0F172A', border: '1px solid #38BDF8', borderRadius: 10, textAlign: 'center', textDecoration: 'none', color: '#FACC15', fontWeight: 'bold', fontSize: 11 }}>📈 Share Market →</a>
+        <a href="/agent" style={{ padding: 9, background: '#ECFDF5', border: '1px solid #10B981', borderRadius: 10, textAlign: 'center', textDecoration: 'none', color: '#065F46', fontWeight: 'bold', fontSize: 10.5 }}>🎓 Affiliate ₹39 &amp; Agent →</a>
+        <a href="/stocks" style={{ padding: 9, background: '#0F172A', border: '1px solid #38BDF8', borderRadius: 10, textAlign: 'center', textDecoration: 'none', color: '#FACC15', fontWeight: 'bold', fontSize: 10.5 }}>📈 Share Market Apna Govind →</a>
       </div>
 
       <a href="/astro" style={{ display: 'block', background: 'linear-gradient(135deg,#4C1D95,#6D28D9)', color: '#fff', padding: 10, borderRadius: 12, textAlign: 'center', textDecoration: 'none', marginBottom: 8 }}>
-        <b style={{ color: '#FACC15' }}>🔮 GOVIND AI JYOTISH, LOVE GURU &amp; SMART MARRIAGE</b><br />
+        <b style={{ color: '#FACC15' }}>🔮 ASTRO APNA GOVIND — AI JYOTISH &amp; LOVE GURU</b><br />
         <small style={{ fontSize: 9.5 }}>Free AI Kundli/Vastu • Heartbreak Guide • Court Marriage &amp; Reception →</small>
       </a>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: pinned.includes('book_apna_govind') ? '1fr' : '1fr 1fr', gap: 6 }}>
         <a href="/ambulance" style={{ padding: 10, background: '#DC2626', color: '#fff', borderRadius: 11, textAlign: 'center', textDecoration: 'none' }}><b>🏥 GOVIND 108 &amp; DR</b><br /><small style={{ fontSize: 9.5 }}>Emergency &amp; Home Visit →</small></a>
-        <a href="/fuel" style={{ padding: 10, background: '#111827', color: '#FACC15', borderRadius: 11, textAlign: 'center', textDecoration: 'none' }}><b>⛽ PETROL &amp; LPG GAS</b><br /><small style={{ fontSize: 9.5, color: '#CBD5E1' }}>15-Min Fuel &amp; Cylinder →</small></a>
+        {!pinned.includes('book_apna_govind') && (
+          <a href="/tickets" style={{ padding: 10, background: '#111827', color: '#FACC15', borderRadius: 11, textAlign: 'center', textDecoration: 'none' }}><b>✈️ BOOK APNA GOVIND</b><br /><small style={{ fontSize: 9.5, color: '#CBD5E1' }}>Book your flight, bus, hotel →</small></a>
+        )}
       </div>
+
+      {pinned.length > 0 && (
+        <div style={{ textAlign: 'center', marginTop: 7 }}>
+          <button type="button" onClick={restorePinned} style={{ background: 'none', border: 'none', color: '#2563EB', fontSize: 10, textDecoration: 'underline', cursor: 'pointer' }}>↺ Show Home-Screen Pinned Shortcuts ({pinned.length})</button>
+        </div>
+      )}
     </section>
   );
 }
