@@ -2,17 +2,9 @@
 import { useState, useEffect } from 'react';
 import GovindLogo from './GovindLogo';
 
-const CITY_PRODUCTS = [
-  { id: 'CP1', name: 'Pampers Baby Diapers (40 pcs)', cat: 'Baby', shop: 'Shreeji Baby & Kirana', area: 'Kaliyabid', distKm: 0.8, price: 449, mrp: 499 },
-  { id: 'CP2', name: 'Amul Taaza Milk & Grocery Combo', cat: 'Grocery', shop: 'Shreeji Baby & Kirana', area: 'Kaliyabid', distKm: 0.8, price: 185, mrp: 200 },
-  { id: 'CP3', name: 'Designer Cotton Kurti Set (M/L/XL)', cat: 'Fashion', shop: 'Royal Ladies Wear', area: 'Waghawadi Rd', distKm: 2.1, price: 549, mrp: 620 },
-  { id: 'CP4', name: 'Bridal Facial & Parlour At-Home', cat: 'Beauty', shop: 'Glow Ladies Parlour', area: 'Waghawadi Rd', distKm: 2.4, price: 799, mrp: 900 },
-  { id: 'CP5', name: 'First Aid & Fever Care Kit', cat: 'Medical', shop: 'CarePlus Medical', area: 'Nilambaug', distKm: 3.2, price: 220, mrp: 240 }
-];
-
 export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, onOtherLoc, gpsBusy, areaLabel, mapUrl }) {
   const [pinned, setPinned] = useState([]);
-  const [prodQ, setProdQ] = useState('');
+  const [svcQ, setSvcQ] = useState('');
 
   useEffect(() => {
     try { setPinned(JSON.parse(localStorage.getItem('govind_pinned_apps') || '[]')); } catch {}
@@ -23,22 +15,18 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, 
     setPinned([]);
   }
 
-  const cityItems = CITY_PRODUCTS
-    .sort((a, b) => a.distKm - b.distKm)
-    .filter((p) => {
-      const mCat = !cat || (p.name + ' ' + p.cat).toLowerCase().includes(cat.toLowerCase());
-      const mQ = !prodQ.trim() || (p.name + ' ' + p.cat + ' ' + p.area).toLowerCase().includes(prodQ.toLowerCase());
-      return mCat && mQ;
-    });
+  const matchedServices = svcQ.trim()
+    ? fCats.filter((c) => `${c.name_en || ''} ${c.name_gu || ''} ${c.name_hi || ''}`.toLowerCase().includes(svcQ.toLowerCase()))
+    : [];
   return (
     <section style={{ padding: '7px 10px 65px', fontSize: 12 }}>
       <style>{`@keyframes bankRtl { 0% { transform: translateX(30%); } 100% { transform: translateX(-100%); } }`}</style>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
         <b style={{ fontSize: 11.5 }}>Services (🛡️ MRP &amp; ≤15% Cap)</b>
-        <span onClick={onAllCats} style={{ color: '#1E3A8A', fontWeight: 'bold', cursor: 'pointer', fontSize: 11 }}>All →</span>
+        <span onClick={onAllCats} style={{ color: '#1E3A8A', fontWeight: 'bold', cursor: 'pointer', fontSize: 11 }}>All ({fCats.length}) →</span>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5, marginBottom: 6 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5, marginBottom: 5 }}>
         {fCats.slice(0, 8).map((c) => (
           <div key={c.id} onClick={() => setCat(cat === c.name_en ? '' : c.name_en)} style={{ padding: '5px 3px', borderRadius: 9, border: cat === c.name_en ? '2px solid #16A34A' : '1px solid #E2E8F0', background: cat === c.name_en ? '#DCFCE7' : '#fff', textAlign: 'center', cursor: 'pointer' }}>
             <span style={{ fontSize: 17, display: 'block', lineHeight: 1.1 }}>{c.icon || '🛍️'}</span>
@@ -47,26 +35,38 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, 
         ))}
       </div>
 
-      <input placeholder="🔍 Search Baby Product, Kurti, Milk in Your City (Nearest First)..." value={prodQ} onChange={(e) => setProdQ(e.target.value)} style={{ width: '100%', padding: '7px 9px', marginBottom: 6, borderRadius: 9, border: '1.5px solid #2563EB', fontSize: 11.5, boxSizing: 'border-box' }} />
+      <input placeholder="🔍 Search Your Service (Salon, Mechanic, Plumber, 105+...)" value={svcQ} onChange={(e) => setSvcQ(e.target.value)} style={{ width: '100%', padding: '5px 9px', marginBottom: 6, borderRadius: 8, border: '1px solid #94A3B8', fontSize: 10.5, background: '#fff', boxSizing: 'border-box' }} />
 
-      {(cat || prodQ.trim()) ? (
+      {svcQ.trim() && (
+        <div style={{ background: '#EFF6FF', border: '1px solid #93C5FD', borderRadius: 9, padding: 6, marginBottom: 6 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+            <b style={{ fontSize: 10.5, color: '#1E3A8A' }}>⚡ Matching Services ({matchedServices.length})</b>
+            <span onClick={() => setSvcQ('')} style={{ fontSize: 9.5, cursor: 'pointer', color: '#DC2626', fontWeight: 'bold' }}>✕ Close</span>
+          </div>
+          {matchedServices.length === 0 ? (
+            <small style={{ color: '#475569', fontSize: 10 }}>No service matched. Tap &quot;All →&quot; above to view all {fCats.length} services.</small>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
+              {matchedServices.slice(0, 9).map((s) => (
+                <div key={s.id} onClick={() => { setCat(s.name_en); setSvcQ(''); }} style={{ background: '#fff', border: '1px solid #BFDBFE', borderRadius: 7, padding: 5, textAlign: 'center', cursor: 'pointer' }}>
+                  <span style={{ fontSize: 15 }}>{s.icon || '🛠️'}</span><br />
+                  <b style={{ fontSize: 9 }}>{s.name_en}</b>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {cat ? (
         <div style={{ background: '#F0FDF4', border: '1.5px solid #16A34A', borderRadius: 10, padding: 7, marginBottom: 6 }}>
           <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 0 5px' }}>
-            <b style={{ color: '#14532D', fontSize: 11 }}>⚡ {cat || prodQ} in {areaLabel || 'Your City'} (Nearest First)</b>
-            <span onClick={() => { setCat(''); setProdQ(''); }} style={{ fontSize: 9.5, background: '#fff', padding: '1px 6px', borderRadius: 5, border: '1px solid #86EFAC', cursor: 'pointer' }}>✕ Clear</span>
+            <b style={{ color: '#14532D', fontSize: 11 }}>⚡ {cat} in {areaLabel || 'Your City'} (Nearest First)</b>
+            <span onClick={() => setCat('')} style={{ fontSize: 9.5, background: '#fff', padding: '1px 6px', borderRadius: 5, border: '1px solid #86EFAC', cursor: 'pointer' }}>✕ Clear</span>
           </p>
-          {cityItems.map((it) => (
-            <div key={it.id} style={{ background: '#fff', borderRadius: 8, padding: '6px 8px', marginBottom: 5, border: '1px solid #BBF7D0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <b style={{ fontSize: 11 }}>{it.name}</b><br />
-                <small style={{ fontSize: 9.5, color: '#475569' }}>📍 {it.distKm} km • {it.area} • <b style={{ color: '#15803D' }}>₹{it.price}</b> <span style={{ textDecoration: 'line-through', color: '#94A3B8' }}>₹{it.mrp}</span></small>
-              </div>
-              <a href="/mart" style={{ background: '#16A34A', color: '#fff', padding: '5px 9px', borderRadius: 7, textDecoration: 'none', fontWeight: 'bold', fontSize: 10.5 }}>Order →</a>
-            </div>
-          ))}
+          <a href="/mart" style={{ display: 'block', padding: 7, background: '#16A34A', color: '#fff', borderRadius: 7, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold', fontSize: 11 }}>🚀 Book / Order {cat} Now (15-Min Local) →</a>
         </div>
       ) : null}
-
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff', border: '1px dashed #94A3B8', borderRadius: 9, padding: '5px 8px', marginBottom: 6 }}>
         <b style={{ fontSize: 10.5 }}>📍 Active City: <span style={{ color: '#1D4ED8' }}>{areaLabel || 'Bhavnagar'}</span> • 15-Min Delivery</b>
         <a href="/mart" style={{ background: '#16A34A', color: '#fff', padding: '3px 8px', borderRadius: 6, textDecoration: 'none', fontSize: 9.5, fontWeight: 'bold' }}>Explore All →</a>
