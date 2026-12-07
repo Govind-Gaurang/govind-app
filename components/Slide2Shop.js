@@ -1,164 +1,244 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 
 const DEMO_SHOPS = [
   {
-    id: 'D1', shop_name_en: 'Shreeji Super Kirana & Baby Care', category_name: 'Kirana & Baby',
-    area_text: 'Kaliyabid', pincode: '364002', city_name: 'Bhavnagar', distKm: 0.8, openHour: 8, closeHour: 22,
+    id: 'S1', shop_name_en: 'Shreeji Super Kirana & Snacks', category_name: 'Kirana & Snacks',
+    area_text: 'Kaliyabid', pincode: '364002', city_name: 'Bhavnagar', distKm: 0.8, status: 'LIVE', bg: '#1E3A8A', icon: '🏪',
     demoItems: [
-      { id: 'I1', name: 'Pampers Baby Diapers (40 pcs)', tags: 'baby diaper pampers', price: 449, mrp: 499, rating: '4.8', reviews: ['Kiran: 12 min ma delivery!', 'Neha: Original pack.'] },
-      { id: 'I2', name: 'Amul Taaza Milk & Anaj Kariyanu Combo', tags: 'dudh milk anaj kariyanu kirana', price: 185, mrp: 200, rating: '4.9', reviews: ['Ramesh: Fresh stock.'] }
+      { id: 'P1', name: 'Gopal Masala Wafer & Namkeen', price: 5, varLabel: 'Pack', variants: [{ label: '₹5 Pack', stock: true }, { label: '₹10 Pack', stock: true }, { label: '500g', stock: false }], modes: [] },
+      { id: 'P2', name: 'Amul Taaza Milk & Anaj Combo', price: 185, varLabel: 'Weight', variants: [{ label: '1 Kg', stock: true }, { label: '5 Kg', stock: true }], modes: [] }
     ]
   },
   {
-    id: 'D2', shop_name_en: 'Royal Ladies Wear & Beauty Parlour', category_name: 'Fashion & Parlour',
-    area_text: 'Waghawadi Road', pincode: '364001', city_name: 'Bhavnagar', distKm: 2.1, openHour: 10, closeHour: 21,
+    id: 'S2', shop_name_en: 'Royal Fashion & Ladies Wear', category_name: 'Fashion',
+    area_text: 'Waghawadi Rd', pincode: '364001', city_name: 'Bhavnagar', distKm: 2.1, status: 'LIVE', bg: '#7C2D12', icon: '🏬',
     demoItems: [
-      { id: 'I3', name: 'Designer Cotton Kurti Set (M / L / XL)', tags: 'kurti ladies dress fashion', price: 549, mrp: 620, rating: '4.7', reviews: ['Priya: Mast fitting, size exchange pan easy.'] },
-      { id: 'I4', name: 'Bridal Facial & Parlour Home Service', tags: 'parlour facial makeup', price: 799, mrp: 900, rating: '4.9', reviews: ['Pooja: Ghar aavi ne best service aapi.'] }
+      { id: 'P3', name: 'Men Colorblock Casual Jacket', price: 475, varLabel: 'Size', variants: [{ label: 'S', stock: true }, { label: 'M', stock: true }, { label: 'L', stock: true }, { label: 'XL', stock: false }], modes: [] }
     ]
   },
   {
-    id: 'D3', shop_name_en: 'Night-Owl 24x7 Medical Store', category_name: 'Medical',
-    area_text: 'Nilambaug', pincode: '364001', city_name: 'Bhavnagar', distKm: 3.5, openHour: 23, closeHour: 23,
+    id: 'S3', shop_name_en: 'Mahadev Iron & Hardware Tools', category_name: 'Hardware',
+    area_text: 'Chitra GIDC', pincode: '364004', city_name: 'Bhavnagar', distKm: 2.6, status: 'LIVE', bg: '#334155', icon: '🔧',
     demoItems: [
-      { id: 'I5', name: 'Fever & First Aid Medical Kit', tags: 'dava medicine fever', price: 220, mrp: 240, rating: '4.8', reviews: ['Hitesh: Fast support.'] }
+      { id: 'P4', name: 'Chrome Ring Pana / Spanner', price: 140, varLabel: 'Pana No.', variants: [{ label: '8mm', stock: true }, { label: '10mm', stock: true }, { label: '14mm', stock: false }], modes: [] }
     ]
   },
   {
-    id: 'D4', shop_name_en: 'Ahmedabad Royal Gold & Diamond Jewels', category_name: 'Gold Jewellers',
-    area_text: 'CG Road', pincode: '380009', city_name: 'Ahmedabad', distKm: 172, openHour: 10, closeHour: 20,
+    id: 'S4', shop_name_en: 'Star Hair Salon & Studio', category_name: 'Salon',
+    area_text: 'Sardar Nagar', pincode: '364001', city_name: 'Bhavnagar', distKm: 1.4, status: 'LIVE', bg: '#6D28D9', icon: '💇',
     demoItems: [
-      { id: 'I6', name: '22K Hallmarked Gold Ring (2.5g) + Cert', tags: 'gold ring jewels ahmedabad sona', price: 19450, mrp: 20500, rating: '5.0', reviews: ['Mehul (Bhavnagar): 2 din ma insured parcel mali gayu!'] },
-      { id: 'I7', name: 'Ahmedabad Silk Kurti Boutique Pack', tags: 'kurti silk ahmedabad', price: 899, mrp: 1050, rating: '4.8', reviews: ['Dhara: Superb fabric.'] }
+      { id: 'P5', name: 'Hair Cut + Beard + Facial', price: 249, varLabel: 'Slot', variants: [{ label: '10:30 AM', stock: true }, { label: '12:00 PM', stock: false }, { label: '05:00 PM', stock: true }], modes: ['💺 Shop Seat (₹29 Adv)', '🏠 Home Visit (₹29 Adv)'] }
     ]
+  },
+  {
+    id: 'S5', shop_name_en: 'Surya Solar & Morbi Tiles', category_name: 'Solar & Tiles',
+    area_text: 'Ghogha Circle', pincode: '364001', city_name: 'Bhavnagar', distKm: 1.9, status: 'LIVE', bg: '#B45309', icon: '☀️',
+    demoItems: [
+      { id: 'P6', name: 'Rooftop Solar System + Subsidy', price: 48000, varLabel: 'Capacity', variants: [{ label: '2 kW', stock: true }, { label: '3 kW', stock: true }, { label: '5 kW', stock: true }], modes: ['☀️ Solar Shop Install', '🛠️ Panel Clean (₹299)'] },
+      { id: 'P7', name: 'Morbi Direct 2x4 Tiles (Box)', price: 650, varLabel: 'Finish', variants: [{ label: 'Glossy', stock: true }, { label: 'Matte', stock: true }], modes: ['🚚 Factory Direct'] }
+    ]
+  },
+  {
+    id: 'S6', shop_name_en: 'GOVIND Petrol & Diesel Pump', category_name: 'Fuel Pump',
+    area_text: 'Rammantra Circle', pincode: '364002', city_name: 'Bhavnagar', distKm: 1.1, status: 'LIVE', bg: '#DC2626', icon: '⛽',
+    demoItems: [
+      { id: 'P8', name: '5L Petrol / Diesel (Min 5L)', price: 475, varLabel: 'Fuel', variants: [{ label: '5L Petrol', stock: true }, { label: '5L Diesel', stock: true }], modes: ['♻️ Returnable Can (₹0)', '🛢️ Buy Jerry Can (+₹249)'] }
+    ]
+  },
+  {
+    id: 'S7', shop_name_en: 'CarePlus Medical & Pharmacy', category_name: 'Medical',
+    area_text: 'Nilambaug', pincode: '364001', city_name: 'Bhavnagar', distKm: 3.4, status: 'LUNCH', bg: '#475569', icon: '🏥',
+    demoItems: []
   }
 ];
-
 export default function Slide2Shop({ shops = [], city = 'Bhavnagar' }) {
   const userCity = city || 'Bhavnagar';
-  const nowHour = new Date().getHours();
   const [q, setQ] = useState('');
   const [openShop, setOpenShop] = useState(null);
-  const [inShopQ, setInShopQ] = useState('');
   const [items, setItems] = useState([]);
-  const [buyItem, setBuyItem] = useState(null);
-  const [payMode, setPayMode] = useState('ONLINE');
-  const [selSize, setSelSize] = useState('L');
-  const [orderBox, setOrderBox] = useState(null);
-  const [exchanged, setExchanged] = useState(false);
+  const [selVar, setSelVar] = useState({});
+  const [selMode, setSelMode] = useState({});
+  const [orderMsg, setOrderMsg] = useState(null);
 
-  const combinedShops = [...shops.map((s, idx) => ({ ...s, distKm: 1.2 + idx, openHour: 9, closeHour: 22, city_name: s.city_name || userCity })), ...DEMO_SHOPS];
+  const [camOpen, setCamOpen] = useState(false);
+  const [camErr, setCamErr] = useState('');
+  const [manualId, setManualId] = useState('');
+  const [scanResult, setScanResult] = useState(null);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+
+  const allShops = [...shops.map((s, i) => ({ ...s, distKm: 1.2 + i, status: 'LIVE', bg: '#1E3A8A', icon: '🏪', city_name: s.city_name || userCity })), ...DEMO_SHOPS];
 
   useEffect(() => {
     if (!openShop) return;
     if (openShop.demoItems) { setItems(openShop.demoItems); return; }
     supabase.from('products').select('*').eq('shop_id', openShop.id).then(({ data }) => {
-      setItems(data && data.length ? data : [{ id: 'd1', name: 'Store Special Item', price: 149, mrp: 179, rating: '4.8', reviews: ['Verified Local Buyer'] }]);
+      setItems(data && data.length ? data : [{ id: 'd1', name: 'Store Item', price: 149, varLabel: 'Option', variants: [{ label: 'Standard', stock: true }], modes: [] }]);
     });
   }, [openShop]);
 
-  function isOpen(s) {
-    return nowHour >= (s.openHour || 9) && nowHour < (s.closeHour || 21);
+  function evaluateQrCode(raw) {
+    const code = String(raw || '').trim().toUpperCase();
+    const otp = String(Math.floor(1000 + Math.random() * 9000));
+    if (code.startsWith('GOV-BNK-')) {
+      setScanResult({ ok: true, role: 'GOVIND BANK AGENT', id: code, otp, msg: 'Our GOVIND Bank Agent Verified • Your money is totally safe — Give OTP: ' + otp });
+    } else if (code.startsWith('GOV-DEL-')) {
+      setScanResult({ ok: true, role: 'GOVIND DELIVERY BOY', id: code, otp, msg: 'Our GOVIND Delivery Boy Verified • Your money is totally safe — Give OTP: ' + otp });
+    } else if (code.startsWith('GOV-IT-')) {
+      setScanResult({ ok: true, role: 'GOVIND IT OFFICER', id: code, otp, msg: 'Our GOVIND IT Officer Verified • Official Partner ID' });
+    } else {
+      setScanResult({ ok: false, id: code || 'UNKNOWN', msg: 'NOT VERIFIED / FAKE! Do NOT give money or OTP!' });
+    }
+  }
+
+  async function startLiveCamera() {
+    setCamOpen(true);
+    setCamErr('');
+    setScanResult(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      if ('BarcodeDetector' in window) {
+        const detector = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'ean_13'] });
+        const timer = setInterval(async () => {
+          if (!videoRef.current || !streamRef.current) { clearInterval(timer); return; }
+          try {
+            const codes = await detector.detect(videoRef.current);
+            if (codes && codes.length > 0) {
+              clearInterval(timer);
+              stopCamera();
+              evaluateQrCode(codes[0].rawValue);
+            }
+          } catch {}
+        }, 500);
+      } else {
+        setCamErr('Camera Live! Point at QR or enter ID below to verify.');
+      }
+    } catch {
+      setCamErr('Camera permission blocked in browser — allow camera or enter ID below.');
+    }
+  }
+
+  function stopCamera() {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setCamOpen(false);
   }
   const wds = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  const filtered = [...combinedShops]
+  const filtered = [...allShops]
     .sort((a, b) => ((a.city_name || '').toLowerCase() === userCity.toLowerCase() ? -1 : 1) - ((b.city_name || '').toLowerCase() === userCity.toLowerCase() ? -1 : 1) || (a.distKm || 2) - (b.distKm || 2))
     .filter((s) => {
-      const h = `${s.shop_name_en || ''} ${s.category_name || ''} ${s.area_text || ''} ${s.pincode || ''} ${s.city_name || ''} ${(s.demoItems || []).map((i) => i.tags).join(' ')}`.toLowerCase();
+      const h = `${s.shop_name_en || ''} ${s.category_name || ''} ${s.area_text || ''} ${s.pincode || ''} ${s.city_name || ''}`.toLowerCase();
       return !wds.length || wds.every((w) => h.includes(w));
     });
 
-  function confirmOrder() {
-    if (!buyItem || !openShop) return;
-    const isInterCity = (openShop.city_name || userCity).toLowerCase() !== userCity.toLowerCase();
-    const shipFee = isInterCity ? 90 : 0;
-    const adj = payMode === 'ONLINE' ? -49 : 49;
-    const total = Math.max(49, buyItem.price + shipFee + adj);
-    const pin = String(Math.floor(1000 + Math.random() * 9000));
-    setOrderBox({ id: 'GOV-' + Date.now().toString().slice(-5), item: buyItem.name, shop: openShop.shop_name_en, eta: isInterCity ? '2–3 Days (Inter-City +₹90)' : '15–20 Mins (Local Express)', total, payMode, pin, size: selSize });
-    setBuyItem(null);
-    setExchanged(false);
-  }
-
-  if (openShop) {
-    const shownItems = items.filter((it) => !inShopQ.trim() || `${it.name} ${it.tags || ''}`.toLowerCase().includes(inShopQ.toLowerCase()));
-    return (
-      <section style={{ padding: 12, fontSize: 12 }}>
-        <button onClick={() => { setOpenShop(null); setBuyItem(null); setOrderBox(null); }} style={{ padding: '6px 12px', background: '#111', color: '#FACC15', border: 'none', borderRadius: 8, fontWeight: 'bold', marginBottom: 8 }}>← All Live Shops</button>
-        <div style={{ background: '#fff', border: '1.5px solid #1E3A8A', borderRadius: 12, padding: 11, marginBottom: 8 }}>
-          <b style={{ fontSize: 14.5, color: '#0F172A' }}>🏪 {openShop.shop_name_en}</b><br />
-          <small style={{ color: '#475569' }}>{openShop.category_name} • 📍 {openShop.area_text}, {openShop.city_name || userCity} ({openShop.pincode})</small>
-        </div>
-
-        <input placeholder="🔍 Search Kurti, Gold, Milk inside this shop..." value={inShopQ} onChange={(e) => setInShopQ(e.target.value)} style={{ width: '100%', padding: 9, marginBottom: 8, borderRadius: 9, border: '1.5px solid #2563EB', fontSize: 12, boxSizing: 'border-box' }} />
-
-        {orderBox && (
-          <div style={{ background: '#F0FDF4', border: '2px solid #16A34A', borderRadius: 11, padding: 10, marginBottom: 9, fontSize: 11.5 }}>
-            <b style={{ color: '#15803D' }}>✅ Order Confirmed ({orderBox.id})!</b>
-            <div><b>Item:</b> {orderBox.item} (Size: {orderBox.size})</div>
-            <div><b>ETA:</b> {orderBox.eta} • <b>Total:</b> ₹{orderBox.total} ({orderBox.payMode})</div>
-            <div style={{ background: '#FEF3C7', padding: 6, borderRadius: 7, marginTop: 5, fontWeight: 'bold', color: '#92400E' }}>🔐 Delivery PIN: {orderBox.pin} • 📦 Open-Box Check</div>
-            <button onClick={() => setExchanged(true)} style={{ marginTop: 6, background: '#1E3A8A', color: '#fff', border: 'none', borderRadius: 7, padding: '5px 10px', fontSize: 11, fontWeight: 'bold' }}>🔄 Size Issue? Request Size Exchange Only (No Refund)</button>
-            {exchanged && <div style={{ color: '#1D4ED8', marginTop: 4 }}>✅ Size Exchange Requested! Partner will swap size at doorstep.</div>}
-          </div>
-        )}
-
-        {buyItem && (
-          <div style={{ background: '#EFF6FF', border: '2px solid #2563EB', borderRadius: 11, padding: 10, marginBottom: 9 }}>
-            <b style={{ color: '#1E3A8A' }}>⚡ Smart Checkout: {buyItem.name}</b>
-            <div style={{ margin: '6px 0', fontSize: 11 }}>
-              Size: {['S', 'M', 'L', 'XL'].map((sz) => (
-                <button key={sz} onClick={() => setSelSize(sz)} style={{ marginRight: 5, padding: '3px 8px', borderRadius: 6, border: '1px solid #94A3B8', background: selSize === sz ? '#1E3A8A' : '#fff', color: selSize === sz ? '#fff' : '#111' }}>{sz}</button>
-              ))}
-            </div>
-            <label style={{ display: 'block', fontSize: 11, marginBottom: 4 }}><input type="radio" checked={payMode === 'ONLINE'} onChange={() => setPayMode('ONLINE')} /> <b>⚡ Pay Online Now: ₹49 Instant Discount!</b></label>
-            <label style={{ display: 'block', fontSize: 11, marginBottom: 5 }}><input type="radio" checked={payMode === 'COD'} onChange={() => setPayMode('COD')} /> <b>💵 Cash on Delivery: +₹49 Extra</b> (₹29 Advance Token)</label>
-            <small style={{ color: '#DC2626', display: 'block', marginBottom: 6 }}>* No Cash Refund on fashion/small items — Only Size Exchange available.</small>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button onClick={confirmOrder} style={{ flex: 1, padding: 9, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>Confirm Order →</button>
-              <button onClick={() => setBuyItem(null)} style={{ padding: '0 10px', background: '#E2E8F0', border: 'none', borderRadius: 8 }}>Cancel</button>
-            </div>
-          </div>
-        )}
-
-        {shownItems.map((it) => (
-          <div key={it.id} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: 10, padding: 9, marginBottom: 7 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <b>{it.name}</b>
-              <b style={{ color: '#16A34A' }}>₹{it.price}</b>
-            </div>
-            {it.reviews && <div style={{ background: '#F8FAFC', padding: 5, borderRadius: 6, fontSize: 10.5, color: '#475569', margin: '5px 0' }}><b>⭐ {it.rating || '4.8'} Reviews:</b> {it.reviews.join(' | ')}</div>}
-            <button onClick={() => setBuyItem(it)} style={{ background: '#2563EB', color: '#fff', border: 'none', borderRadius: 7, padding: '6px 11px', fontSize: 11, fontWeight: 'bold' }}>Buy Now (₹49 Off Online) →</button>
-          </div>
-        ))}
-      </section>
-    );
-  }
-
   return (
-    <section style={{ padding: 12, fontSize: 12 }}>
-      <input placeholder="🔍 Search Shop, Area, Pincode, Anaj Kariyanu or Ahmedabad Gold Jewels..." value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', padding: 9, marginBottom: 9, borderRadius: 10, border: '1.5px solid #1E3A8A', fontSize: 12, boxSizing: 'border-box' }} />
+    <section style={{ padding: 10, fontSize: 12 }}>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+        <button onClick={startLiveCamera} style={{ flex: 1, padding: 9, background: '#0F172A', color: '#FACC15', border: '1.5px solid #FACC15', borderRadius: 10, fontWeight: 'bold', fontSize: 11.5 }}>📷 Scan Agent / Delivery QR</button>
+        <a href="/mart" style={{ padding: '9px 11px', background: '#16A34A', color: '#fff', borderRadius: 10, textDecoration: 'none', fontWeight: 'bold', fontSize: 11 }}>🛍️ चलो बाज़ार चलते हैं!</a>
+      </div>
 
-      {filtered.map((s) => {
-        const open = isOpen(s);
-        return (
-          <div key={s.id} onClick={() => open && setOpenShop(s)} style={{ background: '#fff', border: '1.5px solid #E2E8F0', borderRadius: 12, padding: 10, marginBottom: 7, display: 'flex', gap: 10, alignItems: 'center', opacity: open ? 1 : 0.45, cursor: open ? 'pointer' : 'not-allowed' }}>
-            <div style={{ width: 48, height: 48, borderRadius: 10, background: '#EFF6FF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}>🏪</div>
-            <div style={{ flex: 1 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <b style={{ fontSize: 13, color: '#0F172A' }}>{s.shop_name_en}</b>
-                <span style={{ background: open ? '#DCFCE7' : '#FEE2E2', color: open ? '#166534' : '#991B1B', fontSize: 9, fontWeight: 'bold', padding: '2px 6px', borderRadius: 6 }}>
-                  {open ? '🟢 LIVE OPEN' : '🔴 CLOSED (' + (s.openHour || 9) + ':00)'}
-                </span>
-              </div>
-              <small style={{ color: '#16A34A', fontWeight: 'bold' }}>{s.category_name}</small><br />
-              <small style={{ color: '#475569' }}>📍 {s.area_text}, {s.city_name || userCity} - <b>{s.pincode}</b> • {s.distKm} km</small>
-            </div>
+      {camOpen && (
+        <div style={{ background: '#0F172A', color: '#fff', borderRadius: 12, padding: 10, marginBottom: 9, border: '2px solid #FACC15' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <b style={{ color: '#FACC15', fontSize: 12 }}>📷 LIVE CAMERA QR SCANNER</b>
+            <button onClick={stopCamera} style={{ background: '#DC2626', color: '#fff', border: 'none', borderRadius: 6, padding: '3px 8px', fontSize: 10 }}>✕ Close</button>
           </div>
-        );
-      })}
+          <video ref={videoRef} playsInline muted style={{ width: '100%', height: 180, objectFit: 'cover', borderRadius: 9, background: '#000', border: '2px dashed #22C55E' }} />
+          {camErr && <div style={{ fontSize: 10.5, color: '#FDE68A', marginTop: 4 }}>{camErr}</div>}
+          <div style={{ display: 'flex', gap: 5, marginTop: 7 }}>
+            <input placeholder="Or Type ID (e.g. GOV-BNK-001 / GOV-DEL-001)" value={manualId} onChange={(e) => setManualId(e.target.value)} style={{ flex: 1, padding: 7, borderRadius: 7, border: 'none', fontSize: 11 }} />
+            <button onClick={() => { stopCamera(); evaluateQrCode(manualId); }} style={{ padding: '0 11px', background: '#22C55E', color: '#111', border: 'none', borderRadius: 7, fontWeight: 'bold', fontSize: 11 }}>Verify</button>
+          </div>
+        </div>
+      )}
+
+      {scanResult && (
+        <div style={{ padding: 12, borderRadius: 12, marginBottom: 9, textAlign: 'center', background: scanResult.ok ? '#DCFCE7' : '#FEE2E2', border: scanResult.ok ? '2.5px solid #16A34A' : '2.5px solid #DC2626', color: scanResult.ok ? '#14532D' : '#991B1B' }}>
+          <div style={{ fontSize: 38, lineHeight: 1.1 }}>{scanResult.ok ? '✅' : '❌'}</div>
+          <b style={{ fontSize: 13.5 }}>{scanResult.ok ? scanResult.role + ' (' + scanResult.id + ')' : 'NOT VERIFIED (' + scanResult.id + ')'}</b>
+          <p style={{ fontSize: 12, fontWeight: 'bold', margin: '5px 0' }}>{scanResult.msg}</p>
+          <button onClick={() => setScanResult(null)} style={{ background: '#111', color: '#fff', border: 'none', borderRadius: 6, padding: '3px 9px', fontSize: 10 }}>Clear</button>
+        </div>
+      )}
+
+      {openShop ? (
+        <div>
+          <button onClick={() => { setOpenShop(null); setOrderMsg(null); }} style={{ padding: '6px 12px', background: '#111', color: '#FACC15', border: 'none', borderRadius: 8, fontWeight: 'bold', marginBottom: 8 }}>← All Shops</button>
+          <div style={{ background: '#fff', border: '1.5px solid #1E3A8A', borderRadius: 11, padding: 10, marginBottom: 8 }}>
+            <b style={{ fontSize: 14 }}>{openShop.shop_name_en}</b><br />
+            <small style={{ color: '#475569' }}>{openShop.category_name} • 📍 {openShop.area_text}, {openShop.city_name} ({openShop.pincode}) • 0% Commission</small>
+          </div>
+
+          {orderMsg && (
+            <div style={{ background: '#F0FDF4', border: '2px solid #16A34A', borderRadius: 10, padding: 9, marginBottom: 8, fontSize: 11.5, color: '#14532D' }}>
+              <b>✅ Order Booked!</b> {orderMsg}
+            </div>
+          )}
+
+          {items.map((it) => {
+            const vList = it.variants || [];
+            const mList = it.modes || [];
+            const chosenV = selVar[it.id] || (vList.find((v) => v.stock) || {}).label || '';
+            const chosenM = selMode[it.id] || mList[0] || '';
+            return (
+              <div key={it.id} style={{ background: '#fff', border: '1px solid #CBD5E1', borderRadius: 10, padding: 10, marginBottom: 7 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <b>{it.name}</b>
+                  <b style={{ color: '#16A34A', fontSize: 13.5 }}>₹{it.price}</b>
+                </div>
+                {mList.length > 0 && (
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 6 }}>
+                    {mList.map((m) => (
+                      <button key={m} onClick={() => setSelMode({ ...selMode, [it.id]: m })} style={{ padding: '4px 8px', borderRadius: 6, border: chosenM === m ? '2px solid #2563EB' : '1px solid #CBD5E1', background: chosenM === m ? '#EFF6FF' : '#fff', fontSize: 10.5, fontWeight: 'bold' }}>{m}</button>
+                    ))}
+                  </div>
+                )}
+                {vList.length > 0 && (
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 6 }}>
+                    {vList.map((v) => (
+                      <button key={v.label} disabled={!v.stock} onClick={() => v.stock && setSelVar({ ...selVar, [it.id]: v.label })} style={{ padding: '4px 9px', borderRadius: 6, border: chosenV === v.label ? '2px solid #0F172A' : '1px solid #CBD5E1', background: !v.stock ? '#F1F5F9' : (chosenV === v.label ? '#0F172A' : '#fff'), color: !v.stock ? '#94A3B8' : (chosenV === v.label ? '#fff' : '#111'), textDecoration: !v.stock ? 'line-through' : 'none', opacity: !v.stock ? 0.5 : 1, fontSize: 10.5, fontWeight: 'bold' }}>{v.label}</button>
+                    ))}
+                  </div>
+                )}
+                <button onClick={() => setOrderMsg(`${it.name} (${chosenV} ${chosenM}) • Total ₹${it.price} • PIN: ${Math.floor(1000 + Math.random() * 9000)}`)} style={{ marginTop: 8, width: '100%', padding: 8, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 11.5 }}>Order / Book Now (₹{it.price}) →</button>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div>
+          <input placeholder="🔍 Search Shop, Hardware, Salon, Solar, Petrol, Area..." value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', padding: 9, marginBottom: 8, borderRadius: 10, border: '1.5px solid #1E3A8A', fontSize: 12, boxSizing: 'border-box' }} />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7 }}>
+            {filtered.map((s) => {
+              const live = s.status !== 'LUNCH' && s.status !== 'CLOSED';
+              return (
+                <div key={s.id} onClick={() => live && setOpenShop(s)} style={{ background: '#fff', borderRadius: 10, overflow: 'hidden', border: '1px solid #CBD5E1', opacity: live ? 1 : 0.45, cursor: live ? 'pointer' : 'not-allowed' }}>
+                  <div style={{ height: 95, background: s.bg || '#1E3A8A', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+                    <span style={{ fontSize: 34 }}>{s.icon || '🏪'}</span>
+                    <span style={{ position: 'absolute', top: 4, left: 4, background: live ? '#E11D48' : '#334155', color: '#fff', padding: '1px 5px', borderRadius: 4, fontSize: 8, fontWeight: 'bold' }}>{live ? '🔴 LIVE' : '🍽️ LUNCH'}</span>
+                    <span style={{ position: 'absolute', bottom: 4, right: 4, background: 'rgba(0,0,0,0.7)', color: '#FACC15', padding: '1px 4px', borderRadius: 4, fontSize: 8 }}>{s.distKm}km</span>
+                  </div>
+                  <div style={{ padding: 6 }}>
+                    <div style={{ fontSize: 10, fontWeight: 'bold', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.shop_name_en}</div>
+                    <div style={{ fontSize: 8.5, color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.area_text}</div>
+                    <div style={{ fontSize: 8.5, fontWeight: 'bold', color: '#1E3A8A' }}>{s.city_name} - {s.pincode}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
