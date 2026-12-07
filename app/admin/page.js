@@ -15,7 +15,16 @@ export default function AdminPage() {
   const [gmCode, setGmCode] = useState('');
   const [tries, setTries] = useState(0);
   const [ok, setOk] = useState(false);
+  const [adminTab, setAdminTab] = useState('VAULT');
   const [cfg, setCfg] = useState({ admin_pin: '1234', owner_gmail: OWNER_EMAIL, ch_members: 100000, ad_rate: 0.5, ad_mult: 3, watch_reward: 0.2, bhavai_time: '08:00 PM IST' });
+  const [qrList, setQrList] = useState([
+    { id: 'GOV-BNK-001', name: 'Rajesh Parmar', role: 'Bank Cash Agent (₹35k Float)', city: 'Bhavnagar', active: true },
+    { id: 'GOV-DEL-001', name: 'Karan Makwana', role: 'Delivery & Ride Partner', city: 'Bhavnagar', active: true },
+    { id: 'GOV-IT-001', name: 'Viral Joshi', role: 'GOVIND IT Officer', city: 'Ahmedabad', active: true }
+  ]);
+  const [newQrId, setNewQrId] = useState('');
+  const [newQrName, setNewQrName] = useState('');
+  const [newQrRole, setNewQrRole] = useState('Bank Cash Agent');
 
   useEffect(() => {
     if (Date.now() < Number(localStorage.getItem('govind_admin_block') || 0)) setTries(3);
@@ -57,6 +66,12 @@ export default function AdminPage() {
     alert('All Live Shows, Channel Rates, Security & APIs Saved!');
   }
 
+  function addQrAgent() {
+    if (!newQrId.trim() || !newQrName.trim()) return;
+    setQrList([...qrList, { id: newQrId.trim().toUpperCase(), name: newQrName.trim(), role: newQrRole, city: 'India', active: true }]);
+    setNewQrId('');
+    setNewQrName('');
+  }
   const inp = { width: '100%', padding: 8, marginBottom: 6, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 12, boxSizing: 'border-box' };
   if (tries >= 3) return <main style={{ maxWidth: 420, margin: '50px auto', padding: 20, textAlign: 'center', color: '#DC2626' }}><h3>CYBER-ATTACK SHIELD ACTIVE</h3></main>;
 
@@ -85,17 +100,77 @@ export default function AdminPage() {
       </main>
     );
   }
-
   return (
     <main style={{ maxWidth: 480, margin: '0 auto', padding: 11, fontFamily: 'sans-serif', background: '#F8FAFC', minHeight: '100vh' }}>
       <header style={{ background: '#0F172A', color: '#FACC15', padding: 11, borderRadius: 13, marginBottom: 8 }}>
         <a href="/" style={{ color: '#fff', fontSize: 11, textDecoration: 'none' }}>← Home</a>
-        <h3 style={{ margin: '3px 0 0', fontSize: 14.5 }}>GOVIND MASTER LIVE SHOW, CHANNEL &amp; API VAULT</h3>
+        <h3 style={{ margin: '3px 0 0', fontSize: 14.5 }}>GOVIND MASTER COMMAND &amp; API VAULT</h3>
       </header>
-      <form onSubmit={saveAll} style={{ background: '#fff', border: '1.5px solid #1E3A8A', borderRadius: 12, padding: 11, fontSize: 11.5 }}>
-        <AdminVaultFields cfg={cfg} setCfg={setCfg} />
-        <button type="submit" style={{ width: '100%', padding: 10, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 13 }}>Save All Live Shows &amp; APIs →</button>
-      </form>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 4, marginBottom: 8 }}>
+        {[['VAULT', '⚙️ APIs/Shows'], ['PARTNER', '🤝 5-Pillars'], ['BANQ', '📷 QR/Banq'], ['LEGAL', '⚖️ Law/CRM']].map(([k, lbl]) => (
+          <button key={k} onClick={() => setAdminTab(k)} style={{ padding: '7px 3px', borderRadius: 8, border: 'none', fontWeight: 'bold', fontSize: 10, background: adminTab === k ? '#1E3A8A' : '#E2E8F0', color: adminTab === k ? '#fff' : '#0F172A' }}>{lbl}</button>
+        ))}
+      </div>
+
+      {adminTab === 'VAULT' && (
+        <form onSubmit={saveAll} style={{ background: '#fff', border: '1.5px solid #1E3A8A', borderRadius: 12, padding: 11, fontSize: 11.5 }}>
+          <AdminVaultFields cfg={cfg} setCfg={setCfg} />
+          <button type="submit" style={{ width: '100%', padding: 10, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 13 }}>Save All Live Shows &amp; APIs →</button>
+        </form>
+      )}
+
+      {adminTab === 'PARTNER' && (
+        <div style={{ background: '#fff', border: '1.5px solid #16A34A', borderRadius: 12, padding: 11, fontSize: 11.5, lineHeight: 1.6 }}>
+          <b style={{ fontSize: 13, color: '#14532D' }}>🤝 5-Pillar Partner &amp; 1-Pincode Dealership Control</b>
+          <div style={{ background: '#F0FDF4', padding: 8, borderRadius: 8, margin: '6px 0' }}>
+            <div><b>1. Vepari Shops (0% Comm):</b> ₹299 / ₹499 / ₹999 Monthly Recharge (Expired = Dimmed)</div>
+            <div><b>2. Delivery &amp; Ride:</b> ₹29/Day Pass + 100% KM Payout</div>
+            <div><b>3. GOVIND IT Partner:</b> GOV-IT Series (₹49 / ₹99 / ₹39)</div>
+            <div><b>4. Services:</b> Solar, Mechanics, RO, Mobile, Salon (₹29 Adv)</div>
+            <div><b>5. Dealership Rule:</b> Strict 1 Pincode = 1 GOVIND Branch (₹9,999 / ₹24,999 / ₹49,999)</div>
+          </div>
+          <div style={{ background: '#FEF3C7', padding: 8, borderRadius: 8, color: '#92400E' }}>
+            <b>⛽ Petrol Pump (₹1,999/mo):</b> Min 5L • PESO Jerry Can (Returnable ₹0 / Buy ₹249)
+          </div>
+        </div>
+      )}
+
+      {adminTab === 'BANQ' && (
+        <div style={{ background: '#fff', border: '1.5px solid #0284C7', borderRadius: 12, padding: 11, fontSize: 11.5 }}>
+          <b style={{ fontSize: 13, color: '#0369A1' }}>📷 Anti-Fake I-Card QR Registry &amp; Banq Control</b>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, marginTop: 7 }}>
+            <input placeholder="ID (e.g. GOV-BNK-002)" value={newQrId} onChange={(e) => setNewQrId(e.target.value)} style={inp} />
+            <input placeholder="Agent Full Name" value={newQrName} onChange={(e) => setNewQrName(e.target.value)} style={inp} />
+          </div>
+          <div style={{ display: 'flex', gap: 5, marginBottom: 8 }}>
+            <select value={newQrRole} onChange={(e) => setNewQrRole(e.target.value)} style={{ ...inp, marginBottom: 0 }}>
+              <option>Bank Cash Agent</option>
+              <option>Delivery Partner</option>
+              <option>IT Officer</option>
+            </select>
+            <button onClick={addQrAgent} style={{ padding: '0 12px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>+ Issue QR</button>
+          </div>
+          {qrList.map((a, idx) => (
+            <div key={a.id} style={{ padding: 7, borderRadius: 8, border: '1px solid #CBD5E1', marginBottom: 5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: a.active ? '#F0FDF4' : '#FEE2E2' }}>
+              <div><b>{a.id}</b> — {a.name}<br /><small>{a.role} ({a.city})</small></div>
+              <button onClick={() => setQrList(qrList.map((x, i) => i === idx ? { ...x, active: !x.active } : x))} style={{ padding: '4px 8px', borderRadius: 6, border: 'none', fontWeight: 'bold', fontSize: 10, background: a.active ? '#16A34A' : '#DC2626', color: '#fff' }}>{a.active ? '✅ ACTIVE' : '❌ BLOCKED'}</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {adminTab === 'LEGAL' && (
+        <div style={{ background: '#fff', border: '1.5px solid #6D28D9', borderRadius: 12, padding: 11, fontSize: 11.5, lineHeight: 1.6 }}>
+          <b style={{ fontSize: 13, color: '#4C1D95' }}>⚖️ Court Marriage Advocates &amp; Master CRM</b>
+          <div style={{ background: '#F5F3FF', padding: 8, borderRadius: 8, margin: '6px 0' }}>
+            <div><b>Court Marriage Slabs:</b> ₹499 (AI Kit) • ₹2,499 (Filing) • ₹7,499 (VIP Advocate)</div>
+            <div><b>Affidavit Rule:</b> Copy 1 English Mandatory + Copy 2 User Choice Language (All 36 States/UTs)</div>
+            <div><b>Bank Loan Partner Reg:</b> ₹499 + Custom Document Checklist Active</div>
+          </div>
+          <a href="/mart?mode=scan" style={{ display: 'block', padding: 9, background: '#0F172A', color: '#FACC15', textAlign: 'center', borderRadius: 8, textDecoration: 'none', fontWeight: 'bold' }}>📷 Open Live Camera QR Verifier →</a>
+        </div>
+      )}
     </main>
   );
 }
