@@ -16,14 +16,20 @@ const RASHIS = [
   ['मीन (Pisces)', 'मन प्रसन्न रहेगा, पुरानी चिंताएं दूर होंगी।', 'Happy mind; old worries fade and success follows.']
 ];
 
-const ADVOCATES = {
-  Gujarat: 'Adv. Rajesh Patel (GJ/1482 • Ahmedabad/Bhavnagar)',
-  Maharashtra: 'Adv. Sneha Deshmukh (MAH/3921 • Mumbai/Pune)',
-  Rajasthan: 'Adv. Vikram Rathore (RJ/2104 • Jaipur/Udaipur)',
-  Delhi: 'Adv. Amitabh Sharma (D/5519 • Tis Hazari/Saket)',
-  'Madhya Pradesh': 'Adv. Neha Tiwari (MP/1874 • Indore/Bhopal)',
-  'Uttar Pradesh': 'Adv. Alok Srivastava (UP/6410 • Lucknow/Noida)'
-};
+const ALL_STATES = [
+  'Gujarat', 'Maharashtra', 'Rajasthan', 'Delhi (NCT)', 'Uttar Pradesh', 'Madhya Pradesh',
+  'Bihar', 'Punjab', 'Haryana', 'West Bengal', 'Karnataka', 'Tamil Nadu', 'Telangana',
+  'Andhra Pradesh', 'Kerala', 'Odisha', 'Jharkhand', 'Chhattisgarh', 'Assam', 'Uttarakhand',
+  'Himachal Pradesh', 'Goa', 'Jammu & Kashmir', 'Chandigarh', 'Puducherry', 'Tripura',
+  'Meghalaya', 'Manipur', 'Nagaland', 'Mizoram', 'Arunachal Pradesh', 'Sikkim', 'Ladakh',
+  'Dadra & Nagar Haveli and Daman & Diu', 'Andaman & Nicobar Islands', 'Lakshadweep'
+];
+
+const ALL_LANGS = [
+  'ગુજરાતી (Gujarati)', 'हिंदी (Hindi)', 'मराठी (Marathi)', 'ਪੰਜਾਬੀ (Punjabi)',
+  'বাংলা (Bengali)', 'தமிழ் (Tamil)', 'తెలుగు (Telugu)', 'ಕನ್ನಡ (Kannada)',
+  'മലയാളം (Malayalam)', 'ଓଡ଼ିଆ (Odia)', 'اردو (Urdu)', 'Only English'
+];
 
 export default function AstroApnaGovindPage() {
   const [lang, setLang] = useState('HI');
@@ -42,9 +48,10 @@ export default function AstroApnaGovindPage() {
   const [brideName, setBrideName] = useState('');
   const [brideAge, setBrideAge] = useState('');
   const [mrgState, setMrgState] = useState('Gujarat');
-  const [affLang, setAffLang] = useState('Gujarati');
+  const [affLang, setAffLang] = useState('ગુજરાતી (Gujarati)');
   const [mrgPlan, setMrgPlan] = useState('2499');
   const [mrgRes, setMrgRes] = useState(null);
+
   function askLoveGuru() {
     if (!chatMsg.trim()) return;
     const q = chatMsg.trim();
@@ -64,7 +71,6 @@ export default function AstroApnaGovindPage() {
     setChatLog([...chatLog, { from: 'YOU', text: q }, { from: 'GURU', text: reply }]);
     setChatMsg('');
   }
-
   function makeKundli() {
     if (!bName.trim()) { alert('Please enter Full Name!'); return; }
     const idx = (bName.length + (gName ? gName.length : 5)) % 12;
@@ -80,8 +86,8 @@ export default function AstroApnaGovindPage() {
     }
     setMrgRes({
       id: 'GOV-MRG-' + Date.now().toString().slice(-6),
-      adv: ADVOCATES[mrgState] || 'Adv. Senior Panel (GOVIND Legal Cell)',
-      langCopy: 'English (Mandatory) + ' + affLang,
+      adv: 'GOVIND Verified State Advocate (' + mrgState + ' Bar Council)',
+      langCopy: affLang === 'Only English' ? 'Only English Official Copy' : 'English (Mandatory) + ' + affLang,
       fee: '₹' + mrgPlan
     });
   }
@@ -99,10 +105,20 @@ export default function AstroApnaGovindPage() {
           </div>
         </div>
         <b style={{ fontSize: 15.5, color: '#FACC15' }}>🕉️ ASTRO APNA GOVIND</b><br />
-        <small style={{ fontSize: 10.5, color: '#FDE68A' }}>1st Chat FREE • Live Kundli • Panchang • Legal Court Marriage</small>
+        <small style={{ fontSize: 10.5, color: '#FDE68A' }}>1st Chat FREE • Live Kundli • Panchang • All-India Court Marriage</small>
       </div>
 
       <div style={{ padding: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginBottom: 9 }}>
+          {[['Acharya Dev', 'Vedic • 14 Yr'], ['Guru Maa Meera', 'Love & Breakup'], ['Pandit Raghav', 'Kundli & Law']].map(([n, s]) => (
+            <div key={n} onClick={() => setTab('LOVE')} style={{ background: '#fff', border: '1px solid #FDE68A', borderRadius: 10, padding: 7, textAlign: 'center', cursor: 'pointer' }}>
+              <b style={{ fontSize: 10.5, color: '#4C1D95' }}>{n}</b><br />
+              <small style={{ fontSize: 9, color: '#6B7280' }}>{s}</small><br />
+              <span style={{ display: 'inline-block', marginTop: 3, background: '#DCFCE7', color: '#166534', fontSize: 9, fontWeight: 'bold', padding: '1px 6px', borderRadius: 6 }}>🟢 LIVE FREE</span>
+            </div>
+          ))}
+        </div>
+
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 5, marginBottom: 10 }}>
           {[['LOVE', '💖 Love Guru'], ['KUNDLI', '📜 Kundli'], ['PANCHANG', '🌞 Panchang'], ['COURT', '⚖️ Court Mrg']].map(([k, lbl]) => (
             <button key={k} onClick={() => setTab(k)} style={{ padding: '8px 4px', borderRadius: 9, border: 'none', fontWeight: 'bold', fontSize: 10.5, background: tab === k ? '#6D28D9' : '#EDE9FE', color: tab === k ? '#fff' : '#4C1D95' }}>{lbl}</button>
@@ -111,7 +127,7 @@ export default function AstroApnaGovindPage() {
         {tab === 'LOVE' && (
           <div style={{ background: '#fff', borderRadius: 12, padding: 11, border: '1px solid #DDD6FE' }}>
             <b style={{ fontSize: 13, color: '#6D28D9' }}>💖 {lang === 'HI' ? 'फ्री AI लव और लाइफ गुरु' : 'Free AI Love & Life Guru'}</b>
-            <div style={{ maxHeight: 210, overflowY: 'auto', margin: '8px 0', padding: 8, background: '#FAF5FF', borderRadius: 9 }}>
+            <div style={{ maxHeight: 200, overflowY: 'auto', margin: '8px 0', padding: 8, background: '#FAF5FF', borderRadius: 9 }}>
               {chatLog.map((m, i) => (
                 <div key={i} style={{ marginBottom: 7, textAlign: m.from === 'YOU' ? 'right' : 'left' }}>
                   <span style={{ display: 'inline-block', padding: '7px 10px', borderRadius: 10, fontSize: 11.5, background: m.from === 'YOU' ? '#6D28D9' : '#fff', color: m.from === 'YOU' ? '#fff' : '#1E1B4B', border: '1px solid #E9D5FF' }}>{m.text}</span>
@@ -145,7 +161,7 @@ export default function AstroApnaGovindPage() {
 
         {tab === 'PANCHANG' && (
           <div style={{ background: '#fff', borderRadius: 12, padding: 11, border: '1px solid #DDD6FE' }}>
-            <b style={{ fontSize: 13, color: '#7C2D12' }}>🌞 आज का पंचांग व 12 राशिफल</b>
+            <b style={{ fontSize: 13, color: '#7C2D12' }}>🌞 आज का पंचांग व सभी 12 राशियाँ</b>
             <div style={{ background: '#FFFBEB', padding: 8, borderRadius: 9, margin: '7px 0', fontSize: 11.5 }}>
               <b>अभिजीत मुहूर्त:</b> 12:08 PM - 12:52 PM • <b>राहुकाल:</b> 07:30 AM - 09:00 AM
             </div>
@@ -159,7 +175,7 @@ export default function AstroApnaGovindPage() {
 
         {tab === 'COURT' && (
           <div style={{ background: '#fff', borderRadius: 12, padding: 12, border: '1px solid #CBD5E1' }}>
-            <b style={{ fontSize: 13.5, color: '#1E3A8A' }}>⚖️ Legal Court Marriage (Special Marriage Act)</b>
+            <b style={{ fontSize: 13.5, color: '#1E3A8A' }}>⚖️ All-India Legal Court Marriage (Special Marriage Act)</b>
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 6, marginTop: 7 }}>
               <input placeholder="Groom Name (लड़का)" value={groomName} onChange={(e) => setGroomName(e.target.value)} style={inp} />
               <input type="number" placeholder="Age 21+" value={groomAge} onChange={(e) => setGroomAge(e.target.value)} style={inp} />
@@ -169,13 +185,10 @@ export default function AstroApnaGovindPage() {
               <input type="number" placeholder="Age 18+" value={brideAge} onChange={(e) => setBrideAge(e.target.value)} style={inp} />
             </div>
             <select value={mrgState} onChange={(e) => setMrgState(e.target.value)} style={inp}>
-              {Object.keys(ADVOCATES).map((st) => <option key={st} value={st}>State: {st} (Auto-Assign Advocate)</option>)}
+              {ALL_STATES.map((st) => <option key={st} value={st}>State/UT: {st} (Auto-Assign Advocate)</option>)}
             </select>
             <select value={affLang} onChange={(e) => setAffLang(e.target.value)} style={inp}>
-              <option value="Gujarati">Affidavit: English + ગુજરાતી</option>
-              <option value="Hindi">Affidavit: English + हिंदी</option>
-              <option value="Marathi">Affidavit: English + मराठी</option>
-              <option value="Only English">Affidavit: Only English</option>
+              {ALL_LANGS.map((lg) => <option key={lg} value={lg}>Affidavit Copy 2: {lg} (+ English Mandatory)</option>)}
             </select>
             <select value={mrgPlan} onChange={(e) => setMrgPlan(e.target.value)} style={inp}>
               <option value="499">₹499 — AI Self-Apply Kit</option>
