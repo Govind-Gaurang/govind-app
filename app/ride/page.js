@@ -3,31 +3,35 @@ import { useState, useEffect } from 'react';
 import { FLEET, FleetAndPartnerBanner, GovindMainFooter } from '../../components/RideFleetAndFooter';
 import { LaundryPanel, TiffinPanel } from '../../components/LaundryAndTiffinTabs';
 
-const LOCAL_PLACES = [
-  { name: 'Bhavnagar Bus Station', area: 'Panwadi, Bhavnagar, Gujarat', km: 3 },
-  { name: 'Bhavnagar Terminus (Para Railway)', area: 'Station Road, Bhavnagar, Gujarat', km: 4 },
-  { name: 'Himalaya Mall', area: 'Iscon Mega City, Bhavnagar, Gujarat', km: 2 },
-  { name: 'Sanskar Mandal', area: 'Sardar Nagar, Bhavnagar, Gujarat', km: 2 },
-  { name: 'Gangajaliya Talav', area: 'Motibagh Road, Darbargadh, Bhavnagar', km: 3 },
-  { name: 'Top 3 Circle', area: 'Adhewada Road, Bhavnagar, Gujarat', km: 4 },
-  { name: 'Vidhyanagar', area: 'Sardar Nagar Road, Bhavnagar, Gujarat', km: 2 },
-  { name: 'Rangoli Park Hotel & Resort', area: 'National Highway, Vartej, Gujarat', km: 9 },
-  { name: 'Bank of Baroda Main Branch', area: 'Panwadi, Bhavnagar, Gujarat', km: 3 },
-  { name: 'Axis Bank - Lokhand Bazar', area: 'Darbargadh, Bhavnagar, Gujarat', km: 3 },
-  { name: 'Bhavnagar Airport', area: 'Subhashnagar, Bhavnagar, Gujarat', km: 6 },
-  { name: 'Nilambaug Palace', area: 'Nilambaug Circle, Bhavnagar, Gujarat', km: 2 }
+const QUICK_INDIA = [
+  { name: 'Bhavnagar Bus Station', area: 'Panwadi, Bhavnagar, Gujarat', lat: 21.7719, lon: 72.1519 },
+  { name: 'Himalaya Mall', area: 'Iscon Mega City, Bhavnagar, Gujarat', lat: 21.7512, lon: 72.1416 },
+  { name: 'Gita Mandir Bus Stand', area: 'Ahmedabad, Gujarat, India', lat: 23.0125, lon: 72.5912 },
+  { name: 'Kalupur Railway Station', area: 'Ahmedabad, Gujarat, India', lat: 23.0268, lon: 72.6011 },
+  { name: 'Surat Railway Station', area: 'Surat, Gujarat, India', lat: 21.2049, lon: 72.8411 },
+  { name: 'Rajkot Trikon Baug', area: 'Rajkot, Gujarat, India', lat: 22.2973, lon: 70.7995 }
 ];
+
+function calcRoadKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return Math.max(2, Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 1.18));
+}
 
 export default function RideApnaGovindPage() {
   const [bottomTab, setBottomTab] = useState('RIDE');
   const [sel, setSel] = useState(FLEET[0]);
-  const [fuelType, setFuelType] = useState('Petrol (5L PESO Safe Can - ₹475)');
+  const [fuelType, setFuelType] = useState('Petrol (5L PESO Returnable Can - ₹475)');
   const [pickup, setPickup] = useState('Bhagwati Shopping Centre, Sardar Nagar, Bhavnagar');
+  const [pickCoord, setPickCoord] = useState({ lat: 21.7565, lon: 72.1445 });
   const [drop, setDrop] = useState('');
   const [extraStop, setExtraStop] = useState('');
   const [showStop, setShowStop] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
+  const [searching, setSearching] = useState(false);
   const [km, setKm] = useState(3);
   const [activeRide, setActiveRide] = useState(null);
 
@@ -36,31 +40,44 @@ export default function RideApnaGovindPage() {
   }, []);
 
   useEffect(() => {
-    const q = drop.trim();
-    if (q.length < 2) { setSuggestions([]); return; }
-    const localHits = LOCAL_PLACES.filter((p) => `${p.name} ${p.area}`.toLowerCase().includes(q.toLowerCase()));
-    setSuggestions(localHits);
+    const raw = drop.trim();
+    if (raw.length < 2) { setSuggestions([]); return; }
+    const fixedQ = raw.replace(/ahemdabad/gi, 'Ahmedabad').replace(/ahmdabad/gi, 'Ahmedabad');
+    const quickHits = QUICK_INDIA
+      .filter((p) => `${p.name} ${p.area}`.toLowerCase().includes(fixedQ.toLowerCase()))
+      .map((p) => ({ ...p, km: calcRoadKm(pickCoord.lat, pickCoord.lon, p.lat, p.lon) }));
+    setSuggestions(quickHits);
+    setSearching(true);
     const t = setTimeout(async () => {
       try {
-        const res = await fetch('https://openstreetmap.org' + encodeURIComponent(q));
+        const res = await fetch('https://komoot.io' + encodeURIComponent(fixedQ + ' India') + '&limit=6&lat=' + pickCoord.lat + '&lon=' + pickCoord.lon);
         const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-          const liveHits = data.map((d, idx) => ({ name: d.display_name.split(',')[0], area: d.display_name, km: 3 + idx * 2 }));
-          setSuggestions([...localHits, ...liveHits].slice(0, 6));
+        if (data && Array.isArray(data.features)) {
+          const liveHits = data.features.map((f) => {
+            const pr = f.properties || {};
+            const [lon, lat] = f.geometry.coordinates;
+            const title = pr.name || pr.street || pr.city || fixedQ;
+            const sub = [pr.street, pr.district, pr.city, pr.state, pr.postcode].filter(Boolean).join(', ');
+            return { name: title, area: sub || 'India', lat, lon, km: calcRoadKm(pickCoord.lat, pickCoord.lon, lat, lon) };
+          });
+          setSuggestions([...quickHits, ...liveHits].slice(0, 7));
         }
       } catch {}
-    }, 300);
+      setSearching(false);
+    }, 250);
     return () => clearTimeout(t);
-  }, [drop]);
+  }, [drop, pickCoord]);
   function detectExactStreet() {
-    setPickup('Detecting live GPS...');
+    setPickup('Detecting All-India Live GPS...');
     if (!navigator.geolocation) return setPickup('Sardar Nagar, Bhavnagar 364001');
     navigator.geolocation.getCurrentPosition(
       async (p) => {
+        const { latitude, longitude } = p.coords;
+        setPickCoord({ lat: latitude, lon: longitude });
         try {
-          const d = await (await fetch('https://bigdatacloud.net' + p.coords.latitude + '&longitude=' + p.coords.longitude + '&localityLanguage=en')).json();
-          setPickup([d.locality, d.city, d.postcode].filter(Boolean).join(', ') || 'Bhavnagar 364001');
-        } catch { setPickup('GPS: ' + p.coords.latitude.toFixed(4) + ', ' + p.coords.longitude.toFixed(4)); }
+          const d = await (await fetch('https://bigdatacloud.net' + latitude + '&longitude=' + longitude + '&localityLanguage=en')).json();
+          setPickup([d.locality, d.city, d.principalSubdivision, d.postcode].filter(Boolean).join(', ') || 'Live GPS Active');
+        } catch { setPickup('GPS: ' + latitude.toFixed(4) + ', ' + longitude.toFixed(4)); }
       },
       () => setPickup('Sardar Nagar, Bhavnagar 364001'),
       { enableHighAccuracy: true, timeout: 6000 }
@@ -86,13 +103,15 @@ export default function RideApnaGovindPage() {
   }
 
   const isFuelLpg = sel[0] === 'FUEL_LPG';
+  const isIntercity = km >= 50;
   const stopExtra = showStop && extraStop.trim() ? 15 : 0;
-  const fare = isFuelLpg ? (fuelType.includes('865') ? 865 : 475) : Math.round(sel[4] + Math.max(0, km - 2) * sel[5] + stopExtra);
+  const fare = isFuelLpg ? (fuelType.includes('865') ? 865 : 475) : (isIntercity ? Math.round(km * (sel[0] === 'BIKE' ? 4.1 : 9.5) + stopExtra) : Math.round(sel[4] + Math.max(0, km - 2) * sel[5] + stopExtra));
 
   function bookNow() {
     const finalDrop = isFuelLpg ? fuelType : drop.trim();
     if (!pickup.trim() || !finalDrop) return alert('Confirm Pickup & Drop Location!');
-    const b = { id: 'GOV' + Date.now().toString().slice(-5), vehicle: isFuelLpg ? fuelType : sel[1] + ' ' + sel[2], pickup, drop: finalDrop + (extraStop ? ' (via ' + extraStop + ')' : ''), km, total: fare, otp: String(Math.floor(1000 + Math.random() * 9000)), status: 'Captain Assigned' };
+    const vTitle = isFuelLpg ? fuelType : (sel[1] + ' ' + sel[2] + (isIntercity ? ' - Intercity' : ''));
+    const b = { id: 'GOV' + Date.now().toString().slice(-5), vehicle: vTitle, pickup, drop: finalDrop + (extraStop ? ' (via ' + extraStop + ')' : ''), km, total: fare, otp: String(Math.floor(1000 + Math.random() * 9000)), status: 'Captain Assigned' };
     setActiveRide(b);
     localStorage.setItem('govind_active_ride', JSON.stringify(b));
   }
@@ -108,14 +127,14 @@ export default function RideApnaGovindPage() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <div style={{ width: 38, height: 38, borderRadius: 10, background: '#111', color: '#FACC15', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '900', fontSize: 20 }}>G</div>
-          <div><b style={{ fontSize: 15 }}>⚡ RIDE APNA GOVIND</b><br /><small style={{ fontSize: 10.5, color: '#1E293B' }}>Bike • Petrol/Diesel (Min 5L) • Auto • Laundry • Home Tiffin</small></div>
+          <div><b style={{ fontSize: 15 }}>⚡ RIDE APNA GOVIND (ALL-INDIA)</b><br /><small style={{ fontSize: 10.5, color: '#1E293B' }}>Local &amp; Intercity Bike • Petrol/Diesel (Min 5L) • Auto • Tiffin</small></div>
         </div>
       </div>
 
       <div style={{ padding: 11 }}>
         <div style={{ background: '#fff', borderRadius: 14, padding: 10, border: '1px solid #E2E8F0', marginBottom: 9 }}>
           <div style={{ display: 'flex', gap: 5 }}>
-            <input value={pickup} onChange={(e) => setPickup(e.target.value)} placeholder="🟢 Pickup Location *" style={{ ...inp, marginBottom: 0, flex: 1, background: '#F0FDF4', borderColor: '#86EFAC', fontWeight: '600' }} />
+            <input value={pickup} onChange={(e) => setPickup(e.target.value)} placeholder="🟢 Pickup Location (Any City in India) *" style={{ ...inp, marginBottom: 0, flex: 1, background: '#F0FDF4', borderColor: '#86EFAC', fontWeight: '600' }} />
             <button onClick={detectExactStreet} style={{ padding: '0 10px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 10, fontSize: 11, fontWeight: 'bold' }}>📍 GPS</button>
           </div>
         </div>
@@ -128,16 +147,18 @@ export default function RideApnaGovindPage() {
             {!isFuelLpg ? (
               <div style={{ background: '#fff', borderRadius: 14, padding: 10, border: '1px solid #E2E8F0', marginBottom: 9 }}>
                 <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
-                  <input value={drop} onChange={(e) => setDrop(e.target.value)} placeholder="🔍 Where are you going? (Type 2 letters...)" style={{ ...inp, marginBottom: 0, flex: 1, border: '1.5px solid #111' }} />
+                  <input value={drop} onChange={(e) => setDrop(e.target.value)} placeholder="🔍 Where are you going? (Any City/Area in India...)" style={{ ...inp, marginBottom: 0, flex: 1, border: '1.5px solid #111' }} />
                   <button type="button" onClick={startVoiceSearch} style={{ padding: '0 11px', background: '#FACC15', color: '#111', border: '1.5px solid #111', borderRadius: 10, fontWeight: 'bold', fontSize: 11 }}>🎤 बोलें</button>
                 </div>
+
+                {searching && <div style={{ fontSize: 10.5, color: '#2563EB', marginBottom: 5 }}>🔍 Searching All-India locations...</div>}
 
                 {suggestions.length > 0 && (
                   <div style={{ border: '1px solid #CBD5E1', borderRadius: 10, marginBottom: 7, overflow: 'hidden', background: '#fff' }}>
                     {suggestions.map((sg, idx) => (
-                      <div key={idx} onClick={() => { setDrop(sg.name + ', ' + sg.area); setKm(sg.km); setSuggestions([]); }} style={{ padding: '8px 10px', borderBottom: '1px solid #F1F5F9', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <div><b style={{ fontSize: 12 }}>{sg.name}</b><br /><small style={{ color: '#64748B', fontSize: 10 }}>{sg.area}</small></div>
-                        <span style={{ fontSize: 10, fontWeight: 'bold', color: '#16A34A' }}>{sg.km} km</span>
+                      <div key={idx} onClick={() => { setDrop(sg.name + ', ' + sg.area); setKm(sg.km); setSuggestions([]); setShowMap(true); }} style={{ padding: '8px 10px', borderBottom: '1px solid #F1F5F9', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ flex: 1, paddingRight: 6 }}><b style={{ fontSize: 12 }}>{sg.name}</b><br /><small style={{ color: '#64748B', fontSize: 10 }}>{sg.area}</small></div>
+                        <span style={{ fontSize: 10.5, fontWeight: 'bold', color: '#16A34A', whiteSpace: 'nowrap' }}>{sg.km} km</span>
                       </div>
                     ))}
                   </div>
@@ -151,16 +172,19 @@ export default function RideApnaGovindPage() {
                 {showStop && <input value={extraStop} onChange={(e) => setExtraStop(e.target.value)} placeholder="➕ Enter Extra Stop Location (+₹15)" style={inp} />}
 
                 {showMap && (
-                  <iframe title="Live Route Map" src={'https://google.com' + encodeURIComponent(drop || pickup || 'Bhavnagar') + '&output=embed'} style={{ width: '100%', height: 170, border: '1px solid #CBD5E1', borderRadius: 10, marginBottom: 7 }} />
+                  <iframe title="Live Route Map" src={'https://google.com' + encodeURIComponent(pickup) + '&daddr=' + encodeURIComponent(drop || pickup) + '&output=embed'} style={{ width: '100%', height: 185, border: '1px solid #CBD5E1', borderRadius: 10, marginBottom: 7 }} />
                 )}
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
-                  {LOCAL_PLACES.slice(0, 6).map((pl) => (
-                    <div key={pl.name} onClick={() => { setDrop(pl.name + ', ' + pl.area); setKm(pl.km); }} style={{ padding: 6, background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 9, textAlign: 'center', cursor: 'pointer' }}>
-                      <b style={{ fontSize: 10 }}>{pl.name}</b><br />
-                      <small style={{ fontSize: 8.5, color: '#64748B' }}>{pl.km} km</small>
-                    </div>
-                  ))}
+                  {QUICK_INDIA.map((pl) => {
+                    const dKm = calcRoadKm(pickCoord.lat, pickCoord.lon, pl.lat, pl.lon);
+                    return (
+                      <div key={pl.name} onClick={() => { setDrop(pl.name + ', ' + pl.area); setKm(dKm); setShowMap(true); }} style={{ padding: 6, background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 9, textAlign: 'center', cursor: 'pointer' }}>
+                        <b style={{ fontSize: 10 }}>{pl.name}</b><br />
+                        <small style={{ fontSize: 8.5, color: '#16A34A', fontWeight: 'bold' }}>{dKm} km</small>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             ) : (
@@ -173,12 +197,12 @@ export default function RideApnaGovindPage() {
             )}
 
             <FleetAndPartnerBanner sel={sel} setSel={setSel} km={km} />
-            <button onClick={bookNow} style={{ marginTop: 9, width: '100%', padding: 13, background: '#FACC15', color: '#111', border: 'none', borderRadius: 12, fontWeight: '900', fontSize: 14 }}>⚡ Book {sel[2]} (₹{fare}) →</button>
+            <button onClick={bookNow} style={{ marginTop: 9, width: '100%', padding: 13, background: '#FACC15', color: '#111', border: 'none', borderRadius: 12, fontWeight: '900', fontSize: 14 }}>⚡ Book {sel[2]}{isIntercity ? ' - Intercity' : ''} ({km} km • ₹{fare}) →</button>
 
             {activeRide && (
               <div style={{ marginTop: 10, background: '#fff', border: '1.5px solid #16A34A', borderRadius: 12, padding: 11 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div><b>{activeRide.vehicle} • ₹{activeRide.total}</b><br /><small style={{ color: '#16A34A', fontWeight: 'bold' }}>PIN: {activeRide.otp} • {activeRide.status}</small></div>
+                  <div><b>{activeRide.vehicle} • ₹{activeRide.total}</b><br /><small style={{ color: '#16A34A', fontWeight: 'bold' }}>{activeRide.km} km • PIN: {activeRide.otp} • {activeRide.status}</small></div>
                   <img src={qrUrl} alt="Pay QR" style={{ width: 64, height: 64, borderRadius: 8 }} />
                 </div>
                 <button onClick={() => { setActiveRide(null); localStorage.removeItem('govind_active_ride'); }} style={{ marginTop: 6, width: '100%', padding: 7, background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: 8, fontSize: 11, fontWeight: 'bold' }}>Complete / Cancel Ride</button>
