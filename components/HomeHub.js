@@ -21,6 +21,12 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, 
   return (
     <section style={{ padding: '7px 10px 65px', fontSize: 12 }}>
       <style>{`@keyframes bankRtl { 0% { transform: translateX(30%); } 100% { transform: translateX(-100%); } }`}</style>
+
+      <div style={{ display: 'flex', gap: 5, marginBottom: 6 }}>
+        <a href="/mart?mode=scan" style={{ flex: 1, padding: '7px 6px', background: '#0F172A', color: '#FACC15', border: '1.5px solid #FACC15', borderRadius: 9, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold', fontSize: 10.5 }}>📷 Scan Agent / Delivery QR</a>
+        <a href="/mart?mode=bazar" style={{ padding: '7px 9px', background: '#16A34A', color: '#fff', borderRadius: 9, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold', fontSize: 10.5 }}>🛍️ चलो बाज़ार चलते हैं!</a>
+      </div>
+
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
         <b style={{ fontSize: 11.5 }}>Services (🛡️ MRP &amp; ≤15% Cap)</b>
         <span onClick={onAllCats} style={{ color: '#1E3A8A', fontWeight: 'bold', cursor: 'pointer', fontSize: 11 }}>All ({fCats.length}) →</span>
@@ -35,7 +41,7 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, 
         ))}
       </div>
 
-      <input placeholder="🔍 Search Your Service (Salon, Mechanic, Plumber, 105+...)" value={svcQ} onChange={(e) => setSvcQ(e.target.value)} style={{ width: '100%', padding: '5px 9px', marginBottom: 6, borderRadius: 8, border: '1px solid #94A3B8', fontSize: 10.5, background: '#fff', boxSizing: 'border-box' }} />
+      <input placeholder="🔍 Search Your Service (Men Clothes, Salon, Mechanic, 105+...)" value={svcQ} onChange={(e) => setSvcQ(e.target.value)} style={{ width: '100%', padding: '5px 9px', marginBottom: 6, borderRadius: 8, border: '1px solid #94A3B8', fontSize: 10.5, background: '#fff', boxSizing: 'border-box' }} />
 
       {svcQ.trim() && (
         <div style={{ background: '#EFF6FF', border: '1px solid #93C5FD', borderRadius: 9, padding: 6, marginBottom: 6 }}>
@@ -44,14 +50,14 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, 
             <span onClick={() => setSvcQ('')} style={{ fontSize: 9.5, cursor: 'pointer', color: '#DC2626', fontWeight: 'bold' }}>✕ Close</span>
           </div>
           {matchedServices.length === 0 ? (
-            <small style={{ color: '#475569', fontSize: 10 }}>No service matched. Tap &quot;All →&quot; above to view all {fCats.length} services.</small>
+            <a href={'/mart?cat=' + encodeURIComponent(svcQ.trim())} style={{ display: 'block', padding: 6, background: '#2563EB', color: '#fff', borderRadius: 7, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold', fontSize: 10.5 }}>🔍 View Only &quot;{svcQ.trim()}&quot; in {areaLabel || 'Your City'} →</a>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
               {matchedServices.slice(0, 9).map((s) => (
-                <div key={s.id} onClick={() => { setCat(s.name_en); setSvcQ(''); }} style={{ background: '#fff', border: '1px solid #BFDBFE', borderRadius: 7, padding: 5, textAlign: 'center', cursor: 'pointer' }}>
+                <a key={s.id} href={'/mart?cat=' + encodeURIComponent(s.name_en)} style={{ background: '#fff', border: '1px solid #BFDBFE', borderRadius: 7, padding: 5, textAlign: 'center', textDecoration: 'none', color: '#0F172A' }}>
                   <span style={{ fontSize: 15 }}>{s.icon || '🛠️'}</span><br />
                   <b style={{ fontSize: 9 }}>{s.name_en}</b>
-                </div>
+                </a>
               ))}
             </div>
           )}
@@ -61,10 +67,10 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, 
       {cat ? (
         <div style={{ background: '#F0FDF4', border: '1.5px solid #16A34A', borderRadius: 10, padding: 7, marginBottom: 6 }}>
           <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 0 5px' }}>
-            <b style={{ color: '#14532D', fontSize: 11 }}>⚡ {cat} in {areaLabel || 'Your City'} (Nearest First)</b>
+            <b style={{ color: '#14532D', fontSize: 11 }}>⚡ Only {cat} in {areaLabel || 'Your City'} (Nearest First)</b>
             <span onClick={() => setCat('')} style={{ fontSize: 9.5, background: '#fff', padding: '1px 6px', borderRadius: 5, border: '1px solid #86EFAC', cursor: 'pointer' }}>✕ Clear</span>
           </p>
-          <a href="/mart" style={{ display: 'block', padding: 7, background: '#16A34A', color: '#fff', borderRadius: 7, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold', fontSize: 11 }}>🚀 Book / Order {cat} Now (15-Min Local) →</a>
+          <a href={'/mart?cat=' + encodeURIComponent(cat)} style={{ display: 'block', padding: 7, background: '#16A34A', color: '#fff', borderRadius: 7, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold', fontSize: 11 }}>🚀 Open Only {cat} (15-Min Local) →</a>
         </div>
       ) : null}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff', border: '1px dashed #94A3B8', borderRadius: 9, padding: '5px 8px', marginBottom: 6 }}>
@@ -81,7 +87,7 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, 
         <a href="/ride" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#FACC15', color: '#111', padding: '6px 9px', borderRadius: 10, textDecoration: 'none', marginBottom: 6, border: '1.5px solid #111' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
             <GovindLogo size={24} />
-            <div><b style={{ fontSize: 11 }}>🛵 RIDE APNA GOVIND — Bike • Fuel/LPG • Auto</b><br /><small style={{ fontSize: 9 }}>0% Commission Pass • Laundry &amp; Home Tiffin →</small></div>
+            <div><b style={{ fontSize: 11 }}>🛵 RIDE APNA GOVIND — Bike • Fuel/LPG • Auto</b><br /><small style={{ fontSize: 9 }}>0% Commission • Laundry &amp; Home Tiffin →</small></div>
           </div>
           <span style={{ fontSize: 19 }}>🛵</span>
         </a>
