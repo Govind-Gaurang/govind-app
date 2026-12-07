@@ -42,29 +42,30 @@ export default function RideApnaGovindPage() {
   useEffect(() => {
     const raw = drop.trim();
     if (raw.length < 2) { setSuggestions([]); return; }
-    const fixedQ = raw.replace(/ahemdabad/gi, 'Ahmedabad').replace(/ahmdabad/gi, 'Ahmedabad');
-    const quickHits = QUICK_INDIA
-      .filter((p) => `${p.name} ${p.area}`.toLowerCase().includes(fixedQ.toLowerCase()))
-      .map((p) => ({ ...p, km: calcRoadKm(pickCoord.lat, pickCoord.lon, p.lat, p.lon) }));
-    setSuggestions(quickHits);
+    const cleaned = raw.replace(/ahe[mn]dabad|ahmdabad|amdavad/gi, 'Ahmedabad').replace(/bhavanagar/gi, 'Bhavnagar');
+    const firstWord = cleaned.split(/\s+/)[0];
     setSearching(true);
     const t = setTimeout(async () => {
       try {
-        const res = await fetch('https://komoot.io' + encodeURIComponent(fixedQ + ' India') + '&limit=6&lat=' + pickCoord.lat + '&lon=' + pickCoord.lon);
-        const data = await res.json();
-        if (data && Array.isArray(data.features)) {
-          const liveHits = data.features.map((f) => {
-            const pr = f.properties || {};
-            const [lon, lat] = f.geometry.coordinates;
-            const title = pr.name || pr.street || pr.city || fixedQ;
-            const sub = [pr.street, pr.district, pr.city, pr.state, pr.postcode].filter(Boolean).join(', ');
-            return { name: title, area: sub || 'India', lat, lon, km: calcRoadKm(pickCoord.lat, pickCoord.lon, lat, lon) };
-          });
-          setSuggestions([...quickHits, ...liveHits].slice(0, 7));
+        let res = await fetch('https://komoot.io' + encodeURIComponent(cleaned) + '&limit=6&lat=' + pickCoord.lat + '&lon=' + pickCoord.lon);
+        let data = await res.json();
+        let list = (data && Array.isArray(data.features)) ? data.features : [];
+        if (list.length === 0 && firstWord.length >= 2) {
+          res = await fetch('https://komoot.io' + encodeURIComponent(firstWord) + '&limit=6&lat=' + pickCoord.lat + '&lon=' + pickCoord.lon);
+          data = await res.json();
+          list = (data && Array.isArray(data.features)) ? data.features : [];
         }
+        const liveHits = list.map((f) => {
+          const pr = f.properties || {};
+          const [lon, lat] = f.geometry.coordinates;
+          const title = pr.name || pr.street || pr.locality || pr.city || cleaned;
+          const sub = [pr.street, pr.locality, pr.district, pr.city, pr.state, pr.postcode].filter(Boolean).join(', ');
+          return { name: title, area: sub || 'India', lat, lon, km: calcRoadKm(pickCoord.lat, pickCoord.lon, lat, lon) };
+        });
+        setSuggestions(liveHits.slice(0, 7));
       } catch {}
       setSearching(false);
-    }, 250);
+    }, 220);
     return () => clearTimeout(t);
   }, [drop, pickCoord]);
   function detectExactStreet() {
@@ -103,11 +104,13 @@ export default function RideApnaGovindPage() {
   }
 
   const isFuelLpg = sel[0] === 'FUEL_LPG';
-  const isIntercity = km >= 50;
+  const tooFar = !isFuelLpg && km > 250;
+  const isIntercity = km >= 50 && km <= 250;
   const stopExtra = showStop && extraStop.trim() ? 15 : 0;
   const fare = isFuelLpg ? (fuelType.includes('865') ? 865 : 475) : (isIntercity ? Math.round(km * (sel[0] === 'BIKE' ? 4.1 : 9.5) + stopExtra) : Math.round(sel[4] + Math.max(0, km - 2) * sel[5] + stopExtra));
 
   function bookNow() {
+    if (tooFar) return;
     const finalDrop = isFuelLpg ? fuelType : drop.trim();
     if (!pickup.trim() || !finalDrop) return alert('Confirm Pickup & Drop Location!');
     const vTitle = isFuelLpg ? fuelType : (sel[1] + ' ' + sel[2] + (isIntercity ? ' - Intercity' : ''));
@@ -127,7 +130,7 @@ export default function RideApnaGovindPage() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <div style={{ width: 38, height: 38, borderRadius: 10, background: '#111', color: '#FACC15', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '900', fontSize: 20 }}>G</div>
-          <div><b style={{ fontSize: 15 }}>⚡ RIDE APNA GOVIND (ALL-INDIA)</b><br /><small style={{ fontSize: 10.5, color: '#1E293B' }}>Local &amp; Intercity Bike • Petrol/Diesel (Min 5L) • Auto • Tiffin</small></div>
+          <div><b style={{ fontSize: 15 }}>⚡ RIDE APNA GOVIND (ALL-INDIA)</b><br /><small style={{ fontSize: 10.5, color: '#1E293B' }}>Local &amp; Intercity (Up to 250 km) • Petrol/Diesel (5L) • Auto</small></div>
         </div>
       </div>
 
@@ -147,7 +150,7 @@ export default function RideApnaGovindPage() {
             {!isFuelLpg ? (
               <div style={{ background: '#fff', borderRadius: 14, padding: 10, border: '1px solid #E2E8F0', marginBottom: 9 }}>
                 <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
-                  <input value={drop} onChange={(e) => setDrop(e.target.value)} placeholder="🔍 Where are you going? (Any City/Area in India...)" style={{ ...inp, marginBottom: 0, flex: 1, border: '1.5px solid #111' }} />
+                  <input value={drop} onChange={(e) => setDrop(e.target.value)} placeholder="🔍 Where are you going? (Any Society, Area, City...)" style={{ ...inp, marginBottom: 0, flex: 1, border: '1.5px solid #111' }} />
                   <button type="button" onClick={startVoiceSearch} style={{ padding: '0 11px', background: '#FACC15', color: '#111', border: '1.5px solid #111', borderRadius: 10, fontWeight: 'bold', fontSize: 11 }}>🎤 बोलें</button>
                 </div>
 
@@ -158,7 +161,7 @@ export default function RideApnaGovindPage() {
                     {suggestions.map((sg, idx) => (
                       <div key={idx} onClick={() => { setDrop(sg.name + ', ' + sg.area); setKm(sg.km); setSuggestions([]); setShowMap(true); }} style={{ padding: '8px 10px', borderBottom: '1px solid #F1F5F9', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div style={{ flex: 1, paddingRight: 6 }}><b style={{ fontSize: 12 }}>{sg.name}</b><br /><small style={{ color: '#64748B', fontSize: 10 }}>{sg.area}</small></div>
-                        <span style={{ fontSize: 10.5, fontWeight: 'bold', color: '#16A34A', whiteSpace: 'nowrap' }}>{sg.km} km</span>
+                        <span style={{ fontSize: 10.5, fontWeight: 'bold', color: sg.km > 250 ? '#DC2626' : '#16A34A', whiteSpace: 'nowrap' }}>{sg.km} km</span>
                       </div>
                     ))}
                   </div>
@@ -196,8 +199,18 @@ export default function RideApnaGovindPage() {
               </select>
             )}
 
-            <FleetAndPartnerBanner sel={sel} setSel={setSel} km={km} />
-            <button onClick={bookNow} style={{ marginTop: 9, width: '100%', padding: 13, background: '#FACC15', color: '#111', border: 'none', borderRadius: 12, fontWeight: '900', fontSize: 14 }}>⚡ Book {sel[2]}{isIntercity ? ' - Intercity' : ''} ({km} km • ₹{fare}) →</button>
+            {tooFar ? (
+              <div style={{ background: '#FEF2F2', border: '2px solid #DC2626', borderRadius: 12, padding: 12, textAlign: 'center', marginTop: 8 }}>
+                <b style={{ color: '#991B1B', fontSize: 13 }}>⚠️ Distance is {km} km (Max Bike/Auto Limit: 250 km)</b>
+                <p style={{ fontSize: 11.5, color: '#475569', margin: '5px 0 9px' }}>For long-distance intercity / outstation travel, book Flight or Bus directly:</p>
+                <a href="/tickets" style={{ display: 'block', padding: 11, background: '#0F172A', color: '#FACC15', borderRadius: 10, textDecoration: 'none', fontWeight: 'bold', fontSize: 12.5 }}>✈️ Book Flight / 🚌 Book Bus (BOOK APNA GOVIND) →</a>
+              </div>
+            ) : (
+              <>
+                <FleetAndPartnerBanner sel={sel} setSel={setSel} km={km} />
+                <button onClick={bookNow} style={{ marginTop: 9, width: '100%', padding: 13, background: '#FACC15', color: '#111', border: 'none', borderRadius: 12, fontWeight: '900', fontSize: 14 }}>⚡ Book {sel[2]}{isIntercity ? ' - Intercity' : ''} ({km} km • ₹{fare}) →</button>
+              </>
+            )}
 
             {activeRide && (
               <div style={{ marginTop: 10, background: '#fff', border: '1.5px solid #16A34A', borderRadius: 12, padding: 11 }}>
