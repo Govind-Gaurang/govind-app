@@ -41,28 +41,17 @@ export default function RideApnaGovindPage() {
 
   useEffect(() => {
     const raw = drop.trim();
-    if (raw.length < 2) { setSuggestions([]); return; }
-    const cleaned = raw.replace(/ahe[mn]dabad|ahmdabad|amdavad/gi, 'Ahmedabad').replace(/bhavanagar/gi, 'Bhavnagar');
-    const firstWord = cleaned.split(/\s+/)[0];
+    if (raw.length < 2) { setSuggestions([]); setSearching(false); return; }
     setSearching(true);
     const t = setTimeout(async () => {
       try {
-        let res = await fetch('https://komoot.io' + encodeURIComponent(cleaned) + '&limit=6&lat=' + pickCoord.lat + '&lon=' + pickCoord.lon);
-        let data = await res.json();
-        let list = (data && Array.isArray(data.features)) ? data.features : [];
-        if (list.length === 0 && firstWord.length >= 2) {
-          res = await fetch('https://komoot.io' + encodeURIComponent(firstWord) + '&limit=6&lat=' + pickCoord.lat + '&lon=' + pickCoord.lon);
-          data = await res.json();
-          list = (data && Array.isArray(data.features)) ? data.features : [];
-        }
-        const liveHits = list.map((f) => {
-          const pr = f.properties || {};
-          const [lon, lat] = f.geometry.coordinates;
-          const title = pr.name || pr.street || pr.locality || pr.city || cleaned;
-          const sub = [pr.street, pr.locality, pr.district, pr.city, pr.state, pr.postcode].filter(Boolean).join(', ');
-          return { name: title, area: sub || 'India', lat, lon, km: calcRoadKm(pickCoord.lat, pickCoord.lon, lat, lon) };
-        });
-        setSuggestions(liveHits.slice(0, 7));
+        const res = await fetch('/api/places?q=' + encodeURIComponent(raw));
+        const data = await res.json();
+        const list = (data.results || []).map((it) => ({
+          ...it,
+          km: calcRoadKm(pickCoord.lat, pickCoord.lon, it.lat, it.lon)
+        }));
+        setSuggestions(list);
       } catch {}
       setSearching(false);
     }, 220);
