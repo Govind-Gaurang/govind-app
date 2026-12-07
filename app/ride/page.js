@@ -9,14 +9,14 @@ const QUICK_INDIA = [
   { name: 'Gita Mandir Bus Stand', area: 'Ahmedabad, Gujarat, India', lat: 23.0125, lon: 72.5912 },
   { name: 'Kalupur Railway Station', area: 'Ahmedabad, Gujarat, India', lat: 23.0268, lon: 72.6011 },
   { name: 'Surat Railway Station', area: 'Surat, Gujarat, India', lat: 21.2049, lon: 72.8411 },
-  { name: 'Rajkot Trikon Baug', area: 'Rajkot, Gujarat, India', lat: 22.2973, lon: 70.7995 }
+  { name: 'Rajkot Gondal Chowkdi', area: 'Rajkot, Gujarat, India', lat: 22.2568, lon: 70.7952 }
 ];
 
 function calcRoadKm(lat1, lon1, lat2, lon2) {
   const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
   const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
   return Math.max(2, Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 1.18));
 }
 
@@ -31,7 +31,6 @@ export default function RideApnaGovindPage() {
   const [showStop, setShowStop] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
-  const [searching, setSearching] = useState(false);
   const [km, setKm] = useState(3);
   const [activeRide, setActiveRide] = useState(null);
 
@@ -39,24 +38,15 @@ export default function RideApnaGovindPage() {
     try { const s = JSON.parse(localStorage.getItem('govind_active_ride') || 'null'); if (s) setActiveRide(s); } catch {}
   }, []);
 
-  useEffect(() => {
-    const raw = drop.trim();
-    if (raw.length < 2) { setSuggestions([]); setSearching(false); return; }
-    setSearching(true);
-    const t = setTimeout(async () => {
-      try {
-        const res = await fetch('/api/places?q=' + encodeURIComponent(raw));
-        const data = await res.json();
-        const list = (data.results || []).map((it) => ({
-          ...it,
-          km: calcRoadKm(pickCoord.lat, pickCoord.lon, it.lat, it.lon)
-        }));
-        setSuggestions(list);
-      } catch {}
-      setSearching(false);
-    }, 220);
-    return () => clearTimeout(t);
-  }, [drop, pickCoord]);
+  async function handleDropTyping(val) {
+    setDrop(val);
+    if (val.trim().length < 2) { setSuggestions([]); return; }
+    try {
+      const res = await fetch('/api/places?q=' + encodeURIComponent(val.trim()));
+      const data = await res.json();
+      setSuggestions((data.results || []).map((it) => ({ ...it, km: calcRoadKm(pickCoord.lat, pickCoord.lon, it.lat, it.lon) })));
+    } catch {}
+  }
   function detectExactStreet() {
     setPickup('Detecting All-India Live GPS...');
     if (!navigator.geolocation) return setPickup('Sardar Nagar, Bhavnagar 364001');
@@ -79,7 +69,7 @@ export default function RideApnaGovindPage() {
     if (!SR) return alert('Voice search not supported on this browser.');
     const rec = new SR();
     rec.lang = 'en-IN';
-    rec.onresult = (e) => { if (e.results[0]) setDrop(e.results[0][0].transcript); };
+    rec.onresult = (e) => { if (e.results[0]) handleDropTyping(e.results[0][0].transcript); };
     rec.start();
   }
 
@@ -139,11 +129,9 @@ export default function RideApnaGovindPage() {
             {!isFuelLpg ? (
               <div style={{ background: '#fff', borderRadius: 14, padding: 10, border: '1px solid #E2E8F0', marginBottom: 9 }}>
                 <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
-                  <input value={drop} onChange={(e) => setDrop(e.target.value)} placeholder="🔍 Where are you going? (Any Society, Area, City...)" style={{ ...inp, marginBottom: 0, flex: 1, border: '1.5px solid #111' }} />
+                  <input value={drop} onChange={(e) => handleDropTyping(e.target.value)} placeholder="🔍 Where are you going? (Type 2 letters...)" style={{ ...inp, marginBottom: 0, flex: 1, border: '1.5px solid #111' }} />
                   <button type="button" onClick={startVoiceSearch} style={{ padding: '0 11px', background: '#FACC15', color: '#111', border: '1.5px solid #111', borderRadius: 10, fontWeight: 'bold', fontSize: 11 }}>🎤 बोलें</button>
                 </div>
-
-                {searching && <div style={{ fontSize: 10.5, color: '#2563EB', marginBottom: 5 }}>🔍 Searching All-India locations...</div>}
 
                 {suggestions.length > 0 && (
                   <div style={{ border: '1px solid #CBD5E1', borderRadius: 10, marginBottom: 7, overflow: 'hidden', background: '#fff' }}>
