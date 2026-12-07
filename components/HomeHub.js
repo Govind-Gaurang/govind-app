@@ -2,8 +2,17 @@
 import { useState, useEffect } from 'react';
 import GovindLogo from './GovindLogo';
 
+const CITY_PRODUCTS = [
+  { id: 'CP1', name: 'Pampers Baby Diapers (40 pcs)', cat: 'Baby', shop: 'Shreeji Baby & Kirana', area: 'Kaliyabid', distKm: 0.8, price: 449, mrp: 499 },
+  { id: 'CP2', name: 'Amul Taaza Milk & Grocery Combo', cat: 'Grocery', shop: 'Shreeji Baby & Kirana', area: 'Kaliyabid', distKm: 0.8, price: 185, mrp: 200 },
+  { id: 'CP3', name: 'Designer Cotton Kurti Set (M/L/XL)', cat: 'Fashion', shop: 'Royal Ladies Wear', area: 'Waghawadi Rd', distKm: 2.1, price: 549, mrp: 620 },
+  { id: 'CP4', name: 'Bridal Facial & Parlour At-Home', cat: 'Beauty', shop: 'Glow Ladies Parlour', area: 'Waghawadi Rd', distKm: 2.4, price: 799, mrp: 900 },
+  { id: 'CP5', name: 'First Aid & Fever Care Kit', cat: 'Medical', shop: 'CarePlus Medical', area: 'Nilambaug', distKm: 3.2, price: 220, mrp: 240 }
+];
+
 export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, onOtherLoc, gpsBusy, areaLabel, mapUrl }) {
   const [pinned, setPinned] = useState([]);
+  const [prodQ, setProdQ] = useState('');
 
   useEffect(() => {
     try { setPinned(JSON.parse(localStorage.getItem('govind_pinned_apps') || '[]')); } catch {}
@@ -14,6 +23,13 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, 
     setPinned([]);
   }
 
+  const cityItems = CITY_PRODUCTS
+    .sort((a, b) => a.distKm - b.distKm)
+    .filter((p) => {
+      const mCat = !cat || (p.name + ' ' + p.cat).toLowerCase().includes(cat.toLowerCase());
+      const mQ = !prodQ.trim() || (p.name + ' ' + p.cat + ' ' + p.area).toLowerCase().includes(prodQ.toLowerCase());
+      return mCat && mQ;
+    });
   return (
     <section style={{ padding: '7px 10px 65px', fontSize: 12 }}>
       <style>{`@keyframes bankRtl { 0% { transform: translateX(30%); } 100% { transform: translateX(-100%); } }`}</style>
@@ -31,19 +47,29 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, 
         ))}
       </div>
 
-      {cat ? (
+      <input placeholder="🔍 Search Baby Product, Kurti, Milk in Your City (Nearest First)..." value={prodQ} onChange={(e) => setProdQ(e.target.value)} style={{ width: '100%', padding: '7px 9px', marginBottom: 6, borderRadius: 9, border: '1.5px solid #2563EB', fontSize: 11.5, boxSizing: 'border-box' }} />
+
+      {(cat || prodQ.trim()) ? (
         <div style={{ background: '#F0FDF4', border: '1.5px solid #16A34A', borderRadius: 10, padding: 7, marginBottom: 6 }}>
-          <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 0 4px' }}>
-            <b style={{ color: '#14532D', fontSize: 11 }}>⚡ {cat} ({areaLabel || 'Your Area'})</b>
-            <span onClick={() => setCat('')} style={{ fontSize: 9.5, background: '#fff', padding: '1px 6px', borderRadius: 5, border: '1px solid #86EFAC' }}>✕ Clear</span>
+          <p style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 0 5px' }}>
+            <b style={{ color: '#14532D', fontSize: 11 }}>⚡ {cat || prodQ} in {areaLabel || 'Your City'} (Nearest First)</b>
+            <span onClick={() => { setCat(''); setProdQ(''); }} style={{ fontSize: 9.5, background: '#fff', padding: '1px 6px', borderRadius: 5, border: '1px solid #86EFAC', cursor: 'pointer' }}>✕ Clear</span>
           </p>
-          <a href={'https://wa.me' + encodeURIComponent(`🛒 GOVIND 15-MIN DELIVERY:\nCategory: ${cat}\nLocation: ${areaLabel || 'Not Set'}\nLive GPS Map: ${mapUrl || 'Profile Address'}`)} target="_blank" style={{ display: 'block', padding: 7, background: '#16A34A', color: '#fff', borderRadius: 7, textAlign: 'center', textDecoration: 'none', fontWeight: 'bold', fontSize: 11 }}>🚀 Order {cat} Now →</a>
+          {cityItems.map((it) => (
+            <div key={it.id} style={{ background: '#fff', borderRadius: 8, padding: '6px 8px', marginBottom: 5, border: '1px solid #BBF7D0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <b style={{ fontSize: 11 }}>{it.name}</b><br />
+                <small style={{ fontSize: 9.5, color: '#475569' }}>📍 {it.distKm} km • {it.area} • <b style={{ color: '#15803D' }}>₹{it.price}</b> <span style={{ textDecoration: 'line-through', color: '#94A3B8' }}>₹{it.mrp}</span></small>
+              </div>
+              <a href="/mart" style={{ background: '#16A34A', color: '#fff', padding: '5px 9px', borderRadius: 7, textDecoration: 'none', fontWeight: 'bold', fontSize: 10.5 }}>Order →</a>
+            </div>
+          ))}
         </div>
       ) : null}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff', border: '1px dashed #94A3B8', borderRadius: 9, padding: '5px 8px', marginBottom: 6 }}>
-        <b style={{ fontSize: 10.5 }}>🏪 Stores ({fShops.length}) • <span style={{ fontWeight: 'normal', color: '#475569' }}>{areaLabel || 'Set Area'}</span></b>
-        <a href="/vendor" style={{ background: '#111', color: '#FACC15', padding: '3px 8px', borderRadius: 6, textDecoration: 'none', fontSize: 9.5, fontWeight: 'bold' }}>+ Add Shop</a>
+        <b style={{ fontSize: 10.5 }}>📍 Active City: <span style={{ color: '#1D4ED8' }}>{areaLabel || 'Bhavnagar'}</span> • 15-Min Delivery</b>
+        <a href="/mart" style={{ background: '#16A34A', color: '#fff', padding: '3px 8px', borderRadius: 6, textDecoration: 'none', fontSize: 9.5, fontWeight: 'bold' }}>Explore All →</a>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 5, marginBottom: 6 }}>
@@ -77,10 +103,6 @@ export default function HomeHub({ cat, setCat, fCats, fShops, onAllCats, onGps, 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, marginBottom: 6 }}>
         <a href="/stocks" style={{ padding: '6px 4px', background: '#0F172A', border: '1px solid #38BDF8', borderRadius: 9, textDecoration: 'none', color: '#FACC15', fontWeight: 'bold', fontSize: 9.5, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}><GovindLogo size={16} /> 📈 Share Market Apna Govind</a>
         <a href="/ambulance" style={{ padding: '6px 4px', background: '#DC2626', color: '#fff', borderRadius: 9, textDecoration: 'none', fontWeight: 'bold', fontSize: 9.5, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}><GovindLogo size={16} /> 🏥 GOVIND 108 &amp; DR →</a>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 5, marginBottom: 6 }}>
-        <a href="/agent" style={{ padding: '6px 4px', background: '#ECFDF5', border: '1px solid #10B981', borderRadius: 9, textAlign: 'center', textDecoration: 'none', color: '#065F46', fontWeight: 'bold', fontSize: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}><GovindLogo size={16} /> 🎓 Affiliate ₹39 &amp; Partner Agent →</a>
       </div>
 
       <div style={{ background: '#0F172A', color: '#fff', borderRadius: 11, padding: '6px 8px', border: '1.5px solid #FACC15' }}>
