@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 const DEMO_SHOPS = [
   {
     id: 'S1', shop_name_en: 'Shreeji Super Kirana & Snacks', category_name: 'Kirana & Snacks',
-    area_text: 'Kaliyabid', pincode: '364002', city_name: 'Bhavnagar', distKm: 0.8, status: 'LIVE', bg: '#1E3A8A', icon: '🏪',
+    area_text: 'Kaliyabid', pincode: '364002', city_name: 'Bhavnagar', state_name: 'Gujarat', distKm: 0.8, status: 'LIVE', bg: '#1E3A8A', icon: '🏪',
     demoItems: [
       { id: 'P1', name: 'Gopal Masala Wafer & Namkeen', price: 5, varLabel: 'Pack', variants: [{ label: '₹5 Pack', stock: true }, { label: '₹10 Pack', stock: true }, { label: '500g', stock: false }], modes: [] },
       { id: 'P2', name: 'Amul Taaza Milk & Anaj Combo', price: 185, varLabel: 'Weight', variants: [{ label: '1 Kg', stock: true }, { label: '5 Kg', stock: true }], modes: [] }
@@ -13,28 +13,28 @@ const DEMO_SHOPS = [
   },
   {
     id: 'S2', shop_name_en: 'Royal Fashion & Ladies Wear', category_name: 'Fashion',
-    area_text: 'Waghawadi Rd', pincode: '364001', city_name: 'Bhavnagar', distKm: 2.1, status: 'LIVE', bg: '#7C2D12', icon: '🏬',
+    area_text: 'Waghawadi Rd', pincode: '364001', city_name: 'Bhavnagar', state_name: 'Gujarat', distKm: 2.1, status: 'LIVE', bg: '#7C2D12', icon: '🏬',
     demoItems: [
       { id: 'P3', name: 'Men Colorblock Casual Jacket', price: 475, varLabel: 'Size', variants: [{ label: 'S', stock: true }, { label: 'M', stock: true }, { label: 'L', stock: true }, { label: 'XL', stock: false }], modes: [] }
     ]
   },
   {
     id: 'S3', shop_name_en: 'Mahadev Iron & Hardware Tools', category_name: 'Hardware',
-    area_text: 'Chitra GIDC', pincode: '364004', city_name: 'Bhavnagar', distKm: 2.6, status: 'LIVE', bg: '#334155', icon: '🔧',
+    area_text: 'Chitra GIDC', pincode: '364004', city_name: 'Bhavnagar', state_name: 'Gujarat', distKm: 2.6, status: 'LIVE', bg: '#334155', icon: '🔧',
     demoItems: [
       { id: 'P4', name: 'Chrome Ring Pana / Spanner', price: 140, varLabel: 'Pana No.', variants: [{ label: '8mm', stock: true }, { label: '10mm', stock: true }, { label: '14mm', stock: false }], modes: [] }
     ]
   },
   {
     id: 'S4', shop_name_en: 'Star Hair Salon & Studio', category_name: 'Salon',
-    area_text: 'Sardar Nagar', pincode: '364001', city_name: 'Bhavnagar', distKm: 1.4, status: 'LIVE', bg: '#6D28D9', icon: '💇',
+    area_text: 'Sardar Nagar', pincode: '364001', city_name: 'Bhavnagar', state_name: 'Gujarat', distKm: 1.4, status: 'LIVE', bg: '#6D28D9', icon: '💇',
     demoItems: [
       { id: 'P5', name: 'Hair Cut + Beard + Facial', price: 249, varLabel: 'Slot', variants: [{ label: '10:30 AM', stock: true }, { label: '12:00 PM', stock: false }, { label: '05:00 PM', stock: true }], modes: ['💺 Shop Seat (₹29 Adv)', '🏠 Home Visit (₹29 Adv)'] }
     ]
   },
   {
     id: 'S5', shop_name_en: 'Surya Solar & Morbi Tiles', category_name: 'Solar & Tiles',
-    area_text: 'Ghogha Circle', pincode: '364001', city_name: 'Bhavnagar', distKm: 1.9, status: 'LIVE', bg: '#B45309', icon: '☀️',
+    area_text: 'Ghogha Circle', pincode: '364001', city_name: 'Bhavnagar', state_name: 'Gujarat', distKm: 1.9, status: 'LIVE', bg: '#B45309', icon: '☀️',
     demoItems: [
       { id: 'P6', name: 'Rooftop Solar System + Subsidy', price: 48000, varLabel: 'Capacity', variants: [{ label: '2 kW', stock: true }, { label: '3 kW', stock: true }, { label: '5 kW', stock: true }], modes: ['☀️ Solar Shop Install', '🛠️ Panel Clean (₹299)'] },
       { id: 'P7', name: 'Morbi Direct 2x4 Tiles (Box)', price: 650, varLabel: 'Finish', variants: [{ label: 'Glossy', stock: true }, { label: 'Matte', stock: true }], modes: ['🚚 Factory Direct'] }
@@ -42,19 +42,38 @@ const DEMO_SHOPS = [
   },
   {
     id: 'S6', shop_name_en: 'GOVIND Petrol & Diesel Pump', category_name: 'Fuel Pump',
-    area_text: 'Rammantra Circle', pincode: '364002', city_name: 'Bhavnagar', distKm: 1.1, status: 'LIVE', bg: '#DC2626', icon: '⛽',
+    area_text: 'Rammantra Circle', pincode: '364002', city_name: 'Bhavnagar', state_name: 'Gujarat', distKm: 1.1, status: 'LIVE', bg: '#DC2626', icon: '⛽',
     demoItems: [
       { id: 'P8', name: '5L Petrol / Diesel (Min 5L)', price: 475, varLabel: 'Fuel', variants: [{ label: '5L Petrol', stock: true }, { label: '5L Diesel', stock: true }], modes: ['♻️ Returnable Can (₹0)', '🛢️ Buy Jerry Can (+₹249)'] }
     ]
   },
   {
-    id: 'S7', shop_name_en: 'CarePlus Medical & Pharmacy', category_name: 'Medical',
-    area_text: 'Nilambaug', pincode: '364001', city_name: 'Bhavnagar', distKm: 3.4, status: 'LUNCH', bg: '#475569', icon: '🏥',
-    demoItems: []
+    id: 'S7', shop_name_en: 'Ahmedabad Mega Kirana & Mart', category_name: 'Kirana & Snacks',
+    area_text: 'Bapunagar Cross Rd', pincode: '380024', city_name: 'Ahmedabad', state_name: 'Gujarat', distKm: 148, status: 'LIVE', bg: '#0369A1', icon: '🏬',
+    demoItems: [
+      { id: 'P9', name: 'Ahmedabad Special Khakhra & Farsan', price: 95, varLabel: 'Pack', variants: [{ label: '500g', stock: true }, { label: '1 Kg', stock: true }], modes: [] }
+    ]
+  },
+  {
+    id: 'S8', shop_name_en: 'Surat Diamond & Textile Hub', category_name: 'Fashion',
+    area_text: 'Ring Road', pincode: '395002', city_name: 'Surat', state_name: 'Gujarat', distKm: 210, status: 'LIVE', bg: '#7E22CE', icon: '👗',
+    demoItems: [
+      { id: 'P10', name: 'Surat Designer Kurti & Saree Set', price: 599, varLabel: 'Size', variants: [{ label: 'M', stock: true }, { label: 'L', stock: true }, { label: 'XL', stock: true }], modes: [] }
+    ]
   }
 ];
+const STATE_CITIES = {
+  'All States': ['All Cities', 'Bhavnagar', 'Ahmedabad', 'Surat', 'Rajkot', 'Vadodara', 'Mumbai', 'New Delhi', 'Jaipur'],
+  'Gujarat': ['All Cities', 'Bhavnagar', 'Ahmedabad', 'Surat', 'Rajkot', 'Vadodara', 'Jamnagar', 'Junagadh'],
+  'Maharashtra': ['All Cities', 'Mumbai', 'Pune', 'Nagpur', 'Nashik'],
+  'Delhi': ['All Cities', 'New Delhi', 'Dwarka', 'Rohini'],
+  'Rajasthan': ['All Cities', 'Jaipur', 'Udaipur', 'Jodhpur']
+};
+
 export default function Slide2Shop({ shops = [], city = 'Bhavnagar' }) {
   const userCity = city || 'Bhavnagar';
+  const [selState, setSelState] = useState('All States');
+  const [selCity, setSelCity] = useState('All Cities');
   const [q, setQ] = useState('');
   const [openShop, setOpenShop] = useState(null);
   const [items, setItems] = useState([]);
@@ -69,7 +88,7 @@ export default function Slide2Shop({ shops = [], city = 'Bhavnagar' }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
 
-  const allShops = [...shops.map((s, i) => ({ ...s, distKm: 1.2 + i, status: 'LIVE', bg: '#1E3A8A', icon: '🏪', city_name: s.city_name || userCity })), ...DEMO_SHOPS];
+  const allShops = [...shops.map((s, i) => ({ ...s, distKm: 1.2 + i, status: 'LIVE', bg: '#1E3A8A', icon: '🏪', city_name: s.city_name || userCity, state_name: s.state_name || 'Gujarat' })), ...DEMO_SHOPS];
 
   useEffect(() => {
     if (!openShop) return;
@@ -136,15 +155,17 @@ export default function Slide2Shop({ shops = [], city = 'Bhavnagar' }) {
   const filtered = [...allShops]
     .sort((a, b) => ((a.city_name || '').toLowerCase() === userCity.toLowerCase() ? -1 : 1) - ((b.city_name || '').toLowerCase() === userCity.toLowerCase() ? -1 : 1) || (a.distKm || 2) - (b.distKm || 2))
     .filter((s) => {
-      const h = `${s.shop_name_en || ''} ${s.category_name || ''} ${s.area_text || ''} ${s.pincode || ''} ${s.city_name || ''}`.toLowerCase();
+      if (selState !== 'All States' && (s.state_name || '').toLowerCase() !== selState.toLowerCase()) return false;
+      if (selCity !== 'All Cities' && (s.city_name || '').toLowerCase() !== selCity.toLowerCase()) return false;
+      const h = `${s.shop_name_en || ''} ${s.category_name || ''} ${s.area_text || ''} ${s.pincode || ''} ${s.city_name || ''} ${s.state_name || ''}`.toLowerCase();
       return !wds.length || wds.every((w) => h.includes(w));
     });
 
   return (
     <section style={{ padding: 10, fontSize: 12 }}>
-      <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-        <button onClick={startLiveCamera} style={{ flex: 1, padding: 9, background: '#0F172A', color: '#FACC15', border: '1.5px solid #FACC15', borderRadius: 10, fontWeight: 'bold', fontSize: 11.5 }}>📷 Scan Agent / Delivery QR</button>
-        <a href="/mart" style={{ padding: '9px 11px', background: '#16A34A', color: '#fff', borderRadius: 10, textDecoration: 'none', fontWeight: 'bold', fontSize: 11 }}>🛍️ चलो बाज़ार चलते हैं!</a>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 7 }}>
+        <button onClick={startLiveCamera} style={{ flex: 1, padding: 8, background: '#0F172A', color: '#FACC15', border: '1.5px solid #FACC15', borderRadius: 10, fontWeight: 'bold', fontSize: 11 }}>📷 Scan Agent / Delivery QR</button>
+        <a href="/mart" style={{ padding: '8px 10px', background: '#16A34A', color: '#fff', borderRadius: 10, textDecoration: 'none', fontWeight: 'bold', fontSize: 11 }}>🛍️ चलो बाज़ार चलते हैं!</a>
       </div>
 
       {camOpen && (
@@ -156,7 +177,7 @@ export default function Slide2Shop({ shops = [], city = 'Bhavnagar' }) {
           <video ref={videoRef} playsInline muted style={{ width: '100%', height: 180, objectFit: 'cover', borderRadius: 9, background: '#000', border: '2px dashed #22C55E' }} />
           {camErr && <div style={{ fontSize: 10.5, color: '#FDE68A', marginTop: 4 }}>{camErr}</div>}
           <div style={{ display: 'flex', gap: 5, marginTop: 7 }}>
-            <input placeholder="Or Type ID (e.g. GOV-BNK-001 / GOV-DEL-001)" value={manualId} onChange={(e) => setManualId(e.target.value)} style={{ flex: 1, padding: 7, borderRadius: 7, border: 'none', fontSize: 11 }} />
+            <input placeholder="Or Type ID (e.g. GOV-BNK-1 / GOV-DEL-1)" value={manualId} onChange={(e) => setManualId(e.target.value)} style={{ flex: 1, padding: 7, borderRadius: 7, border: 'none', fontSize: 11 }} />
             <button onClick={() => { stopCamera(); evaluateQrCode(manualId); }} style={{ padding: '0 11px', background: '#22C55E', color: '#111', border: 'none', borderRadius: 7, fontWeight: 'bold', fontSize: 11 }}>Verify</button>
           </div>
         </div>
@@ -170,7 +191,6 @@ export default function Slide2Shop({ shops = [], city = 'Bhavnagar' }) {
           <button onClick={() => setScanResult(null)} style={{ background: '#111', color: '#fff', border: 'none', borderRadius: 6, padding: '3px 9px', fontSize: 10 }}>Clear</button>
         </div>
       )}
-
       {openShop ? (
         <div>
           <button onClick={() => { setOpenShop(null); setOrderMsg(null); }} style={{ padding: '6px 12px', background: '#111', color: '#FACC15', border: 'none', borderRadius: 8, fontWeight: 'bold', marginBottom: 8 }}>← All Shops</button>
@@ -217,7 +237,15 @@ export default function Slide2Shop({ shops = [], city = 'Bhavnagar' }) {
         </div>
       ) : (
         <div>
-          <input placeholder="🔍 Search Shop, Hardware, Salon, Solar, Petrol, Area..." value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', padding: 9, marginBottom: 8, borderRadius: 10, border: '1.5px solid #1E3A8A', fontSize: 12, boxSizing: 'border-box' }} />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, marginBottom: 6 }}>
+            <select value={selState} onChange={(e) => { setSelState(e.target.value); setSelCity('All Cities'); }} style={{ padding: 7, borderRadius: 9, border: '1.5px solid #1E3A8A', fontSize: 11, fontWeight: 'bold', background: '#EFF6FF', color: '#1E3A8A' }}>
+              {Object.keys(STATE_CITIES).map((st) => <option key={st} value={st}>🗺️ {st}</option>)}
+            </select>
+            <select value={selCity} onChange={(e) => setSelCity(e.target.value)} style={{ padding: 7, borderRadius: 9, border: '1.5px solid #16A34A', fontSize: 11, fontWeight: 'bold', background: '#F0FDF4', color: '#14532D' }}>
+              {(STATE_CITIES[selState] || STATE_CITIES['All States']).map((ct) => <option key={ct} value={ct}>🏙️ {ct}</option>)}
+            </select>
+          </div>
+          <input placeholder="🔍 Search Shop, City (Ahmedabad, Surat...), Hardware, Salon..." value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', padding: 8, marginBottom: 8, borderRadius: 10, border: '1.5px solid #1E3A8A', fontSize: 12, boxSizing: 'border-box' }} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7 }}>
             {filtered.map((s) => {
               const live = s.status !== 'LUNCH' && s.status !== 'CLOSED';
