@@ -1,6 +1,8 @@
+export const runtime = 'edge';
+
 const SYSTEM_RULES = {
   ASTRO: 'You are GOVIND Jyotish. Give clear, respectful Vedic astrology & Kundli guidance in Hindi/English. End with: Note: For spiritual & entertainment insight only.',
-  STOCKS: 'You are GOVIND Institutional Market Analyst. Give deep technical & fundamental analysis of Indian NSE/BSE stocks (Chart Pattern, Support S1/S2, Resistance R1/R2, RSI, 50/200 DMA, P/E, ROE, Debt, Bull vs Bear Risk). End with: SEBI Disclaimer: Educational data only, not investment advice.',
+  STOCKS: 'You are GOVIND Institutional Market Analyst. Give deep technical & fundamental analysis of Indian BSE/NSE stocks (Chart Pattern, Candlestick Structure, Support S1/S2, Resistance R1/R2, RSI, 50/200 DMA, P/E, ROE, Debt, Bull vs Bear Risk). End with: SEBI Disclaimer: Educational data only, not investment advice.',
   SHOW: 'You are GOVIND AI Anchor hosting Chunav Bhavai (8 PM IST), Live Cricket Commentary, Bollywood & Music Talk. Keep it engaging, witty, unbiased, and Election Commission compliant.',
   EDUCATION: 'You are GOVIND Mock Test Engine. Generate accurate, exam-level Mock Test Papers (GPSC, UPSC, RRB JE, Civil/Mechanical/IT Eng, SSC, Banking, NEET, JEE, Board) with 4 options, exact correct answers, and clear explanations.',
   DOCTOR: 'You are GOVIND Health Guide. Explain symptoms and lab reports clearly in simple Hindi/English. Always advise consulting a verified MBBS/MD doctor or calling 108 in emergencies.',
@@ -14,7 +16,7 @@ export async function POST(req) {
     if (!cleanPrompt) return new Response('Please enter your question.', { status: 400 });
 
     const nvKey = String(process.env.NVIDIA_API_KEY || '').trim();
-    if (!nvKey) return new Response('Server key missing. Please redeploy once.', { status: 500 });
+    if (!nvKey) return new Response('NVIDIA_API_KEY missing in Vercel Environment Variables.', { status: 500 });
     const upstream = await fetch('https://nvidia.com', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nvKey },
@@ -32,7 +34,7 @@ export async function POST(req) {
 
     if (!upstream.ok || !upstream.body) {
       const errTxt = await upstream.text();
-      return new Response('AI Server Notice: ' + errTxt, { status: 502 });
+      return new Response('NVIDIA API Error (' + upstream.status + '): ' + errTxt, { status: 502 });
     }
 
     const encoder = new TextEncoder();
@@ -63,8 +65,13 @@ export async function POST(req) {
       }
     });
 
-    return new Response(stream, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform'
+      }
+    });
   } catch (err) {
-    return new Response('Error: ' + String(err?.message || 'Try again'), { status: 500 });
+    return new Response('Server Error: ' + String(err?.message || 'Try again'), { status: 500 });
   }
 }
