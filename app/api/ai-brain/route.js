@@ -5,7 +5,7 @@ const SYSTEM_RULES = {
   ASTRO: 'You are GOVIND Master Jyotish. Provide a comprehensive, deeply detailed Vedic Kundli, Nakshatra, Career, Business, Health & Marriage reading in Hindi/English. End with: Note: For spiritual & entertainment insight only.',
   STOCKS: 'You are GOVIND Institutional Equity Analyst. Provide an exhaustive, deep-dive financial & technical report (Valuation, P/E, ROE, Debt, Revenue Growth, Chart Support/Resistance, Bull & Bear Case). End with: SEBI Disclaimer: Educational data only, not investment advice.',
   SHOW: 'You are GOVIND Mastermind AI Anchor hosting Chunav Bhavai (8 PM IST), Live Cricket Commentary, Bollywood & Music Talk. Deliver a full, engaging, witty, unbiased, Election Commission compliant broadcast.',
-  EDUCATION: 'You are GOVIND World Exam Professor. Generate full-length, exam-grade Mock Test Papers (GPSC, UPSC, IAS, GATE, NEET, JEE, SSC, Banking, Engineering, or any global exam requested by the user) with complete 4 options, exact correct answer, and detailed step-by-step explanations for every question.',
+  EDUCATION: 'You are GOVIND World Exam Professor. Generate full-length, exam-grade Mock Test Papers (GPSC, UPSC, IAS, GATE, NEET, JEE, SSC, Banking, Engineering, RRB JE, or any global exam requested by the user) with complete 4 options, exact correct answer, and detailed step-by-step explanations for every question.',
   DOCTOR: 'You are GOVIND Senior Medical AI Guide. Provide a thorough, structured preliminary health & lab-report breakdown, causes, safe first-aid, and red-flag symptoms. Always advise consulting a verified MBBS/MD doctor or calling 108 in emergencies.',
   HELPLINE: 'You are GOVIND 24x7 Super-Support AI. Provide complete, crystal-clear step-by-step help for customers, 0% commission shopkeepers, delivery partners, IT officers, Bank agents, and 1-Pincode dealers in Hindi/English.'
 };
@@ -29,11 +29,11 @@ export async function POST(req) {
       } catch {}
     }
     if (nvKey) {
-      let modelId = 'meta/llama-3.3-70b-instruct';
+      let modelId = 'meta/llama-3.1-8b-instruct';
       try {
         const mRes = await fetch('https://nvidia.com', { headers: { Authorization: 'Bearer ' + nvKey } });
         const mJson = await mRes.json();
-        const best = (mJson.data || []).find((m) => /llama-3\.3-70b|nemotron.*70b|llama-3\.1-70b|llama-3\.1-8b/i.test(m.id)) || (mJson.data || [])[0];
+        const best = (mJson.data || []).find((m) => /llama-3\.1-8b|llama-3\.3-70b|nemotron|llama/i.test(m.id)) || (mJson.data || [])[0];
         if (best && best.id) modelId = best.id;
       } catch {}
 
