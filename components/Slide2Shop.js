@@ -2,6 +2,33 @@
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 
+const ALL_INDIA_STATES = [
+  'All India (Near → Far)', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
+  'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala',
+  'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha',
+  'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh',
+  'Uttarakhand', 'West Bengal', 'Andaman & Nicobar', 'Chandigarh',
+  'Dadra & Nagar Haveli and Daman & Diu', 'Delhi', 'Jammu & Kashmir', 'Ladakh',
+  'Lakshadweep', 'Puducherry'
+];
+
+const STATE_MAJOR_CITIES = {
+  'Gujarat': ['Bhavnagar', 'Ahmedabad', 'Surat', 'Rajkot', 'Vadodara', 'Jamnagar', 'Junagadh', 'Gandhinagar', 'Anand', 'Nadiad', 'Morbi', 'Mehsana', 'Bharuch', 'Vapi', 'Navsari', 'Valsad', 'Porbandar', 'Surendranagar', 'Amreli', 'Palanpur', 'Bhuj', 'Gandhidham', 'Godhra', 'Dahod', 'Botad', 'Veraval', 'Patan', 'Himmatnagar'],
+  'Maharashtra': ['Mumbai', 'Pune', 'Nagpur', 'Nashik', 'Thane', 'Aurangabad', 'Solapur', 'Kolhapur', 'Amravati', 'Navi Mumbai', 'Sangli', 'Jalgaon'],
+  'Rajasthan': ['Jaipur', 'Jodhpur', 'Udaipur', 'Kota', 'Bikaner', 'Ajmer', 'Bhilwara', 'Alwar', 'Sikar', 'Pali'],
+  'Delhi': ['New Delhi', 'North Delhi', 'South Delhi', 'East Delhi', 'West Delhi', 'Dwarka', 'Rohini'],
+  'Madhya Pradesh': ['Indore', 'Bhopal', 'Jabalpur', 'Gwalior', 'Ujjain', 'Sagar', 'Dewas', 'Ratlam'],
+  'Uttar Pradesh': ['Lucknow', 'Kanpur', 'Varanasi', 'Agra', 'Prayagraj', 'Noida', 'Ghaziabad', 'Meerut', 'Bareilly', 'Gorakhpur'],
+  'Karnataka': ['Bengaluru', 'Mysuru', 'Hubballi', 'Mangaluru', 'Belagavi'],
+  'Tamil Nadu': ['Chennai', 'Coimbatore', 'Madurai', 'Tiruchirappalli', 'Salem'],
+  'West Bengal': ['Kolkata', 'Howrah', 'Siliguri', 'Durgapur', 'Asansol'],
+  'Bihar': ['Patna', 'Gaya', 'Bhagalpur', 'Muzaffarpur', 'Darbhanga'],
+  'Punjab': ['Ludhiana', 'Amritsar', 'Jalandhar', 'Patiala', 'Mohali'],
+  'Haryana': ['Gurugram', 'Faridabad', 'Panipat', 'Ambala', 'Karnal', 'Hisar'],
+  'Telangana': ['Hyderabad', 'Warangal', 'Nizamabad', 'Karimnagar'],
+  'Kerala': ['Thiruvananthapuram', 'Kochi', 'Kozhikode', 'Thrissur']
+};
+
 const DEMO_SHOPS = [
   {
     id: 'S1', shop_name_en: 'Shreeji Super Kirana & Snacks', category_name: 'Kirana & Snacks',
@@ -55,25 +82,37 @@ const DEMO_SHOPS = [
     ]
   },
   {
-    id: 'S8', shop_name_en: 'Surat Diamond & Textile Hub', category_name: 'Fashion',
+    id: 'S8', shop_name_en: 'Rajkot Patola & Engineering Hub', category_name: 'Fashion & Tools',
+    area_text: 'Kalawad Road', pincode: '360005', city_name: 'Rajkot', state_name: 'Gujarat', distKm: 175, status: 'LIVE', bg: '#0F766E', icon: '🏭',
+    demoItems: [
+      { id: 'P10', name: 'Rajkot Brass Hardware & Machinery Kit', price: 349, varLabel: 'Set', variants: [{ label: 'Standard', stock: true }, { label: 'Heavy', stock: true }], modes: [] }
+    ]
+  },
+  {
+    id: 'S9', shop_name_en: 'Surat Diamond & Textile Hub', category_name: 'Fashion',
     area_text: 'Ring Road', pincode: '395002', city_name: 'Surat', state_name: 'Gujarat', distKm: 210, status: 'LIVE', bg: '#7E22CE', icon: '👗',
     demoItems: [
-      { id: 'P10', name: 'Surat Designer Kurti & Saree Set', price: 599, varLabel: 'Size', variants: [{ label: 'M', stock: true }, { label: 'L', stock: true }, { label: 'XL', stock: true }], modes: [] }
+      { id: 'P11', name: 'Surat Designer Kurti & Saree Set', price: 599, varLabel: 'Size', variants: [{ label: 'M', stock: true }, { label: 'L', stock: true }, { label: 'XL', stock: true }], modes: [] }
+    ]
+  },
+  {
+    id: 'S10', shop_name_en: 'Mumbai Fashion & Electronics Mart', category_name: 'Electronics',
+    area_text: 'Andheri West', pincode: '400058', city_name: 'Mumbai', state_name: 'Maharashtra', distKm: 560, status: 'LIVE', bg: '#1D4ED8', icon: '📱',
+    demoItems: [
+      { id: 'P12', name: 'Fast 65W GaN Charger & Earbuds', price: 799, varLabel: 'Color', variants: [{ label: 'Black', stock: true }, { label: 'White', stock: true }], modes: [] }
     ]
   }
 ];
-const STATE_CITIES = {
-  'All States': ['All Cities', 'Bhavnagar', 'Ahmedabad', 'Surat', 'Rajkot', 'Vadodara', 'Mumbai', 'New Delhi', 'Jaipur'],
-  'Gujarat': ['All Cities', 'Bhavnagar', 'Ahmedabad', 'Surat', 'Rajkot', 'Vadodara', 'Jamnagar', 'Junagadh'],
-  'Maharashtra': ['All Cities', 'Mumbai', 'Pune', 'Nagpur', 'Nashik'],
-  'Delhi': ['All Cities', 'New Delhi', 'Dwarka', 'Rohini'],
-  'Rajasthan': ['All Cities', 'Jaipur', 'Udaipur', 'Jodhpur']
-};
+function getDeliveryTag(km) {
+  if (km <= 25) return '⚡ 15–30 Mins Express';
+  if (km <= 300) return '🚚 1–2 Days Intercity Parcel';
+  return '📦 3–5 Days All-India Courier';
+}
 
 export default function Slide2Shop({ shops = [], city = 'Bhavnagar' }) {
   const userCity = city || 'Bhavnagar';
-  const [selState, setSelState] = useState('All States');
-  const [selCity, setSelCity] = useState('All Cities');
+  const [selState, setSelState] = useState('All India (Near → Far)');
+  const [selCity, setSelCity] = useState('');
   const [q, setQ] = useState('');
   const [openShop, setOpenShop] = useState(null);
   const [items, setItems] = useState([]);
@@ -88,7 +127,18 @@ export default function Slide2Shop({ shops = [], city = 'Bhavnagar' }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
 
-  const allShops = [...shops.map((s, i) => ({ ...s, distKm: 1.2 + i, status: 'LIVE', bg: '#1E3A8A', icon: '🏪', city_name: s.city_name || userCity, state_name: s.state_name || 'Gujarat' })), ...DEMO_SHOPS];
+  const allShops = [
+    ...shops.map((s, i) => ({
+      ...s,
+      distKm: (s.city_name || userCity).toLowerCase() === userCity.toLowerCase() ? Number((1.1 + i * 0.4).toFixed(1)) : 140 + i * 15,
+      status: 'LIVE',
+      bg: '#1E3A8A',
+      icon: '🏪',
+      city_name: s.city_name || userCity,
+      state_name: s.state_name || 'Gujarat'
+    })),
+    ...DEMO_SHOPS
+  ];
 
   useEffect(() => {
     if (!openShop) return;
@@ -153,13 +203,21 @@ export default function Slide2Shop({ shops = [], city = 'Bhavnagar' }) {
   }
   const wds = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const filtered = [...allShops]
-    .sort((a, b) => ((a.city_name || '').toLowerCase() === userCity.toLowerCase() ? -1 : 1) - ((b.city_name || '').toLowerCase() === userCity.toLowerCase() ? -1 : 1) || (a.distKm || 2) - (b.distKm || 2))
+    .sort((a, b) => {
+      const aLocal = (a.city_name || '').toLowerCase() === userCity.toLowerCase() ? 0 : 1;
+      const bLocal = (b.city_name || '').toLowerCase() === userCity.toLowerCase() ? 0 : 1;
+      return aLocal - bLocal || (a.distKm || 2) - (b.distKm || 2);
+    })
     .filter((s) => {
-      if (selState !== 'All States' && (s.state_name || '').toLowerCase() !== selState.toLowerCase()) return false;
-      if (selCity !== 'All Cities' && (s.city_name || '').toLowerCase() !== selCity.toLowerCase()) return false;
+      if (selState !== 'All India (Near → Far)' && (s.state_name || '').toLowerCase() !== selState.toLowerCase()) return false;
+      if (selCity.trim() && !(s.city_name || '').toLowerCase().includes(selCity.trim().toLowerCase()) && !(s.pincode || '').includes(selCity.trim())) return false;
       const h = `${s.shop_name_en || ''} ${s.category_name || ''} ${s.area_text || ''} ${s.pincode || ''} ${s.city_name || ''} ${s.state_name || ''}`.toLowerCase();
       return !wds.length || wds.every((w) => h.includes(w));
     });
+
+  const citySuggestions = selState !== 'All India (Near → Far)' && STATE_MAJOR_CITIES[selState]
+    ? STATE_MAJOR_CITIES[selState]
+    : Object.values(STATE_MAJOR_CITIES).flat();
 
   return (
     <section style={{ padding: 10, fontSize: 12 }}>
@@ -196,15 +254,10 @@ export default function Slide2Shop({ shops = [], city = 'Bhavnagar' }) {
           <button onClick={() => { setOpenShop(null); setOrderMsg(null); }} style={{ padding: '6px 12px', background: '#111', color: '#FACC15', border: 'none', borderRadius: 8, fontWeight: 'bold', marginBottom: 8 }}>← All Shops</button>
           <div style={{ background: '#fff', border: '1.5px solid #1E3A8A', borderRadius: 11, padding: 10, marginBottom: 8 }}>
             <b style={{ fontSize: 14 }}>{openShop.shop_name_en}</b><br />
-            <small style={{ color: '#475569' }}>{openShop.category_name} • 📍 {openShop.area_text}, {openShop.city_name} ({openShop.pincode}) • 0% Commission</small>
+            <small style={{ color: '#475569' }}>{openShop.category_name} • 📍 {openShop.area_text}, {openShop.city_name} ({openShop.pincode})</small>
+            <div style={{ marginTop: 4, fontSize: 11, fontWeight: 'bold', color: '#16A34A' }}>{getDeliveryTag(openShop.distKm || 2)} • 0% Commission</div>
           </div>
-
-          {orderMsg && (
-            <div style={{ background: '#F0FDF4', border: '2px solid #16A34A', borderRadius: 10, padding: 9, marginBottom: 8, fontSize: 11.5, color: '#14532D' }}>
-              <b>✅ Order Booked!</b> {orderMsg}
-            </div>
-          )}
-
+          {orderMsg && <div style={{ background: '#F0FDF4', border: '2px solid #16A34A', borderRadius: 10, padding: 9, marginBottom: 8, fontSize: 11.5, color: '#14532D' }}><b>✅ Order Booked!</b> {orderMsg}</div>}
           {items.map((it) => {
             const vList = it.variants || [];
             const mList = it.modes || [];
@@ -212,54 +265,44 @@ export default function Slide2Shop({ shops = [], city = 'Bhavnagar' }) {
             const chosenM = selMode[it.id] || mList[0] || '';
             return (
               <div key={it.id} style={{ background: '#fff', border: '1px solid #CBD5E1', borderRadius: 10, padding: 10, marginBottom: 7 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <b>{it.name}</b>
-                  <b style={{ color: '#16A34A', fontSize: 13.5 }}>₹{it.price}</b>
-                </div>
-                {mList.length > 0 && (
-                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 6 }}>
-                    {mList.map((m) => (
-                      <button key={m} onClick={() => setSelMode({ ...selMode, [it.id]: m })} style={{ padding: '4px 8px', borderRadius: 6, border: chosenM === m ? '2px solid #2563EB' : '1px solid #CBD5E1', background: chosenM === m ? '#EFF6FF' : '#fff', fontSize: 10.5, fontWeight: 'bold' }}>{m}</button>
-                    ))}
-                  </div>
-                )}
-                {vList.length > 0 && (
-                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 6 }}>
-                    {vList.map((v) => (
-                      <button key={v.label} disabled={!v.stock} onClick={() => v.stock && setSelVar({ ...selVar, [it.id]: v.label })} style={{ padding: '4px 9px', borderRadius: 6, border: chosenV === v.label ? '2px solid #0F172A' : '1px solid #CBD5E1', background: !v.stock ? '#F1F5F9' : (chosenV === v.label ? '#0F172A' : '#fff'), color: !v.stock ? '#94A3B8' : (chosenV === v.label ? '#fff' : '#111'), textDecoration: !v.stock ? 'line-through' : 'none', opacity: !v.stock ? 0.5 : 1, fontSize: 10.5, fontWeight: 'bold' }}>{v.label}</button>
-                    ))}
-                  </div>
-                )}
-                <button onClick={() => setOrderMsg(`${it.name} (${chosenV} ${chosenM}) • Total ₹${it.price} • PIN: ${Math.floor(1000 + Math.random() * 9000)}`)} style={{ marginTop: 8, width: '100%', padding: 8, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 11.5 }}>Order / Book Now (₹{it.price}) →</button>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><b>{it.name}</b><b style={{ color: '#16A34A', fontSize: 13.5 }}>₹{it.price}</b></div>
+                {mList.length > 0 && <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 6 }}>{mList.map((m) => <button key={m} onClick={() => setSelMode({ ...selMode, [it.id]: m })} style={{ padding: '4px 8px', borderRadius: 6, border: chosenM === m ? '2px solid #2563EB' : '1px solid #CBD5E1', background: chosenM === m ? '#EFF6FF' : '#fff', fontSize: 10.5, fontWeight: 'bold' }}>{m}</button>)}</div>}
+                {vList.length > 0 && <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 6 }}>{vList.map((v) => <button key={v.label} disabled={!v.stock} onClick={() => v.stock && setSelVar({ ...selVar, [it.id]: v.label })} style={{ padding: '4px 9px', borderRadius: 6, border: chosenV === v.label ? '2px solid #0F172A' : '1px solid #CBD5E1', background: !v.stock ? '#F1F5F9' : (chosenV === v.label ? '#0F172A' : '#fff'), color: !v.stock ? '#94A3B8' : (chosenV === v.label ? '#fff' : '#111'), textDecoration: !v.stock ? 'line-through' : 'none', opacity: !v.stock ? 0.5 : 1, fontSize: 10.5, fontWeight: 'bold' }}>{v.label}</button>)}</div>}
+                <button onClick={() => setOrderMsg(`${it.name} (${chosenV} ${chosenM}) • Total ₹${it.price} • ${getDeliveryTag(openShop.distKm || 2)} • PIN: ${Math.floor(1000 + Math.random() * 9000)}`)} style={{ marginTop: 8, width: '100%', padding: 8, background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 11.5 }}>Order / Book Now (₹{it.price}) →</button>
               </div>
             );
           })}
         </div>
       ) : (
         <div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, marginBottom: 6 }}>
-            <select value={selState} onChange={(e) => { setSelState(e.target.value); setSelCity('All Cities'); }} style={{ padding: 7, borderRadius: 9, border: '1.5px solid #1E3A8A', fontSize: 11, fontWeight: 'bold', background: '#EFF6FF', color: '#1E3A8A' }}>
-              {Object.keys(STATE_CITIES).map((st) => <option key={st} value={st}>🗺️ {st}</option>)}
+          <input placeholder="🔍 Search Any Registered Shop, Product, City, Area, Pincode..." value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', padding: 9, marginBottom: 6, borderRadius: 10, border: '2px solid #1E3A8A', fontSize: 12, fontWeight: 'bold', boxSizing: 'border-box' }} />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, marginBottom: 8 }}>
+            <select value={selState} onChange={(e) => { setSelState(e.target.value); setSelCity(''); }} style={{ padding: 6.5, borderRadius: 9, border: '1px solid #94A3B8', fontSize: 10.5, fontWeight: 'bold', background: '#F8FAFC', color: '#1E3A8A' }}>
+              {ALL_INDIA_STATES.map((st) => <option key={st} value={st}>🗺️ {st}</option>)}
             </select>
-            <select value={selCity} onChange={(e) => setSelCity(e.target.value)} style={{ padding: 7, borderRadius: 9, border: '1.5px solid #16A34A', fontSize: 11, fontWeight: 'bold', background: '#F0FDF4', color: '#14532D' }}>
-              {(STATE_CITIES[selState] || STATE_CITIES['All States']).map((ct) => <option key={ct} value={ct}>🏙️ {ct}</option>)}
-            </select>
+            <div>
+              <input list="india-cities-list" placeholder={selState === 'All India (Near → Far)' ? '🏙️ Filter City / PIN (Optional)' : `🏙️ City in ${selState}`} value={selCity} onChange={(e) => setSelCity(e.target.value)} style={{ width: '100%', padding: 6.5, borderRadius: 9, border: '1px solid #94A3B8', fontSize: 10.5, fontWeight: 'bold', background: '#F8FAFC', color: '#14532D', boxSizing: 'border-box' }} />
+              <datalist id="india-cities-list">
+                {citySuggestions.map((ct) => <option key={ct} value={ct} />)}
+              </datalist>
+            </div>
           </div>
-          <input placeholder="🔍 Search Shop, City (Ahmedabad, Surat...), Hardware, Salon..." value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', padding: 8, marginBottom: 8, borderRadius: 10, border: '1.5px solid #1E3A8A', fontSize: 12, boxSizing: 'border-box' }} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7 }}>
             {filtered.map((s) => {
               const live = s.status !== 'LUNCH' && s.status !== 'CLOSED';
+              const isLocal = (s.distKm || 2) <= 25;
               return (
                 <div key={s.id} onClick={() => live && setOpenShop(s)} style={{ background: '#fff', borderRadius: 10, overflow: 'hidden', border: '1px solid #CBD5E1', opacity: live ? 1 : 0.45, cursor: live ? 'pointer' : 'not-allowed' }}>
                   <div style={{ height: 95, background: s.bg || '#1E3A8A', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
                     <span style={{ fontSize: 34 }}>{s.icon || '🏪'}</span>
                     <span style={{ position: 'absolute', top: 4, left: 4, background: live ? '#E11D48' : '#334155', color: '#fff', padding: '1px 5px', borderRadius: 4, fontSize: 8, fontWeight: 'bold' }}>{live ? '🔴 LIVE' : '🍽️ LUNCH'}</span>
-                    <span style={{ position: 'absolute', bottom: 4, right: 4, background: 'rgba(0,0,0,0.7)', color: '#FACC15', padding: '1px 4px', borderRadius: 4, fontSize: 8 }}>{s.distKm}km</span>
+                    <span style={{ position: 'absolute', bottom: 4, right: 4, background: 'rgba(0,0,0,0.75)', color: '#FACC15', padding: '1px 4px', borderRadius: 4, fontSize: 8 }}>{s.distKm}km</span>
                   </div>
                   <div style={{ padding: 6 }}>
                     <div style={{ fontSize: 10, fontWeight: 'bold', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.shop_name_en}</div>
                     <div style={{ fontSize: 8.5, color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.area_text}</div>
                     <div style={{ fontSize: 8.5, fontWeight: 'bold', color: '#1E3A8A' }}>{s.city_name} - {s.pincode}</div>
+                    <div style={{ fontSize: 7.5, fontWeight: 'bold', color: isLocal ? '#16A34A' : '#B45309', marginTop: 1 }}>{isLocal ? '⚡ 15-30m' : (s.distKm <= 300 ? '🚚 1-2 Days' : '📦 3-5 Days')}</div>
                   </div>
                 </div>
               );
