@@ -1,24 +1,24 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 const POPULAR_STOCKS = [
-  { sym: 'TCS', name: 'Tata Consultancy Services', sector: 'IT Services' },
-  { sym: 'RELIANCE', name: 'Reliance Industries Ltd', sector: 'Energy & Retail' },
-  { sym: 'TATAMOTORS', name: 'Tata Motors Ltd', sector: 'Automobile & EV' },
-  { sym: 'HDFCBANK', name: 'HDFC Bank Ltd', sector: 'Private Banking' },
-  { sym: 'INFY', name: 'Infosys Ltd', sector: 'IT Services' },
-  { sym: 'SBIN', name: 'State Bank of India', sector: 'PSU Banking' },
-  { sym: 'ICICIBANK', name: 'ICICI Bank Ltd', sector: 'Private Banking' },
-  { sym: 'BHARTIARTL', name: 'Bharti Airtel Ltd', sector: 'Telecom' },
-  { sym: 'SUNPHARMA', name: 'Sun Pharmaceutical Ind', sector: 'Pharma' },
-  { sym: 'ITC', name: 'ITC Ltd', sector: 'FMCG' },
-  { sym: 'LT', name: 'Larsen & Toubro Ltd', sector: 'Infrastructure' },
-  { sym: 'SUZLON', name: 'Suzlon Energy Ltd', sector: 'Renewable Energy' }
+  { sym: 'TCS', name: 'Tata Consultancy Services' },
+  { sym: 'RELIANCE', name: 'Reliance Industries' },
+  { sym: 'TATAMOTORS', name: 'Tata Motors' },
+  { sym: 'HDFCBANK', name: 'HDFC Bank' },
+  { sym: 'INFY', name: 'Infosys' },
+  { sym: 'SBIN', name: 'State Bank of India' },
+  { sym: 'ICICIBANK', name: 'ICICI Bank' },
+  { sym: 'BHARTIARTL', name: 'Bharti Airtel' },
+  { sym: 'SUNPHARMA', name: 'Sun Pharma' },
+  { sym: 'ITC', name: 'ITC Ltd' },
+  { sym: 'LT', name: 'Larsen & Toubro' },
+  { sym: 'SUZLON', name: 'Suzlon Energy' }
 ];
 
 const ANALYSIS_TABS = [
   { id: 'PATTERN', label: '📊 Chart Pattern & Levels', promptPrefix: 'Provide a detailed Chart Pattern, Price Action, Candlestick structure, Support (S1, S2), Resistance (R1, R2), 50-DMA/200-DMA, and RSI technical study for Indian stock:' },
-  { id: 'FUNDAMENTAL', label: '🏢 Fundamental Audit', promptPrefix: 'Provide an institutional-grade Fundamental Analysis (Business Model, P/E vs Sector, ROE, ROCE, Debt-to-Equity, Revenue & Profit CAGR, Promoter/FII holding, Moat) for Indian stock:' },
+  { id: 'FUNDAMENTAL', label: '🏢 Fundamental Audit', promptPrefix: 'Provide an institutional-grade Fundamental Analysis (Business Model, P/E vs Sector, ROE, ROCE, Debt-to-Equity, Revenue & Profit CAGR, Promoter/FII holding) for Indian stock:' },
   { id: 'FULL', label: '📑 Full 360° Research Report', promptPrefix: 'Provide a complete 360-degree Technical + Chart Pattern + Fundamental + Bull Case vs Bear Risk report for Indian stock:' }
 ];
 export default function GovindShareMarketPage() {
@@ -28,6 +28,7 @@ export default function GovindShareMarketPage() {
   const [report, setReport] = useState('');
   const [loading, setLoading] = useState(false);
   const [watchlist, setWatchlist] = useState(['TCS', 'RELIANCE', 'TATAMOTORS', 'HDFCBANK']);
+  const chartBoxRef = useRef(null);
 
   useEffect(() => {
     try {
@@ -35,6 +36,36 @@ export default function GovindShareMarketPage() {
       if (Array.isArray(saved) && saved.length) setWatchlist(saved);
     } catch {}
   }, []);
+
+  useEffect(() => {
+    const box = chartBoxRef.current;
+    if (!box) return;
+    box.innerHTML = '';
+    const widgetDiv = document.createElement('div');
+    widgetDiv.className = 'tradingview-widget-container__widget';
+    widgetDiv.style.height = '380px';
+    widgetDiv.style.width = '100%';
+    const script = document.createElement('script');
+    script.src = 'https://tradingview.com';
+    script.type = 'text/javascript';
+    script.async = true;
+    script.innerHTML = JSON.stringify({
+      autosize: true,
+      symbol: `BSE:${symbol}`,
+      interval: 'D',
+      timezone: 'Asia/Kolkata',
+      theme: 'dark',
+      style: '1',
+      locale: 'en',
+      enable_publishing: false,
+      allow_symbol_change: true,
+      calendar: false,
+      studies: ['STD;RSI', 'STD;SMA'],
+      support_host: 'https://tradingview.com'
+    });
+    box.appendChild(widgetDiv);
+    box.appendChild(script);
+  }, [symbol]);
 
   function selectStock(rawSym) {
     const clean = String(rawSym || '').trim().toUpperCase().replace(/[^A-Z0-9&-]/g, '');
@@ -81,8 +112,6 @@ export default function GovindShareMarketPage() {
     }
     setLoading(false);
   }
-  const tvChartUrl = `https://tradingview.com{encodeURIComponent(symbol)}&interval=D&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=0f172a&studies=RSI%40tv-basicstudies%1FMASimple%40tv-basicstudies&theme=dark&style=1&timezone=Asia%2FKolkata&withdateranges=1&showpopupbutton=1&locale=en`;
-
   return (
     <main style={{ maxWidth: 520, margin: '0 auto', minHeight: '100vh', background: '#090D16', color: '#F8FAFC', fontFamily: 'sans-serif', paddingBottom: 40 }}>
       <div style={{ background: '#0F172A', padding: '11px 14px', borderBottom: '2px solid #FACC15', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -134,7 +163,7 @@ export default function GovindShareMarketPage() {
               {watchlist.includes(symbol) ? '★ In Watchlist' : '☆ Watchlist'}
             </button>
           </div>
-          <iframe src={tvChartUrl} title={`Live Chart ${symbol}`} style={{ width: '100%', height: 350, border: 'none', display: 'block', background: '#090D16' }} />
+          <div ref={chartBoxRef} className="tradingview-widget-container" style={{ height: 380, width: '100%' }} />
         </div>
 
         <div style={{ background: '#0F172A', border: '1.5px solid #2563EB', borderRadius: 12, padding: 11, marginBottom: 10 }}>
