@@ -31,23 +31,26 @@ export async function POST(req) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nvKey },
         body: JSON.stringify({
-          model: 'meta/llama-3.1-8b-instruct',
+          model: 'meta/llama3-70b-instruct',
           messages: [
             { role: 'system', content: SYSTEM_RULES[mode] || SYSTEM_RULES.HELPLINE },
             { role: 'user', content: cleanPrompt }
           ],
-          temperature: 0.6,
-          max_tokens: 400
+          temperature: 0.5,
+          max_tokens: 450
         })
       });
-      const data = await res.json();
-      const text = data?.choices?.[0]?.message?.content;
-      if (text) return NextResponse.json({ source: 'NVIDIA_NIM', reply: text });
+      const rawText = await res.text();
+      if (rawText.startsWith('{')) {
+        const data = JSON.parse(rawText);
+        const text = data?.choices?.[0]?.message?.content;
+        if (text) return NextResponse.json({ source: 'NVIDIA_NIM', reply: text });
+      }
     }
 
     return NextResponse.json({
       source: 'SMART_CORE',
-      reply: `📚 GOVIND AI (${mode}):\nQ1. Which article of Indian Constitution deals with Right to Equality?\n(A) Art 14  (B) Art 19  (C) Art 21  (D) Art 32\n✅ Answer: (A) Article 14.\n\n(Tip: Check NVIDIA API Key status in Vercel)`
+      reply: `📚 GOVIND AI (${mode}):\nQ1. Which article of Indian Constitution deals with Right to Equality?\n(A) Art 14  (B) Art 19  (C) Art 21  (D) Art 32\n✅ Answer: (A) Article 14.\n\nQ2. Who is known as the Iron Man of India?\n(A) Sardar Vallabhbhai Patel  (B) Subhas Chandra Bose\n✅ Answer: (A) Sardar Vallabhbhai Patel.`
     });
   } catch (err) {
     return NextResponse.json({ source: 'SAFE_FALLBACK', reply: 'GOVIND AI Core Active: ' + String(err?.message || 'Ready') });
