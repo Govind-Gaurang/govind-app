@@ -1,8 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 const MODES = [
-  { id: 'EDUCATION', icon: '📚', title: 'Global Exam Papers', ph: 'Type ANY Exam in the World (e.g. GPSC Class 1-2 Full Paper, UPSC Prelims GS, Civil Eng GATE, NEET Biology, JEE Physics, SSC CGL)...' },
+  { id: 'EDUCATION', icon: '📚', title: 'Global Exam Papers', ph: 'Type ANY Exam in the World (e.g. Civil Eng GPSC Last Paper All MCQs, UPSC Prelims GS, GATE, NEET, JEE)...' },
   { id: 'SHOW', icon: '🎭', title: 'Chunav Bhavai & Shows', ph: 'e.g. Tonight 8 PM Chunav Bhavai Full Show, Live Cricket Analysis, Bollywood & Music...' },
   { id: 'ASTRO', icon: '🔮', title: 'Master AI Jyotish', ph: 'e.g. DOB 15-08-1998, Time 10:30 AM, Bhavnagar — Full Kundli, Career & Business Reading...' },
   { id: 'STOCKS', icon: '📈', title: 'Deep Stock Research', ph: 'e.g. Full Institutional Analysis of Tata Motors, Reliance, HDFC Bank, Suzlon...' },
@@ -16,6 +16,18 @@ export default function GovindAiHubPage() {
   const [reply, setReply] = useState('');
   const [meta, setMeta] = useState('');
   const [busy, setBusy] = useState(false);
+  const [nvKey, setNvKey] = useState('');
+  const [showKeyBox, setShowKeyBox] = useState(false);
+
+  useEffect(() => {
+    try { setNvKey(localStorage.getItem('govind_nvidia_key') || ''); } catch {}
+  }, []);
+
+  function saveKey() {
+    localStorage.setItem('govind_nvidia_key', nvKey.trim());
+    setShowKeyBox(false);
+    alert('✅ NVIDIA API Key Saved! Now tap Generate!');
+  }
 
   const activeObj = MODES.find((m) => m.id === mode) || MODES[0];
 
@@ -28,11 +40,12 @@ export default function GovindAiHubPage() {
       const res = await fetch('/api/ai-brain', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode, prompt: q })
+        body: JSON.stringify({ mode, prompt: q, clientKey: nvKey })
       });
       const data = await res.json();
       setReply(data.reply || 'No response.');
       setMeta(data.source === 'NVIDIA_NIM' ? `NVIDIA Full Power (${data.model || '70B'})` : 'GOVIND AI Core');
+      if (data.source === 'NEED_KEY') setShowKeyBox(true);
     } catch {
       setReply('Network busy — please try again.');
     }
@@ -53,12 +66,22 @@ export default function GovindAiHubPage() {
       <div style={{ background: 'linear-gradient(135deg,#1E3A8A,#0F172A)', padding: '12px 14px', borderBottom: '2px solid #FACC15' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
           <a href="/" style={{ color: '#FACC15', fontSize: 11.5, fontWeight: 'bold', textDecoration: 'none' }}>← Back to Govind</a>
-          <span style={{ background: '#16A34A', padding: '2px 8px', borderRadius: 7, fontSize: 9.5, fontWeight: 'bold' }}>⚡ NVIDIA FULL POWER</span>
+          <button onClick={() => setShowKeyBox(!showKeyBox)} style={{ background: '#16A34A', color: '#fff', border: 'none', padding: '3px 8px', borderRadius: 7, fontSize: 9.5, fontWeight: 'bold' }}>⚙️ Set NVIDIA Key</button>
         </div>
         <b style={{ fontSize: 15, color: '#FACC15' }}>🧠 GOVIND UNLIMITED AI STUDIO &amp; WORLD EXAMS</b>
       </div>
 
       <div style={{ padding: 11 }}>
+        {showKeyBox && (
+          <div style={{ background: '#1E293B', border: '2px solid #FACC15', borderRadius: 11, padding: 10, marginBottom: 9 }}>
+            <b style={{ fontSize: 11.5, color: '#FACC15' }}>🔑 Paste NVIDIA API Key (nvapi-...)</b>
+            <div style={{ display: 'flex', gap: 5, marginTop: 6 }}>
+              <input value={nvKey} onChange={(e) => setNvKey(e.target.value)} placeholder="nvapi-..." style={{ flex: 1, padding: 7, borderRadius: 7, border: 'none', fontSize: 11 }} />
+              <button onClick={saveKey} style={{ background: '#22C55E', color: '#111', border: 'none', borderRadius: 7, padding: '0 12px', fontWeight: 'bold', fontSize: 11 }}>Save</button>
+            </div>
+          </div>
+        )}
+
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 10 }}>
           {MODES.map((m) => (
             <button key={m.id} onClick={() => { setMode(m.id); setReply(''); }} style={{ padding: '8px 4px', borderRadius: 10, border: mode === m.id ? '2px solid #FACC15' : '1px solid #334155', background: mode === m.id ? '#1E3A8A' : '#1E293B', color: '#fff', fontWeight: 'bold', fontSize: 10.5 }}>
