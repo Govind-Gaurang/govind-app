@@ -31,13 +31,13 @@ export async function POST(req) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nvKey },
         body: JSON.stringify({
-          model: 'meta/llama-3.3-70b-instruct',
+          model: 'meta/llama-3.1-8b-instruct',
           messages: [
             { role: 'system', content: SYSTEM_RULES[mode] || SYSTEM_RULES.HELPLINE },
             { role: 'user', content: cleanPrompt }
           ],
           temperature: 0.6,
-          max_tokens: 450
+          max_tokens: 400
         })
       });
       const data = await res.json();
@@ -45,16 +45,11 @@ export async function POST(req) {
       if (text) return NextResponse.json({ source: 'NVIDIA_NIM', reply: text });
     }
 
-    const demoReplies = {
-      ASTRO: `🔮 Kundli & Graha Analysis for "${cleanPrompt}": Shubh yog is active this week. Wear yellow/white on Thursday for positive energy. (Spiritual & Entertainment Insight Only)`,
-      STOCKS: `📈 Market Overview for "${cleanPrompt}": Check 50-DMA & 200-DMA volume breakout before entry. Strong sector momentum visible. (SEBI Disclaimer: Educational Analysis Only)`,
-      SHOW: `🎭 Mastermind Live Show ("${cleanPrompt}"): Namaskar Bharat! Tonight at 08:00 PM IST on Chunav Bhavai & Live Arena — sharp analysis, zero bias, full entertainment!`,
-      EDUCATION: `📚 AI Mock Paper ("${cleanPrompt}"):\nQ1. Which article of Indian Constitution deals with Right to Equality?\n(A) Art 14  (B) Art 19  (C) Art 21  (D) Art 32\n✅ Answer: (A) Article 14.`,
-      DOCTOR: `🩺 Health Guidance ("${cleanPrompt}"): Stay hydrated, monitor temperature/BP, and avoid self-medication. For urgent help, tap 108 Ambulance or consult an MBBS Doctor.`,
-      HELPLINE: `🎧 GOVIND 24x7 Support: We received "${cleanPrompt}". Our local 0% commission store, rider, and Banq team is active 24x7 to assist you!`
-    };
-    return NextResponse.json({ source: 'SMART_CORE', reply: demoReplies[mode] || demoReplies.HELPLINE });
-  } catch {
-    return NextResponse.json({ source: 'SAFE_FALLBACK', reply: 'GOVIND AI is ready! Please try again in a moment.' });
+    return NextResponse.json({
+      source: 'SMART_CORE',
+      reply: `📚 GOVIND AI (${mode}):\nQ1. Which article of Indian Constitution deals with Right to Equality?\n(A) Art 14  (B) Art 19  (C) Art 21  (D) Art 32\n✅ Answer: (A) Article 14.\n\n(Tip: Check NVIDIA API Key status in Vercel)`
+    });
+  } catch (err) {
+    return NextResponse.json({ source: 'SAFE_FALLBACK', reply: 'GOVIND AI Core Active: ' + String(err?.message || 'Ready') });
   }
 }
