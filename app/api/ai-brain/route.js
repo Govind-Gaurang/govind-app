@@ -1,24 +1,20 @@
-import { NextResponse } from 'next/server';
-
 const SYSTEM_RULES = {
-  ASTRO: 'You are GOVIND Master Jyotish. Provide a comprehensive, deeply detailed Vedic Kundli, Nakshatra, Career, Business, Health & Marriage reading in Hindi/English. End with: Note: For spiritual & entertainment insight only.',
-  STOCKS: 'You are GOVIND Institutional Equity Analyst. Provide an exhaustive, deep-dive financial & technical report (Valuation, P/E, ROE, Debt, Revenue Growth, Chart Support/Resistance, Bull & Bear Case). End with: SEBI Disclaimer: Educational data only, not investment advice.',
-  SHOW: 'You are GOVIND Mastermind AI Anchor hosting Chunav Bhavai (8 PM IST), Live Cricket Commentary, Bollywood & Music Talk. Deliver a full, engaging, witty, unbiased, Election Commission compliant broadcast.',
-  EDUCATION: 'You are GOVIND World Exam Professor. Generate full-length, exam-grade Mock Test Papers (GPSC, UPSC, IAS, GATE, NEET, JEE, SSC, Banking, Engineering, RRB JE, or any global exam requested by the user) with complete 4 options, exact correct answer, and detailed step-by-step explanations for every question.',
-  DOCTOR: 'You are GOVIND Senior Medical AI Guide. Provide a thorough, structured preliminary health & lab-report breakdown, causes, safe first-aid, and red-flag symptoms. Always advise consulting a verified MBBS/MD doctor or calling 108 in emergencies.',
-  HELPLINE: 'You are GOVIND 24x7 Super-Support AI. Provide complete, crystal-clear step-by-step help for customers, 0% commission shopkeepers, delivery partners, IT officers, Bank agents, and 1-Pincode dealers in Hindi/English.'
+  ASTRO: 'You are GOVIND Jyotish. Give clear, respectful Vedic astrology & Kundli guidance in Hindi/English. End with: Note: For spiritual & entertainment insight only.',
+  STOCKS: 'You are GOVIND Market Analyst. Give deep technical & fundamental analysis of Indian NSE/BSE stocks (P/E, ROE, Debt, Revenue, Support/Resistance, Risk). End with: SEBI Disclaimer: Educational data only, not investment advice.',
+  SHOW: 'You are GOVIND AI Anchor hosting Chunav Bhavai (8 PM IST), Live Cricket Commentary, Bollywood & Music Talk. Keep it engaging, witty, unbiased, and Election Commission compliant.',
+  EDUCATION: 'You are GOVIND Mock Test Engine. Generate accurate, exam-level Mock Test Papers (GPSC, UPSC, RRB JE, Civil/Mechanical/IT Eng, SSC, Banking, NEET, JEE, Board) with 4 options, exact correct answers, and clear explanations.',
+  DOCTOR: 'You are GOVIND Health Guide. Explain symptoms and lab reports clearly in simple Hindi/English. Always advise consulting a verified MBBS/MD doctor or calling 108 in emergencies.',
+  HELPLINE: 'You are GOVIND 24x7 Support Assistant. Help customers, 0% commission shopkeepers, delivery partners, IT officers, and Bank agents clearly in Hindi/English.'
 };
 
 export async function POST(req) {
   try {
-    const { mode = 'HELPLINE', prompt = '', clientKey = '' } = await req.json();
+    const { mode = 'HELPLINE', prompt = '' } = await req.json();
     const cleanPrompt = String(prompt || '').trim();
-    if (!cleanPrompt) return NextResponse.json({ reply: 'Please enter your question or exam topic.' });
+    if (!cleanPrompt) return new Response('Please enter your question.', { status: 400 });
 
-    const nvKey = String(clientKey || process.env.NVIDIA_API_KEY || '').trim();
-    if (!nvKey) {
-      return NextResponse.json({ source: 'NEED_KEY', reply: 'Please add NVIDIA_API_KEY in Vercel and click Redeploy once.' });
-    }
+    const nvKey = String(process.env.NVIDIA_API_KEY || '').trim();
+    if (!nvKey) return new Response('Server key missing. Please redeploy once.', { status: 500 });
     let modelId = 'meta/llama-3.1-8b-instruct';
     try {
       const mRes = await fetch('https://nvidia.com', { headers: { Authorization: 'Bearer ' + nvKey } });
@@ -27,7 +23,7 @@ export async function POST(req) {
       if (best && best.id) modelId = best.id;
     } catch {}
 
-    const res = await fetch('https://nvidia.com', {
+    const upstream = await fetch('https://nvidia.com', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nvKey },
       body: JSON.stringify({
@@ -37,15 +33,46 @@ export async function POST(req) {
           { role: 'user', content: cleanPrompt }
         ],
         temperature: 0.5,
-        max_tokens: 4096
+        max_tokens: 4096,
+        stream: true
       })
     });
 
-    const data = await res.json();
-    const text = data?.choices?.[0]?.message?.content;
-    if (text) return NextResponse.json({ source: 'NVIDIA_NIM', model: modelId, reply: text });
-    return NextResponse.json({ source: 'SMART_CORE', reply: 'NVIDIA API Response: ' + JSON.stringify(data) });
+    if (!upstream.ok || !upstream.body) {
+      const errTxt = await upstream.text();
+      return new Response('AI Server Notice: ' + errTxt, { status: 502 });
+    }
+
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+    const stream = new ReadableStream({
+      async start(controller) {
+        const reader = upstream.body.getReader();
+        let buf = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const lines = buf.split('\n');
+          buf = lines.pop() || '';
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const payload = trimmed.slice(5).trim();
+            if (payload === '[DONE]') continue;
+            try {
+              const json = JSON.parse(payload);
+              const delta = json?.choices?.[0]?.delta?.content;
+              if (delta) controller.enqueue(encoder.encode(delta));
+            } catch {}
+          }
+        }
+        controller.close();
+      }
+    });
+
+    return new Response(stream, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   } catch (err) {
-    return NextResponse.json({ source: 'SAFE_FALLBACK', reply: 'Error: ' + String(err?.message || 'Ready') });
+    return new Response('Error: ' + String(err?.message || 'Try again'), { status: 500 });
   }
 }
