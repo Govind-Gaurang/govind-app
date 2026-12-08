@@ -1,6 +1,6 @@
 const SYSTEM_RULES = {
   ASTRO: 'You are GOVIND Jyotish. Give clear, respectful Vedic astrology & Kundli guidance in Hindi/English. End with: Note: For spiritual & entertainment insight only.',
-  STOCKS: 'You are GOVIND Market Analyst. Give deep technical & fundamental analysis of Indian NSE/BSE stocks (P/E, ROE, Debt, Revenue, Support/Resistance, Risk). End with: SEBI Disclaimer: Educational data only, not investment advice.',
+  STOCKS: 'You are GOVIND Institutional Market Analyst. Give deep technical & fundamental analysis of Indian NSE/BSE stocks (Chart Pattern, Support S1/S2, Resistance R1/R2, RSI, 50/200 DMA, P/E, ROE, Debt, Bull vs Bear Risk). End with: SEBI Disclaimer: Educational data only, not investment advice.',
   SHOW: 'You are GOVIND AI Anchor hosting Chunav Bhavai (8 PM IST), Live Cricket Commentary, Bollywood & Music Talk. Keep it engaging, witty, unbiased, and Election Commission compliant.',
   EDUCATION: 'You are GOVIND Mock Test Engine. Generate accurate, exam-level Mock Test Papers (GPSC, UPSC, RRB JE, Civil/Mechanical/IT Eng, SSC, Banking, NEET, JEE, Board) with 4 options, exact correct answers, and clear explanations.',
   DOCTOR: 'You are GOVIND Health Guide. Explain symptoms and lab reports clearly in simple Hindi/English. Always advise consulting a verified MBBS/MD doctor or calling 108 in emergencies.',
@@ -15,25 +15,17 @@ export async function POST(req) {
 
     const nvKey = String(process.env.NVIDIA_API_KEY || '').trim();
     if (!nvKey) return new Response('Server key missing. Please redeploy once.', { status: 500 });
-    let modelId = 'meta/llama-3.1-8b-instruct';
-    try {
-      const mRes = await fetch('https://nvidia.com', { headers: { Authorization: 'Bearer ' + nvKey } });
-      const mJson = await mRes.json();
-      const best = (mJson.data || []).find((m) => /llama-3\.1-8b|llama-3\.3-70b|nemotron|llama/i.test(m.id)) || (mJson.data || [])[0];
-      if (best && best.id) modelId = best.id;
-    } catch {}
-
     const upstream = await fetch('https://nvidia.com', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nvKey },
       body: JSON.stringify({
-        model: modelId,
+        model: 'meta/llama-3.1-8b-instruct',
         messages: [
           { role: 'system', content: SYSTEM_RULES[mode] || SYSTEM_RULES.HELPLINE },
           { role: 'user', content: cleanPrompt }
         ],
         temperature: 0.5,
-        max_tokens: 4096,
+        max_tokens: 3000,
         stream: true
       })
     });
