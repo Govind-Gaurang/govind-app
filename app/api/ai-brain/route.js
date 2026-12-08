@@ -18,27 +18,40 @@ Structure the response clearly with:
   HELPLINE: `You are GOVIND 24x7 support assistant for customers, 0% commission merchants, delivery partners, IT officers, and Bank agents.`
 };
 
+const encoder = new TextEncoder();
+
+function sseEvent(data) {
+  return encoder.encode(`data: ${JSON.stringify(data)}\n\n`);
+}
 export async function POST(request) {
+  const apiKey = String(process.env.NVIDIA_API_KEY || '').trim();
+  if (!apiKey) {
+    return Response.json({ error: 'NVIDIA_API_KEY missing in Vercel Environment Variables.' }, { status: 500 });
+  }
+
+  let body;
   try {
-    const apiKey = String(process.env.NVIDIA_API_KEY || '').trim();
-    if (!apiKey) {
-      return Response.json({ error: 'NVIDIA_API_KEY missing in Vercel Environment Variables.' }, { status: 500 });
-    }
+    body = await request.json();
+  } catch {
+    return Response.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+  }
 
-    const body = await request.json();
-    const mode = String(body?.mode || 'HELPLINE').toUpperCase();
-    const prompt = String(body?.prompt || '').trim();
-    const context = body?.context ? String(body.context) : '';
-    if (!prompt) return Response.json({ error: 'Prompt required.' }, { status: 400 });
+  const mode = String(body?.mode || 'HELPLINE').toUpperCase();
+  const prompt = String(body?.prompt || '').trim();
+  const context = body?.context ? String(body.context) : '';
+  if (!prompt) return Response.json({ error: 'A prompt is required.' }, { status: 400 });
 
-    const systemPrompt = MODE_PROMPTS[mode] || MODE_PROMPTS.HELPLINE;
-    const userContent = context ? `${prompt}\n\nMarket Price Data:\n${context}` : prompt;
+  const systemPrompt = MODE_PROMPTS[mode] || MODE_PROMPTS.HELPLINE;
+  const userContent = context ? `${prompt}\n\nMarket Price Data:\n${context}` : prompt;
 
-    const upstream = await fetch(NVIDIA_URL, {
+  let upstream;
+  try {
+    upstream = await fetch(NVIDIA_URL, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream'
       },
       body: JSON.stringify({
         model: MODEL,
@@ -48,19 +61,65 @@ export async function POST(request) {
         ],
         temperature: 0.3,
         max_tokens: 1400,
-        stream: false
+        stream: true
       })
     });
-
-    const raw = await upstream.text();
-    if (!upstream.ok) {
-      return Response.json({ error: `NVIDIA API Error (${upstream.status}): ${raw.slice(0, 250)}` }, { status: upstream.status });
-    }
-
-    const parsed = JSON.parse(raw);
-    const reply = parsed?.choices?.[0]?.message?.content || 'No analysis returned.';
-    return Response.json({ reply });
-  } catch (e) {
-    return Response.json({ error: `Server Error: ${e?.message || 'Try again'}` }, { status: 500 });
+  } catch (error) {
+    return Response.json({ error: `Could not connect to NVIDIA: ${error?.message || 'Network error.'}` }, { status: 502 });
   }
+
+  if (!upstream.ok || !upstream.body) {
+    const errorText = await upstream.text().catch(() => '');
+    return Response.json({ error: `NVIDIA API Error (${upstream.status}): ${errorText.slice(0, 250)}` }, { status: upstream.status || 502 });
+  }
+
+  const reader = upstream.body.getReader();
+  const decoder = new TextDecoder();
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      let buffer = '';
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          for (const rawLine of lines) {
+            const line = rawLine.trim();
+            if (!line.startsWith('data:')) continue;
+            const payload = line.slice(5).trim();
+            if (payload === '[DONE]') {
+              controller.enqueue(sseEvent({ done: true }));
+              continue;
+            }
+            try {
+              const json = JSON.parse(payload);
+              const text = json?.choices?.[0]?.delta?.content || json?.choices?.[0]?.message?.content || '';
+              if (text) controller.enqueue(sseEvent({ text }));
+            } catch {}
+          }
+        }
+        controller.enqueue(sseEvent({ done: true }));
+      } catch (error) {
+        controller.enqueue(sseEvent({ error: `Streaming failed: ${error?.message || 'Unknown error.'}` }));
+      } finally {
+        controller.close();
+        reader.releaseLock();
+      }
+    },
+    cancel() {
+      reader.cancel().catch(() => {});
+    }
+  });
+
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no'
+    }
+  });
 }
