@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
 
 const SYSTEM_RULES = {
   ASTRO: 'You are GOVIND Master Jyotish. Provide a comprehensive, deeply detailed Vedic Kundli, Nakshatra, Career, Business, Health & Marriage reading in Hindi/English. End with: Note: For spiritual & entertainment insight only.',
@@ -16,53 +15,36 @@ export async function POST(req) {
     const cleanPrompt = String(prompt || '').trim();
     if (!cleanPrompt) return NextResponse.json({ reply: 'Please enter your question or exam topic.' });
 
-    let nvKey = String(clientKey || process.env.NVIDIA_API_KEY || '').trim();
+    const nvKey = String(clientKey || process.env.NVIDIA_API_KEY || '').trim();
     if (!nvKey) {
-      try {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-        if (url && key) {
-          const sb = createClient(url, key);
-          const { data } = await sb.from('app_settings').select('nvidia_api_key').eq('id', 1).maybeSingle();
-          if (data && data.nvidia_api_key) nvKey = data.nvidia_api_key.trim();
-        }
-      } catch {}
+      return NextResponse.json({ source: 'NEED_KEY', reply: 'Please add NVIDIA_API_KEY in Vercel and click Redeploy once.' });
     }
-    if (nvKey) {
-      let modelId = 'meta/llama-3.1-8b-instruct';
-      try {
-        const mRes = await fetch('https://nvidia.com', { headers: { Authorization: 'Bearer ' + nvKey } });
-        const mJson = await mRes.json();
-        const best = (mJson.data || []).find((m) => /llama-3\.1-8b|llama-3\.3-70b|nemotron|llama/i.test(m.id)) || (mJson.data || [])[0];
-        if (best && best.id) modelId = best.id;
-      } catch {}
+    let modelId = 'meta/llama-3.1-8b-instruct';
+    try {
+      const mRes = await fetch('https://nvidia.com', { headers: { Authorization: 'Bearer ' + nvKey } });
+      const mJson = await mRes.json();
+      const best = (mJson.data || []).find((m) => /llama-3\.1-8b|llama-3\.3-70b|nemotron|llama/i.test(m.id)) || (mJson.data || [])[0];
+      if (best && best.id) modelId = best.id;
+    } catch {}
 
-      const res = await fetch('https://nvidia.com', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nvKey },
-        body: JSON.stringify({
-          model: modelId,
-          messages: [
-            { role: 'system', content: SYSTEM_RULES[mode] || SYSTEM_RULES.HELPLINE },
-            { role: 'user', content: cleanPrompt }
-          ],
-          temperature: 0.5,
-          max_tokens: 4096
-        })
-      });
-      const rawText = await res.text();
-      if (rawText.startsWith('{')) {
-        const data = JSON.parse(rawText);
-        const text = data?.choices?.[0]?.message?.content;
-        if (text) return NextResponse.json({ source: 'NVIDIA_NIM', model: modelId, reply: text });
-        if (data?.detail || data?.message) return NextResponse.json({ source: 'SMART_CORE', reply: 'NVIDIA Notice: ' + (data.detail || data.message) });
-      }
-    }
-
-    return NextResponse.json({
-      source: 'NEED_KEY',
-      reply: '🔑 Tap "⚙️ Set NVIDIA Key" at top-right once and paste your nvapi-... key!'
+    const res = await fetch('https://nvidia.com', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nvKey },
+      body: JSON.stringify({
+        model: modelId,
+        messages: [
+          { role: 'system', content: SYSTEM_RULES[mode] || SYSTEM_RULES.HELPLINE },
+          { role: 'user', content: cleanPrompt }
+        ],
+        temperature: 0.5,
+        max_tokens: 4096
+      })
     });
+
+    const data = await res.json();
+    const text = data?.choices?.[0]?.message?.content;
+    if (text) return NextResponse.json({ source: 'NVIDIA_NIM', model: modelId, reply: text });
+    return NextResponse.json({ source: 'SMART_CORE', reply: 'NVIDIA API Response: ' + JSON.stringify(data) });
   } catch (err) {
     return NextResponse.json({ source: 'SAFE_FALLBACK', reply: 'Error: ' + String(err?.message || 'Ready') });
   }
