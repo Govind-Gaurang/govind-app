@@ -3,6 +3,18 @@ export const dynamic = 'force-dynamic';
 
 const YAHOO = 'https://yahoo.com';
 
+const INDEX_MAP = {
+  'NIFTY 50': '^NSEI',
+  'NIFTY': '^NSEI',
+  'SENSEX': '^BSESN',
+  'BANK NIFTY': '^NSEBANK',
+  'BANKNIFTY': '^NSEBANK',
+  'FINNIFTY': 'NIFTY_FIN_SERVICE.NS',
+  'INDIA VIX': '^INDIAVIX',
+  'GOLD': 'GC=F',
+  'SILVER': 'SI=F'
+};
+
 const RANGES = {
   '1D': ['1d', '5m'],
   '5D': ['5d', '15m'],
@@ -17,13 +29,17 @@ const num = (v) => (Number.isFinite(Number(v)) && v !== null ? Number(v) : null)
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
-  let symbol = String(searchParams.get('symbol') || '').trim().toUpperCase();
+  let raw = String(searchParams.get('symbol') || '').trim().toUpperCase();
   const rangeKey = searchParams.get('range') || '3M';
 
-  if (!symbol) {
+  if (!raw) {
     return Response.json({ error: 'Stock symbol required (e.g. TCS).' }, { status: 400 });
   }
-  if (!symbol.includes('.')) symbol += '.NS';
+
+  let symbol = INDEX_MAP[raw] || raw;
+  if (!symbol.includes('.') && !symbol.startsWith('^') && !symbol.includes('=')) {
+    symbol += '.NS';
+  }
 
   const [range, interval] = RANGES[rangeKey] || RANGES['3M'];
   const url = `${YAHOO}/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}&includePrePost=false`;
@@ -40,7 +56,7 @@ export async function GET(request) {
 
     if (!res.ok) {
       return Response.json(
-        { error: `Market data error ${res.status}: ${text.slice(0, 200)}` },
+        { error: `Market data unavailable for ${raw} (${res.status})` },
         { status: res.status }
       );
     }
@@ -49,7 +65,7 @@ export async function GET(request) {
     const result = data?.chart?.result?.[0];
     if (!result) {
       return Response.json(
-        { error: data?.chart?.error?.description || `No data found for ${symbol}.` },
+        { error: data?.chart?.error?.description || `No data found for ${raw}.` },
         { status: 404 }
       );
     }
@@ -69,7 +85,7 @@ export async function GET(request) {
     }
 
     if (!candles.length) {
-      return Response.json({ error: `No candle data for ${symbol}.` }, { status: 404 });
+      return Response.json({ error: `No candle data for ${raw}.` }, { status: 404 });
     }
 
     const last = candles[candles.length - 1];
@@ -77,7 +93,7 @@ export async function GET(request) {
     const price = meta.regularMarketPrice ?? last.close;
 
     return Response.json({
-      symbol,
+      symbol: raw,
       exchange: meta.exchangeName || 'NSE',
       currency: meta.currency || 'INR',
       regularMarketPrice: price,
