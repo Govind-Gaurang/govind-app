@@ -12,20 +12,22 @@ const SYSTEM_RULES = {
 
 export async function POST(req) {
   try {
-    const { mode = 'HELPLINE', prompt = '' } = await req.json();
+    const { mode = 'HELPLINE', prompt = '', clientKey = '' } = await req.json();
     const cleanPrompt = String(prompt || '').trim();
     if (!cleanPrompt) return NextResponse.json({ reply: 'Please enter your question or exam topic.' });
 
-    let nvKey = process.env.NVIDIA_API_KEY || '';
-    try {
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (url && key) {
-        const sb = createClient(url, key);
-        const { data } = await sb.from('app_settings').select('nvidia_api_key').eq('id', 1).maybeSingle();
-        if (data && data.nvidia_api_key) nvKey = data.nvidia_api_key.trim();
-      }
-    } catch {}
+    let nvKey = String(clientKey || process.env.NVIDIA_API_KEY || '').trim();
+    if (!nvKey) {
+      try {
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        if (url && key) {
+          const sb = createClient(url, key);
+          const { data } = await sb.from('app_settings').select('nvidia_api_key').eq('id', 1).maybeSingle();
+          if (data && data.nvidia_api_key) nvKey = data.nvidia_api_key.trim();
+        }
+      } catch {}
+    }
     if (nvKey) {
       let modelId = 'meta/llama-3.3-70b-instruct';
       try {
@@ -58,8 +60,8 @@ export async function POST(req) {
     }
 
     return NextResponse.json({
-      source: 'SMART_CORE',
-      reply: '⚠️ Save your nvapi-... key in Admin Panel (/admin) or click Redeploy once in Vercel!'
+      source: 'NEED_KEY',
+      reply: '🔑 Tap "⚙️ Set NVIDIA Key" at top-right once and paste your nvapi-... key!'
     });
   } catch (err) {
     return NextResponse.json({ source: 'SAFE_FALLBACK', reply: 'Error: ' + String(err?.message || 'Ready') });
