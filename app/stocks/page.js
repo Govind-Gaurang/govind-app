@@ -17,9 +17,9 @@ const POPULAR_STOCKS = [
 ];
 
 const ANALYSIS_TABS = [
-  { id: 'PATTERN', label: '📊 Chart Pattern & Levels', promptPrefix: 'Provide a detailed Chart Pattern, Price Action, Candlestick structure, Support (S1, S2), Resistance (R1, R2), 50-DMA/200-DMA, and RSI technical study for NSE stock:' },
-  { id: 'FUNDAMENTAL', label: '🏢 Fundamental Audit', promptPrefix: 'Provide an institutional-grade Fundamental Analysis (Business Model, P/E vs Sector, ROE, ROCE, Debt-to-Equity, Revenue & Profit CAGR, Promoter/FII holding, Moat) for NSE stock:' },
-  { id: 'FULL', label: '📑 Full 360° Research Report', promptPrefix: 'Provide a complete 360-degree Technical + Chart Pattern + Fundamental + Bull Case vs Bear Risk report for NSE stock:' }
+  { id: 'PATTERN', label: '📊 Chart Pattern & Levels', promptPrefix: 'Provide a detailed Chart Pattern, Price Action, Candlestick structure, Support (S1, S2), Resistance (R1, R2), 50-DMA/200-DMA, and RSI technical study for Indian stock:' },
+  { id: 'FUNDAMENTAL', label: '🏢 Fundamental Audit', promptPrefix: 'Provide an institutional-grade Fundamental Analysis (Business Model, P/E vs Sector, ROE, ROCE, Debt-to-Equity, Revenue & Profit CAGR, Promoter/FII holding, Moat) for Indian stock:' },
+  { id: 'FULL', label: '📑 Full 360° Research Report', promptPrefix: 'Provide a complete 360-degree Technical + Chart Pattern + Fundamental + Bull Case vs Bear Risk report for Indian stock:' }
 ];
 export default function GovindShareMarketPage() {
   const [symbol, setSymbol] = useState('TCS');
@@ -61,7 +61,7 @@ export default function GovindShareMarketPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode: 'STOCKS',
-          prompt: `${tabObj.promptPrefix} ${targetSym} (India NSE). Structure clearly with headings, bullet points, key levels, risk factors, and end with SEBI Educational Disclaimer.`
+          prompt: `${tabObj.promptPrefix} ${targetSym} (India BSE/NSE). Structure clearly with headings, bullet points, key levels, risk factors, and end with SEBI Educational Disclaimer.`
         })
       });
       if (!res.body) {
@@ -88,7 +88,7 @@ export default function GovindShareMarketPage() {
       <div style={{ background: '#0F172A', padding: '11px 14px', borderBottom: '2px solid #FACC15', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <a href="/" style={{ color: '#FACC15', fontSize: 12, fontWeight: 'bold', textDecoration: 'none' }}>← Home</a>
         <b style={{ fontSize: 14, color: '#fff' }}>📈 SHARE MARKET APNA GOVIND</b>
-        <span style={{ background: '#16A34A', color: '#fff', padding: '2px 7px', borderRadius: 6, fontSize: 9.5, fontWeight: 'bold' }}>NSE LIVE</span>
+        <span style={{ background: '#16A34A', color: '#fff', padding: '2px 7px', borderRadius: 6, fontSize: 9.5, fontWeight: 'bold' }}>BSE/NSE LIVE</span>
       </div>
 
       <div style={{ padding: 10 }}>
@@ -97,7 +97,7 @@ export default function GovindShareMarketPage() {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && selectStock(searchInput)}
-            placeholder="🔍 Search Any NSE Stock (e.g. TCS, RELIANCE, SUZLON, ZOMATO)..."
+            placeholder="🔍 Search Any Indian Stock (e.g. TCS, RELIANCE, SUZLON, ZOMATO)..."
             style={{ flex: 1, padding: 9, borderRadius: 9, border: '1.5px solid #3B82F6', background: '#1E293B', color: '#fff', fontSize: 12 }}
           />
           <button onClick={() => selectStock(searchInput)} style={{ padding: '0 14px', background: '#FACC15', color: '#111', border: 'none', borderRadius: 9, fontWeight: '900', fontSize: 12 }}>Load</button>
@@ -127,14 +127,14 @@ export default function GovindShareMarketPage() {
         <div style={{ background: '#0F172A', border: '1px solid #334155', borderRadius: 12, overflow: 'hidden', marginBottom: 10 }}>
           <div style={{ padding: '8px 11px', background: '#1E293B', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <b style={{ fontSize: 14, color: '#FACC15' }}>NSE: {symbol}</b>
-              <span style={{ fontSize: 10, color: '#94A3B8', marginLeft: 7 }}>Candlestick • RSI • Moving Avg</span>
+              <b style={{ fontSize: 14, color: '#FACC15' }}>BSE/NSE: {symbol}</b>
+              <span style={{ fontSize: 10, color: '#94A3B8', marginLeft: 7 }}>Live Candlestick • RSI • MA</span>
             </div>
             <button onClick={() => toggleWatchlist(symbol)} style={{ background: watchlist.includes(symbol) ? '#16A34A' : '#334155', color: '#fff', border: 'none', borderRadius: 6, padding: '4px 8px', fontSize: 10, fontWeight: 'bold' }}>
               {watchlist.includes(symbol) ? '★ In Watchlist' : '☆ Watchlist'}
             </button>
           </div>
-          <iframe src={tvChartUrl} title={`NSE ${symbol} Live Chart`} style={{ width: '100%', height: 340, border: 'none', display: 'block', background: '#090D16' }} />
+          <iframe src={tvChartUrl} title={`Live Chart ${symbol}`} style={{ width: '100%', height: 350, border: 'none', display: 'block', background: '#090D16' }} />
         </div>
 
         <div style={{ background: '#0F172A', border: '1.5px solid #2563EB', borderRadius: 12, padding: 11, marginBottom: 10 }}>
@@ -177,7 +177,7 @@ export default function GovindShareMarketPage() {
           {report && (
             <div style={{ marginTop: 8, background: '#1E293B', border: '1px solid #22C55E', borderRadius: 10, padding: 11 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <span style={{ fontSize: 10, color: '#4ADE80', fontWeight: 'bold' }}>● LIVE RESEARCH REPORT • NSE:{symbol}</span>
+                <span style={{ fontSize: 10, color: '#4ADE80', fontWeight: 'bold' }}>● LIVE RESEARCH REPORT • {symbol}</span>
                 <button onClick={() => { navigator.clipboard?.writeText(report); alert('Report Copied!'); }} style={{ background: '#334155', color: '#fff', border: 'none', borderRadius: 6, padding: '3px 8px', fontSize: 10, fontWeight: 'bold' }}>📋 Copy</button>
               </div>
               <div style={{ fontSize: 12, lineHeight: 1.65, whiteSpace: 'pre-wrap', color: '#F1F5F9' }}>{report}</div>
