@@ -1,78 +1,102 @@
-const SYSTEM_RULES = {
-  ASTRO: 'You are GOVIND Jyotish. Give clear, respectful Vedic astrology & Kundli guidance in Hindi/English. End with: Note: For spiritual & entertainment insight only.',
-  STOCKS: 'You are GOVIND Market Analyst. Give deep technical & fundamental analysis of Indian NSE/BSE stocks (P/E, ROE, Debt, Revenue, Support/Resistance, Risk). End with: SEBI Disclaimer: Educational data only, not investment advice.',
-  SHOW: 'You are GOVIND AI Anchor hosting Chunav Bhavai (8 PM IST), Live Cricket Commentary, Bollywood & Music Talk. Keep it engaging, witty, unbiased, and Election Commission compliant.',
-  EDUCATION: 'You are GOVIND Mock Test Engine. Generate accurate, exam-level Mock Test Papers (GPSC, UPSC, RRB JE, Civil/Mechanical/IT Eng, SSC, Banking, NEET, JEE, Board) with 4 options, exact correct answers, and clear explanations.',
-  DOCTOR: 'You are GOVIND Health Guide. Explain symptoms and lab reports clearly in simple Hindi/English. Always advise consulting a verified MBBS/MD doctor or calling 108 in emergencies.',
-  HELPLINE: 'You are GOVIND 24x7 Support Assistant. Help customers, 0% commission shopkeepers, delivery partners, IT officers, and Bank agents clearly in Hindi/English.'
-};
+'use client';
+import { useState } from 'react';
 
-export async function POST(req) {
-  try {
-    const { mode = 'HELPLINE', prompt = '' } = await req.json();
-    const cleanPrompt = String(prompt || '').trim();
-    if (!cleanPrompt) return new Response('Please enter your question.', { status: 400 });
+const MODES = [
+  { id: 'EDUCATION', icon: '📚', title: 'Mock Test', ph: 'Type ANY Exam or Subject (e.g. Civil Eng GPSC Paper, RRB JE MCQs, UPSC Prelims, Class 10/12)...' },
+  { id: 'SHOW', icon: '🎭', title: 'Chunav Bhavai & Shows', ph: 'e.g. Tonight 8 PM Chunav Bhavai Show, Live Cricket Commentary, Bollywood & Music...' },
+  { id: 'ASTRO', icon: '🔮', title: 'Astro & Kundli', ph: 'e.g. DOB 15-08-1998, Time 10:30 AM, Bhavnagar — Career & Business Reading...' },
+  { id: 'STOCKS', icon: '📈', title: 'Share Market', ph: 'e.g. Tata Motors, Reliance, HDFC Bank, Suzlon — Technical & Fundamental Analysis...' },
+  { id: 'DOCTOR', icon: '🩺', title: '108 & Dr Guide', ph: 'e.g. Explain CBC Blood Report / Fever & BP first-aid guidance...' },
+  { id: 'HELPLINE', icon: '🎧', title: '24x7 Helpline', ph: 'Ask anything about GOVIND Shop, 0% Commission, Delivery, IT Officer, Banq...' }
+];
 
-    const nvKey = String(process.env.NVIDIA_API_KEY || '').trim();
-    if (!nvKey) return new Response('Server key missing. Please redeploy once.', { status: 500 });
-    let modelId = 'meta/llama-3.1-8b-instruct';
+export default function GovindMockTestAndSupportPage() {
+  const [mode, setMode] = useState('EDUCATION');
+  const [prompt, setPrompt] = useState('');
+  const [reply, setReply] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const activeObj = MODES.find((m) => m.id === mode) || MODES[0];
+
+  async function runStream(customText) {
+    const q = (customText || prompt).trim();
+    if (!q || busy) return;
+    setBusy(true);
+    setReply('');
     try {
-      const mRes = await fetch('https://nvidia.com', { headers: { Authorization: 'Bearer ' + nvKey } });
-      const mJson = await mRes.json();
-      const best = (mJson.data || []).find((m) => /llama-3\.1-8b|llama-3\.3-70b|nemotron|llama/i.test(m.id)) || (mJson.data || [])[0];
-      if (best && best.id) modelId = best.id;
-    } catch {}
-
-    const upstream = await fetch('https://nvidia.com', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nvKey },
-      body: JSON.stringify({
-        model: modelId,
-        messages: [
-          { role: 'system', content: SYSTEM_RULES[mode] || SYSTEM_RULES.HELPLINE },
-          { role: 'user', content: cleanPrompt }
-        ],
-        temperature: 0.5,
-        max_tokens: 4096,
-        stream: true
-      })
-    });
-
-    if (!upstream.ok || !upstream.body) {
-      const errTxt = await upstream.text();
-      return new Response('AI Server Notice: ' + errTxt, { status: 502 });
-    }
-
-    const encoder = new TextEncoder();
-    const decoder = new TextDecoder();
-    const stream = new ReadableStream({
-      async start(controller) {
-        const reader = upstream.body.getReader();
-        let buf = '';
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buf += decoder.decode(value, { stream: true });
-          const lines = buf.split('\n');
-          buf = lines.pop() || '';
-          for (const line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed.startsWith('data:')) continue;
-            const payload = trimmed.slice(5).trim();
-            if (payload === '[DONE]') continue;
-            try {
-              const json = JSON.parse(payload);
-              const delta = json?.choices?.[0]?.delta?.content;
-              if (delta) controller.enqueue(encoder.encode(delta));
-            } catch {}
-          }
-        }
-        controller.close();
+      const res = await fetch('/api/ai-brain', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode, prompt: q })
+      });
+      if (!res.body) {
+        setReply(await res.text());
+        setBusy(false);
+        return;
       }
-    });
-
-    return new Response(stream, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-  } catch (err) {
-    return new Response('Error: ' + String(err?.message || 'Try again'), { status: 500 });
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        setReply((prev) => prev + decoder.decode(value, { stream: true }));
+      }
+    } catch {
+      setReply('Network busy — please try again.');
+    }
+    setBusy(false);
   }
+
+  function speakVoice() {
+    if (typeof window === 'undefined' || !window.speechSynthesis || !reply) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(reply);
+    u.lang = 'hi-IN';
+    u.rate = 0.92;
+    u.pitch = 0.85;
+    window.speechSynthesis.speak(u);
+  }
+  return (
+    <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#0F172A', color: '#fff', fontFamily: 'sans-serif', paddingBottom: 35 }}>
+      <div style={{ background: 'linear-gradient(135deg,#1E3A8A,#0F172A)', padding: '12px 14px', borderBottom: '2px solid #FACC15' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+          <a href="/" style={{ color: '#FACC15', fontSize: 11.5, fontWeight: 'bold', textDecoration: 'none' }}>← Back to Govind</a>
+          <span style={{ fontSize: 10, color: '#93C5FD', fontWeight: 'bold' }}>🇮🇳 ALL-INDIA LIVE</span>
+        </div>
+        <b style={{ fontSize: 15, color: '#FACC15' }}>📚 GOVIND MOCK TEST, SHOWS &amp; 24x7 HELPLINE</b>
+      </div>
+
+      <div style={{ padding: 11 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 10 }}>
+          {MODES.map((m) => (
+            <button key={m.id} onClick={() => { setMode(m.id); setReply(''); }} style={{ padding: '8px 4px', borderRadius: 10, border: mode === m.id ? '2px solid #FACC15' : '1px solid #334155', background: mode === m.id ? '#1E3A8A' : '#1E293B', color: '#fff', fontWeight: 'bold', fontSize: 10.5 }}>
+              <span style={{ fontSize: 18, display: 'block', marginBottom: 2 }}>{m.icon}</span>
+              {m.title}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ background: '#1E293B', borderRadius: 12, padding: 11, border: '1px solid #334155' }}>
+          <b style={{ fontSize: 12.5, color: '#FACC15' }}>{activeObj.icon} {activeObj.title}</b>
+          <textarea rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={activeObj.ph} style={{ width: '100%', padding: 9, marginTop: 7, marginBottom: 8, borderRadius: 9, border: '1px solid #475569', background: '#0F172A', color: '#fff', fontSize: 12, boxSizing: 'border-box' }} />
+          <button onClick={() => runStream()} disabled={busy} style={{ width: '100%', padding: 12, background: '#FACC15', color: '#111', border: 'none', borderRadius: 9, fontWeight: '900', fontSize: 13.5 }}>
+            {busy ? '⏳ Live Typing...' : 'Start Now →'}
+          </button>
+        </div>
+
+        {reply && (
+          <div style={{ marginTop: 10, background: '#1E293B', border: '1.5px solid #22C55E', borderRadius: 12, padding: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}>
+              <span style={{ fontSize: 10, color: '#4ADE80', fontWeight: 'bold' }}>● LIVE RESULT</span>
+              <div style={{ display: 'flex', gap: 5 }}>
+                <button onClick={() => { navigator.clipboard?.writeText(reply); alert('Copied!'); }} style={{ background: '#334155', color: '#fff', border: 'none', borderRadius: 7, padding: '3px 8px', fontWeight: 'bold', fontSize: 10 }}>📋 Copy</button>
+                <button onClick={speakVoice} style={{ background: '#FACC15', color: '#111', border: 'none', borderRadius: 7, padding: '3px 9px', fontWeight: 'bold', fontSize: 10 }}>🔊 Listen</button>
+              </div>
+            </div>
+            <div style={{ fontSize: 12.5, lineHeight: 1.65, whiteSpace: 'pre-wrap', color: '#F8FAFC' }}>{reply}</div>
+          </div>
+        )}
+      </div>
+    </main>
+  );
 }
