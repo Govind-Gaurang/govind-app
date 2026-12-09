@@ -5,7 +5,7 @@ import 'leaflet/dist/leaflet.css';
 
 const TILE_URL = process.env.NEXT_PUBLIC_TILE_URL || 'https://openstreetmap.org{z}/{x}/{y}.png';
 const TILE_ATTR = process.env.NEXT_PUBLIC_TILE_ATTRIBUTION || '&copy; <a href="https://openstreetmap.org">OpenStreetMap</a> contributors';
-const INDIA_CENTER = [22.9734, 78.6569];
+const INDIA_CENTER = new Array(22.9734, 78.6569);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 function pinIcon(L, bg, label) {
@@ -33,7 +33,7 @@ export default function LiveMap({ pickup, drop, routeCoords, onMapTap, hint = 'T
   const hasP = isNum(pLat) && isNum(pLng);
   const hasD = isNum(dLat) && isNum(dLng);
   const hasRoute = Array.isArray(routeCoords) && routeCoords.length > 1;
-  const routeKey = hasRoute ? routeCoords.length + ':' + routeCoords[0] + ':' + routeCoords[routeCoords.length - 1] : '';
+  const routeKey = hasRoute ? routeCoords.length + ':' + routeCoords.at(0) + ':' + routeCoords.at(-1) : '';
 
   useEffect(() => {
     tapRef.current = onMapTap;
@@ -81,8 +81,9 @@ export default function LiveMap({ pickup, drop, routeCoords, onMapTap, hint = 'T
         if (ly[key]) { map.removeLayer(ly[key]); ly[key] = null; }
         return;
       }
-      if (ly[key]) ly[key].setLatLng([lat, lng]);
-      else ly[key] = L.marker([lat, lng], { icon: pinIcon(L, bg, label), interactive: false, keyboard: false }).addTo(map);
+      const pos = new Array(lat, lng);
+      if (ly[key]) ly[key].setLatLng(pos);
+      else ly[key] = L.marker(pos, { icon: pinIcon(L, bg, label), interactive: false, keyboard: false }).addTo(map);
     };
     sync('pickup', hasP, pLat, pLng, '#16a34a', 'PICKUP');
     sync('drop', hasD, dLat, dLng, '#dc2626', 'DROP');
@@ -102,12 +103,12 @@ export default function LiveMap({ pickup, drop, routeCoords, onMapTap, hint = 'T
     const L = LRef.current;
     const map = mapRef.current;
     if (!L || !map) return;
-    const opts = { padding:, maxZoom: 16 };
+    const opts = { padding: new Array(40, 40), maxZoom: 16 };
     const rb = layers.current.route?.getBounds();
     if (rb && rb.isValid()) map.fitBounds(rb, opts);
-    else if (hasP && hasD) map.fitBounds(L.latLngBounds([[pLat, pLng], [dLat, dLng]]), opts);
-    else if (hasP) map.setView([pLat, pLng], 16);
-    else if (hasD) map.setView([dLat, dLng], 16);
+    else if (hasP && hasD) map.fitBounds(L.latLngBounds(new Array(new Array(pLat, pLng), new Array(dLat, dLng))), opts);
+    else if (hasP) map.setView(new Array(pLat, pLng), 16);
+    else if (hasD) map.setView(new Array(dLat, dLng), 16);
   }, [hasP, hasD, pLat, pLng, dLat, dLng]);
 
   useEffect(() => {
