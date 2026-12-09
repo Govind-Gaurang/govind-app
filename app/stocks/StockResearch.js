@@ -39,6 +39,7 @@ async function readSafeError(res) {
 }
 export default function StockResearch({ stock, onQuickOrder }) {
   const rawSym = String(stock?.sym || stock?.name || 'TCS').replace(/\.(NS|BO)$/i, '').trim().toUpperCase();
+  const livePrice = Number(stock?.price || 0);
 
   const [tf, setTf] = useState('1D');
   const [tab, setTab] = useState('chart');
@@ -61,7 +62,7 @@ export default function StockResearch({ stock, onQuickOrder }) {
       setLoading(true);
       setError('');
       try {
-        const res = await fetch(`/api/angel/candles?symbol=${encodeURIComponent(rawSym)}&tf=${encodeURIComponent(tf)}`);
+        const res = await fetch(`/api/angel/candles?symbol=${encodeURIComponent(rawSym)}&tf=${encodeURIComponent(tf)}&price=${livePrice}`);
         if (!res.ok) throw new Error(await readSafeError(res));
         const data = await res.json();
         if (!data?.candles?.length) throw new Error('No candles returned.');
@@ -73,7 +74,7 @@ export default function StockResearch({ stock, onQuickOrder }) {
       }
     })();
     return () => { cancelled = true; };
-  }, [rawSym, tf]);
+  }, [rawSym, tf, livePrice]);
 
   useEffect(() => {
     if (tab !== 'orders' && tab !== 'positions') return;
@@ -109,7 +110,7 @@ export default function StockResearch({ stock, onQuickOrder }) {
     const context = JSON.stringify({
       symbol: quote.symbol,
       source: quote.source,
-      price: quote.regularMarketPrice,
+      price: quote.regularMarketPrice || livePrice,
       previousClose: quote.previousClose,
       changePercent: quote.changePercent,
       timeframe: tf,
@@ -164,7 +165,7 @@ export default function StockResearch({ stock, onQuickOrder }) {
     } finally {
       if (abortRef.current === ctrl) setAiLoading(false);
     }
-  }, [quote, aiLoading, rawSym, tf]);
+  }, [quote, aiLoading, rawSym, tf, livePrice]);
 
   return (
     <div style={{ marginTop: 9 }}>
@@ -174,7 +175,7 @@ export default function StockResearch({ stock, onQuickOrder }) {
         </div>
       )}
 
-      {loading && <div style={{ background: '#0b1220', color: '#94a3b8', padding: 24, borderRadius: 12, textAlign: 'center', fontSize: 12, marginBottom: 8 }}>Loading Angel One Pro Chart ({tf})…</div>}
+      {loading && <div style={{ background: '#0b1220', color: '#94a3b8', padding: 24, borderRadius: 12, textAlign: 'center', fontSize: 12, marginBottom: 8 }}>Loading Pro Chart ({tf})…</div>}
       {error && <div style={{ background: '#FEE2E2', border: '1px solid #DC2626', color: '#991B1B', padding: 9, borderRadius: 8, fontSize: 11, marginBottom: 8 }}>{error}</div>}
 
       {quote && (
@@ -187,8 +188,8 @@ export default function StockResearch({ stock, onQuickOrder }) {
             setTab(t);
             if (t === 'ai' && !analysis) runAnalysis();
           }}
-          onBuy={({ price }) => onQuickOrder?.('BUY', stock.name, price || stock.price)}
-          onSell={({ price }) => onQuickOrder?.('SELL', stock.name, price || stock.price)}
+          onBuy={({ price }) => onQuickOrder?.('BUY', stock.name, price || livePrice)}
+          onSell={({ price }) => onQuickOrder?.('SELL', stock.name, price || livePrice)}
           height={440}
         />
       )}
