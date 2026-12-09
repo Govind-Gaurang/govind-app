@@ -30,54 +30,31 @@ export const TOOLS = [
 ];
 
 const btn = (on) => ({
-  padding: '6px 10px',
+  padding: '7px 10px',
   minWidth: 34,
   borderRadius: 6,
   border: `1px solid ${on ? '#0ea5e9' : '#334155'}`,
-  background: on ? 'rgba(14,165,233,.25)' : '#0f172a',
+  background: on ? 'rgba(14,165,233,.28)' : '#0f172a',
   color: on ? '#bae6fd' : '#e2e8f0',
   fontSize: 12,
-  fontWeight: 600,
+  fontWeight: 700,
   cursor: 'pointer',
   whiteSpace: 'nowrap',
   flex: '0 0 auto'
 });
-
-const backdrop = {
-  position: 'fixed',
-  inset: 0,
-  zIndex: 99999,
-  background: 'rgba(2, 6, 23, 0.78)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 16
-};
-
-const modalBox = {
-  background: '#0f172a',
-  border: '1.5px solid #38bdf8',
-  borderRadius: 14,
-  padding: 12,
-  width: '100%',
-  maxWidth: 340,
-  maxHeight: '75vh',
-  overflowY: 'auto',
-  boxShadow: '0 12px 32px rgba(0,0,0,.75)'
-};
 
 const item = (on) => ({
   display: 'flex',
   justifyContent: 'space-between',
   alignItems: 'center',
   width: '100%',
-  padding: '11px 12px',
-  marginBottom: 4,
-  border: `1px solid ${on ? '#0ea5e9' : '#1e293b'}`,
-  borderRadius: 9,
-  background: on ? 'rgba(14,165,233,.22)' : '#1e293b',
+  padding: '10px 12px',
+  marginBottom: 5,
+  border: `1px solid ${on ? '#0ea5e9' : '#334155'}`,
+  borderRadius: 8,
+  background: on ? 'rgba(14,165,233,.25)' : '#1e293b',
   color: '#f8fafc',
-  fontSize: 13.5,
+  fontSize: 13,
   fontWeight: on ? 700 : 500,
   textAlign: 'left',
   cursor: 'pointer'
@@ -89,7 +66,7 @@ export function TopBar({ tf, onTf, styleKey, onStyle, ind, onInd, fs, onFs, side
   const styleLabel = STYLES.find((s) => s[0] === styleKey)?.[1] || 'Candles';
 
   return (
-    <div style={{ position: 'sticky', top: 0, zIndex: 30, background: '#0b1220', borderBottom: '1px solid #1e293b' }}>
+    <div style={{ background: '#0b1220', borderBottom: '1px solid #1e293b' }}>
       <div style={{ display: 'flex', gap: 5, padding: 6, overflowX: 'auto', alignItems: 'center' }}>
         <button type="button" style={btn(sidebar)} onClick={onSidebar} aria-label="Toggle drawing tools">✎</button>
         <button type="button" style={{ ...btn(menu === 'style'), borderColor: '#38bdf8' }} onClick={() => toggle('style')}>{styleLabel} ▾</button>
@@ -101,47 +78,43 @@ export function TopBar({ tf, onTf, styleKey, onStyle, ind, onInd, fs, onFs, side
       </div>
 
       {menu === 'style' && (
-        <div style={backdrop} onClick={() => setMenu(null)}>
-          <div style={modalBox} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <b style={{ color: '#38bdf8', fontSize: 14 }}>📊 Chart Type</b>
-              <button type="button" style={btn(false)} onClick={() => setMenu(null)}>✕</button>
-            </div>
-            {STYLES.map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                style={item(styleKey === k)}
-                onClick={() => {
-                  onStyle(k);
-                  setMenu(null);
-                }}
-              >
-                <span>{label}</span>
-                {styleKey === k && <span style={{ color: '#38bdf8' }}>✓</span>}
-              </button>
-            ))}
+        <div style={{ padding: '10px 8px', background: '#0f172a', borderTop: '1px solid #38bdf8' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <b style={{ color: '#38bdf8', fontSize: 13 }}>📊 Select Chart Type</b>
+            <button type="button" style={btn(false)} onClick={() => setMenu(null)}>✕ Close</button>
           </div>
+          {STYLES.map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              style={item(styleKey === k)}
+              onClick={() => {
+                onStyle(k);
+                setMenu(null);
+              }}
+            >
+              <span>{label}</span>
+              {styleKey === k && <span style={{ color: '#38bdf8' }}>✓ Selected</span>}
+            </button>
+          ))}
         </div>
       )}
 
       {menu === 'ind' && (
-        <div style={backdrop} onClick={() => setMenu(null)}>
-          <div style={modalBox} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <b style={{ color: '#facc15', fontSize: 14 }}>⚡ Indicators &amp; Patterns</b>
-              <button type="button" style={btn(false)} onClick={() => setMenu(null)}>✕</button>
-            </div>
-            {INDICATORS.map(([k, label]) => (
-              <button key={k} type="button" style={item(!!ind[k])} onClick={() => onInd(k)}>
-                <span>{label}</span>
-                <span style={{ color: '#4ade80', fontWeight: 700 }}>{ind[k] ? '✓ ON' : 'OFF'}</span>
-              </button>
-            ))}
-            <button type="button" style={{ ...btn(true), width: '100%', marginTop: 6, padding: 10, background: '#0284c7', color: '#fff' }} onClick={() => setMenu(null)}>
-              Apply Indicators
-            </button>
+        <div style={{ padding: '10px 8px', background: '#0f172a', borderTop: '1px solid #facc15' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <b style={{ color: '#facc15', fontSize: 13 }}>⚡ Indicators &amp; Candlestick Patterns</b>
+            <button type="button" style={btn(false)} onClick={() => setMenu(null)}>✕ Close</button>
           </div>
+          {INDICATORS.map(([k, label]) => (
+            <button key={k} type="button" style={item(!!ind[k])} onClick={() => onInd(k)}>
+              <span>{label}</span>
+              <span style={{ color: ind[k] ? '#4ade80' : '#94a3b8', fontWeight: 700 }}>{ind[k] ? '✓ ON' : 'OFF'}</span>
+            </button>
+          ))}
+          <button type="button" style={{ ...btn(true), width: '100%', marginTop: 6, padding: 10, background: '#0284c7', color: '#fff' }} onClick={() => setMenu(null)}>
+            Done &amp; View Chart
+          </button>
         </div>
       )}
     </div>
