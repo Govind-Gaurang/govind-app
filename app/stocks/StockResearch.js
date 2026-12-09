@@ -3,8 +3,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import CandleChart from './CandleChart';
 
-const RANGES = ['1D', '5D', '1M', '3M', '6M', '1Y'];
-
 function inlineMd(text) {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith('**') && part.endsWith('**') && part.length > 4
@@ -39,14 +37,17 @@ async function readSafeError(res) {
   if (/^\s*</.test(raw)) return `Server returned an HTML error page (HTTP ${res.status}).`;
   return raw.slice(0, 300) || `Request failed (HTTP ${res.status}).`;
 }
-export default function StockResearch({ stock }) {
+export default function StockResearch({ stock, onQuickOrder }) {
   const rawSym = String(stock?.sym || stock?.name || 'TCS').replace(/\.(NS|BO)$/i, '').trim().toUpperCase();
-  const livePrice = Number(stock?.price || 0);
 
-  const [range, setRange] = useState('3M');
+  const [tf, setTf] = useState('1D');
+  const [tab, setTab] = useState('chart');
   const [quote, setQuote] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [portfolioData, setPortfolioData] = useState([]);
+  const [portLoading, setPortLoading] = useState(false);
+
   const [analysis, setAnalysis] = useState('');
   const [aiError, setAiError] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
@@ -60,19 +61,34 @@ export default function StockResearch({ stock }) {
       setLoading(true);
       setError('');
       try {
-        const res = await fetch(`/api/stock-quote?symbol=${encodeURIComponent(rawSym)}&range=${range}&price=${livePrice}`);
+        const res = await fetch(`/api/angel/candles?symbol=${encodeURIComponent(rawSym)}&tf=${encodeURIComponent(tf)}`);
         if (!res.ok) throw new Error(await readSafeError(res));
         const data = await res.json();
-        if (!data?.candles?.length) throw new Error('No chart data returned.');
+        if (!data?.candles?.length) throw new Error('No candles returned.');
         if (!cancelled) setQuote(data);
       } catch (e) {
-        if (!cancelled) setError(e?.message || 'Failed to load chart.');
+        if (!cancelled) setError(e?.message || 'Failed to load candles.');
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, [rawSym, range, livePrice]);
+  }, [rawSym, tf]);
+
+  useEffect(() => {
+    if (tab !== 'orders' && tab !== 'positions') return;
+    let cancelled = false;
+    (async () => {
+      setPortLoading(true);
+      try {
+        const res = await fetch(`/api/angel/portfolio?type=${tab}`);
+        const d = await res.json();
+        if (!cancelled && Array.isArray(d?.data)) setPortfolioData(d.data);
+      } catch {}
+      if (!cancelled) setPortLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [tab]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -88,19 +104,15 @@ export default function StockResearch({ stock }) {
     const cs = quote.candles;
     const recent = cs.slice(-60).map((c) => ({
       d: new Date(c.time).toISOString().slice(0, 16),
-      o: c.open,
-      h: c.high,
-      l: c.low,
-      c: c.close,
-      v: c.volume
+      o: c.open, h: c.high, l: c.low, c: c.close, v: c.volume
     }));
     const context = JSON.stringify({
       symbol: quote.symbol,
-      exchange: quote.exchange,
+      source: quote.source,
       price: quote.regularMarketPrice,
       previousClose: quote.previousClose,
       changePercent: quote.changePercent,
-      range: quote.range,
+      timeframe: tf,
       periodHigh: Math.max(...cs.map((c) => c.high)),
       periodLow: Math.min(...cs.map((c) => c.low)),
       recentCandles: recent
@@ -119,7 +131,7 @@ export default function StockResearch({ stock }) {
       });
 
       if (!res.ok) throw new Error(await readSafeError(res));
-      if (!res.body) throw new Error('Streaming not supported in this browser.');
+      if (!res.body) throw new Error('Streaming not supported.');
 
       const reader = res.body.getReader();
       const dec = new TextDecoder();
@@ -134,10 +146,7 @@ export default function StockResearch({ stock }) {
         try {
           const ev = JSON.parse(payload);
           if (ev.error) setAiError(String(ev.error));
-          if (ev.text) {
-            full += ev.text;
-            setAnalysis(full);
-          }
+          if (ev.text) { full += ev.text; setAnalysis(full); }
         } catch {}
       };
 
@@ -150,33 +159,54 @@ export default function StockResearch({ stock }) {
         lines.forEach(handle);
       }
       if (buf) handle(buf);
-      if (!full) setAiError((p) => p || 'Empty response returned. Tap again to retry.');
     } catch (e) {
       if (e?.name !== 'AbortError') setAiError(e?.message || 'Analysis failed.');
     } finally {
       if (abortRef.current === ctrl) setAiLoading(false);
     }
-  }, [quote, aiLoading, rawSym]);
+  }, [quote, aiLoading, rawSym, tf]);
 
   return (
     <div style={{ marginTop: 9 }}>
-      <div style={{ background: '#0b1220', color: '#fff', borderRadius: 12, padding: 10, marginBottom: 9, border: '1px solid #1e293b' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginBottom: 6 }}>
-          <b style={{ fontSize: 12, color: '#FACC15' }}>📊 Pro Candlestick Chart ({rawSym})</b>
-          <div style={{ display: 'flex', gap: 3 }}>
-            {RANGES.map((r) => (
-              <button key={r} type="button" onClick={() => setRange(r)} style={{ padding: '3px 7px', borderRadius: 6, border: 'none', background: range === r ? '#0284c7' : '#1e293b', color: '#fff', fontSize: 9.5, fontWeight: 'bold' }}>
-                {r}
-              </button>
-            ))}
-          </div>
+      {quote?.source === 'angel' && (
+        <div style={{ background: '#DCFCE7', color: '#14532D', padding: '5px 9px', borderRadius: 8, fontSize: 10.5, fontWeight: 'bold', marginBottom: 6 }}>
+          ⚡ Angel One SmartAPI Live Feed Connected ({rawSym})
         </div>
-        {loading && <div style={{ padding: 20, textAlign: 'center', color: '#94a3b8', fontSize: 11 }}>Loading live chart…</div>}
-        {error && <div style={{ background: 'rgba(127,29,29,.4)', border: '1px solid #991b1b', color: '#fecaca', padding: 8, borderRadius: 8, fontSize: 11 }}>{error}</div>}
-        {quote && <CandleChart candles={quote.candles} symbol={quote.symbol} interval={quote.interval || '1d'} height={460} />}
-      </div>
+      )}
 
-      <div style={{ background: '#fff', border: '1.5px solid #2563EB', borderRadius: 12, padding: 11 }}>
+      {loading && <div style={{ background: '#0b1220', color: '#94a3b8', padding: 24, borderRadius: 12, textAlign: 'center', fontSize: 12, marginBottom: 8 }}>Loading Angel One Pro Chart ({tf})…</div>}
+      {error && <div style={{ background: '#FEE2E2', border: '1px solid #DC2626', color: '#991B1B', padding: 9, borderRadius: 8, fontSize: 11, marginBottom: 8 }}>{error}</div>}
+
+      {quote && (
+        <CandleChart
+          candles={quote.candles}
+          symbol={quote.symbol}
+          timeframe={tf}
+          onTimeframeChange={setTf}
+          onTabChange={(t) => {
+            setTab(t);
+            if (t === 'ai' && !analysis) runAnalysis();
+          }}
+          onBuy={({ price }) => onQuickOrder?.('BUY', stock.name, price || stock.price)}
+          onSell={({ price }) => onQuickOrder?.('SELL', stock.name, price || stock.price)}
+          height={440}
+        />
+      )}
+
+      {(tab === 'orders' || tab === 'positions') && (
+        <div style={{ background: '#fff', border: '1px solid #CBD5E1', borderRadius: 12, padding: 11, marginTop: 9 }}>
+          <b style={{ fontSize: 12.5, color: '#0f172a' }}>{tab === 'orders' ? '📋 Angel One Live Order Book' : '💼 Angel One Live Positions'}</b>
+          {portLoading ? <p style={{ fontSize: 11, color: '#64748B' }}>Syncing Angel One…</p> : portfolioData.length === 0 ? (
+            <p style={{ fontSize: 11, color: '#64748B', marginTop: 4 }}>No live {tab} found in Angel One right now.</p>
+          ) : portfolioData.map((row, idx) => (
+            <div key={idx} style={{ borderTop: '1px solid #E2E8F0', padding: '6px 0', fontSize: 11 }}>
+              <b>{row.symbol}</b> • Qty: {row.qty ?? row.netqty} • {row.status || `P&L: ₹${row.pnl}`}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div style={{ background: '#fff', border: '1.5px solid #2563EB', borderRadius: 12, padding: 11, marginTop: 9 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 7 }}>
           <b style={{ fontSize: 12.5, color: '#1e3a8a' }}>📑 Chart Pattern &amp; Fundamental Study</b>
           {analysis && (
