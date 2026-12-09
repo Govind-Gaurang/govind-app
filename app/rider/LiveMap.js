@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
 
-const TILE_URL = process.env.NEXT_PUBLIC_TILE_URL || 'https://openstreetmap.org{z}/{x}/{y}.png';
-const TILE_ATTR = process.env.NEXT_PUBLIC_TILE_ATTRIBUTION || '&copy; <a href="https://openstreetmap.org">OpenStreetMap</a> contributors';
-const INDIA_CENTER = new Array(22.9734, 78.6569);
+const TILE_URL = process.env.NEXT_PUBLIC_TILE_URL || 'https://{s}about:sanitized{z}/{x}/{y}{r}.png';
+const TILE_ATTR = process.env.NEXT_PUBLIC_TILE_ATTRIBUTION || '&copy; OpenStreetMap &copy; CARTO';
+const BHAVNAGAR_CENTER = new Array(21.7645, 72.1519);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 function pinIcon(L, bg, label) {
@@ -43,26 +43,29 @@ export default function LiveMap({ pickup, drop, routeCoords, onMapTap, hint = 'T
     let cancelled = false;
     let map = null;
     let ro = null;
+    let t1 = null;
     (async () => {
       try {
         const mod = await import('leaflet');
         const L = mod.default || mod;
         if (cancelled || !boxRef.current) return;
         LRef.current = L;
-        map = L.map(boxRef.current, { zoomControl: false, preferCanvas: true }).setView(INDIA_CENTER, 5);
+        map = L.map(boxRef.current, { zoomControl: false, preferCanvas: true }).setView(BHAVNAGAR_CENTER, 14);
         map.attributionControl.setPrefix(false);
-        L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTR }).addTo(map);
+        L.tileLayer(TILE_URL, { subdomains: 'abcd', maxZoom: 19, attribution: TILE_ATTR }).addTo(map);
         map.on('click', (e) => tapRef.current?.({ lat: e.latlng.lat, lng: e.latlng.lng }));
         mapRef.current = map;
         ro = new ResizeObserver(() => map.invalidateSize());
         ro.observe(boxRef.current);
+        t1 = setTimeout(() => map.invalidateSize(), 350);
         setReady(true);
       } catch {
-        if (!cancelled) setError('Map could not be loaded. Check your connection and try again.');
+        if (!cancelled) setError('Map could not be loaded. Check your connection.');
       }
     })();
     return () => {
       cancelled = true;
+      clearTimeout(t1);
       ro?.disconnect();
       if (map) map.remove();
       mapRef.current = null;
@@ -107,8 +110,8 @@ export default function LiveMap({ pickup, drop, routeCoords, onMapTap, hint = 'T
     const rb = layers.current.route?.getBounds();
     if (rb && rb.isValid()) map.fitBounds(rb, opts);
     else if (hasP && hasD) map.fitBounds(L.latLngBounds(new Array(new Array(pLat, pLng), new Array(dLat, dLng))), opts);
-    else if (hasP) map.setView(new Array(pLat, pLng), 16);
-    else if (hasD) map.setView(new Array(dLat, dLng), 16);
+    else if (hasP) map.setView(new Array(pLat, pLng), 15);
+    else if (hasD) map.setView(new Array(dLat, dLng), 15);
   }, [hasP, hasD, pLat, pLng, dLat, dLng]);
 
   useEffect(() => {
