@@ -2,324 +2,247 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import LiveMap from './LiveMap';
-import { DEFAULT_CENTER, RIDE_STATES, VEHICLES, calculateFare, generateRideOtp, haversineKm } from './fareEngine';
+import DestinationPanel from './DestinationPanel';
+import FarePanel from './FarePanel';
+import SupportSheet from './SupportSheet';
+import { apiJson, VEHICLES, inr } from './geo';
 
-const S = {
-  page: { position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', background: '#0f172a', fontFamily: 'Inter, system-ui, sans-serif', overflow: 'hidden' },
-  topBar: { position: 'absolute', top: 12, left: 12, right: 12, zIndex: 600, display: 'flex', justifyContent: 'space-between', alignItems: 'center', pointerEvents: 'none' },
-  pill: { pointerEvents: 'auto', background: '#0f172a', color: '#f8fafc', padding: '8px 14px', borderRadius: 999, fontSize: 12.5, fontWeight: 700, boxShadow: '0 6px 20px rgba(0,0,0,.3)', border: '1px solid #334155', display: 'flex', alignItems: 'center', gap: 6 },
-  sosBtn: { pointerEvents: 'auto', background: '#dc2626', color: '#fff', padding: '8px 13px', borderRadius: 999, fontSize: 12, fontWeight: 800, textDecoration: 'none', boxShadow: '0 6px 20px rgba(220,38,38,.45)', border: '1.5px solid #fecaca' },
-  sheet: { position: 'relative', zIndex: 650, background: '#ffffff', borderRadius: '20px 20px 0 0', padding: '14px 14px calc(14px + env(safe-area-inset-bottom))', boxShadow: '0 -10px 30px rgba(15,23,42,.22)', maxHeight: '62vh', overflowY: 'auto' },
-  input: { width: '100%', padding: '10px 12px', borderRadius: 10, border: '1.5px solid #cbd5e1', fontSize: 13.5, color: '#0f172a', background: '#f8fafc', outline: 'none' },
-  card: (active) => ({ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: 12, border: `2px solid ${active ? '#2563eb' : '#e2e8f0'}`, background: active ? '#eff6ff' : '#fff', marginBottom: 7, cursor: 'pointer' }),
-  primaryBtn: (bg = '#2563eb') => ({ width: '100%', padding: '13px', border: 0, borderRadius: 12, background: bg, color: '#fff', fontSize: 14.5, fontWeight: 800, cursor: 'pointer' })
+const ACTIVE = ['SEARCHING', 'ACCEPTED', 'ARRIVING', 'ARRIVED', 'STARTED'];
+const STATUS_TEXT = {
+  SEARCHING: 'Finding a nearby driver…', ACCEPTED: 'Driver accepted your ride', ARRIVING: 'Driver is on the way',
+  ARRIVED: 'Driver has arrived', STARTED: 'Trip in progress', COMPLETED: 'Trip completed',
+  CANCELLED: 'Ride cancelled', NO_DRIVER_FOUND: 'No driver found nearby'
+};
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+const PICKUP_MSG = {
+  locating: 'Detecting your location…', denied: 'Location permission denied. Allow it in settings, retry, or pick on the map.',
+  error: 'Could not get your location. Retry or pick on the map.', unsupported: 'Location is not supported on this device. Pick on the map.'
 };
 
 export default function RiderGovindPage() {
-  const [pickup, setPickup] = useState(DEFAULT_CENTER);
-  const [pickupText, setPickupText] = useState('Detecting live GPS location…');
+  const [pickup, setPickup] = useState({ lat: null, lon: null, text: '', state: 'locating' });
   const [drop, setDrop] = useState(null);
-  const [dropQuery, setDropQuery] = useState('');
+  const [dropText, setDropText] = useState('');
   const [suggestions, setSuggestions] = useState([]);
-  const [routeInfo, setRouteInfo] = useState({ coords: [], km: 0, min: 0 });
-
-  const [selectedVehicle, setSelectedVehicle] = useState('bike');
-  const [paymentMode, setPaymentMode] = useState('UPI');
-  const [parcelNote, setParcelNote] = useState('');
-  const [showBreakdown, setShowBreakdown] = useState(false);
-
-  const [rideState, setRideState] = useState(RIDE_STATES.IDLE);
-  const [activeRide, setActiveRide] = useState(null);
-
+  const [vehicle, setVehicle] = useState(VEHICLES[0].id);
+  const [payMode, setPayMode] = useState('UPI');
+  const [stopOn, setStopOn] = useState(false);
+  const [stopText, setStopText] = useState('');
+  const [quote, setQuote] = useState({ data: null, loading: false, error: '', tooFar: false, km: 0 });
+  const [ride, setRide] = useState(null);
+  const [booking, setBooking] = useState(false);
+  const [bookError, setBookError] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
-  const [helpQ, setHelpQ] = useState('');
-  const [helpAns, setHelpAns] = useState('');
-  const [helpBusy, setHelpBusy] = useState(false);
+  const [mapTarget, setMapTarget] = useState('drop');
+  const [voiceOk, setVoiceOk] = useState(false);
+  const [voiceMsg, setVoiceMsg] = useState('');
   const searchTimer = useRef(null);
+  const searchCtrl = useRef(null);
+  const hasStop = stopOn && stopText.trim().length > 0;
 
-  const reverseGeocode = useCallback(async (lat, lng, setter) => {
+  const reverse = useCallback(async (lat, lon) => {
     try {
-      const res = await fetch(`https://openstreetmap.org{lat}&lon=${lng}`);
-      const d = await res.json();
-      const name = d?.display_name ? d.display_name.split(',').slice(0, 3).join(', ') : `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-      setter(name);
+      const d = await apiJson('/api/geo/reverse?lat=' + lat + '&lon=' + lon, {}, 8000);
+      return d.name || 'Pinned location (' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ')';
     } catch {
-      setter(`${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+      return 'Pinned location (' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ')';
     }
   }, []);
 
-  useEffect(() => {
-    if (!navigator.geolocation) {
-      setPickupText('GPS unavailable — Tap map or search');
-      return;
-    }
+  const locate = useCallback(() => {
+    setPickup((p) => ({ ...p, state: 'locating' }));
+    if (!navigator.geolocation) return setPickup({ lat: null, lon: null, text: '', state: 'unsupported' });
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const pt = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        setPickup(pt);
-        reverseGeocode(pt.lat, pt.lng, setPickupText);
+      async (pos) => {
+        const { latitude: lat, longitude: lon } = pos.coords;
+        setPickup({ lat, lon, text: 'Finding address…', state: 'ok' });
+        const text = await reverse(lat, lon);
+        setPickup((p) => (p.lat === lat ? { ...p, text } : p));
       },
-      () => setPickupText('Location off — Enable GPS or search'),
-      { enableHighAccuracy: true, timeout: 8000 }
+      (err) => setPickup({ lat: null, lon: null, text: '', state: err.code === 1 ? 'denied' : 'error' }),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
     );
-  }, [reverseGeocode]);
+  }, [reverse]);
 
   useEffect(() => {
-    if (!pickup || !drop) {
-      setRouteInfo({ coords: [], km: 0, min: 0 });
-      return;
-    }
-    let cancelled = false;
-    (async () => {
+    locate();
+    setVoiceOk(!!(window.SpeechRecognition || window.webkitSpeechRecognition));
+    apiJson('/api/ride/active').then((d) => { if (d?.ride && ACTIVE.includes(d.ride.status)) setRide(d.ride); }).catch(() => {});
+  }, [locate]);
+
+  useEffect(() => {
+    if (!ride || !ACTIVE.includes(ride.status)) return;
+    const t = setInterval(async () => {
       try {
-        const url = `https://project-osrm.org{pickup.lng},${pickup.lat};${drop.lng},${drop.lat}?overview=full&geometries=geojson`;
-        const res = await fetch(url);
-        const d = await res.json();
-        const route = d?.routes?.[0];
-        if (!cancelled && route) {
-          const coords = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
-          setRouteInfo({
-            coords,
-            km: Math.max(0.5, route.distance / 1000),
-            min: Math.max(2, Math.round(route.duration / 60))
-          });
-          return;
-        }
+        const d = await apiJson('/api/ride/status?id=' + encodeURIComponent(ride.id), {}, 8000);
+        if (d?.ride) setRide(d.ride);
       } catch {}
-      if (!cancelled) {
-        const straight = haversineKm(pickup, drop) * 1.25;
-        setRouteInfo({
-          coords: [[pickup.lat, pickup.lng], [drop.lat, drop.lng]],
-          km: Math.max(0.5, straight),
-          min: Math.max(3, Math.round(straight * 2.5))
-        });
+    }, 5000);
+    return () => clearInterval(t);
+  }, [ride?.id, ride?.status]);
+
+  useEffect(() => {
+    if (pickup.lat == null || !drop) return setQuote({ data: null, loading: false, error: '', tooFar: false, km: 0 });
+    const c = new AbortController();
+    const t = setTimeout(async () => {
+      setQuote((q) => ({ ...q, loading: true, error: '', tooFar: false }));
+      try {
+        const d = await apiJson('/api/ride/quote', {
+          method: 'POST', headers: JSON_HEADERS, signal: c.signal,
+          body: JSON.stringify({ pickup: { lat: pickup.lat, lon: pickup.lon }, drop, stop: hasStop })
+        }, 15000);
+        setQuote({ data: d, loading: false, error: '', tooFar: false, km: d.km });
+      } catch (e) {
+        if (e.aborted) return;
+        setQuote({ data: null, loading: false, error: e.message, tooFar: e.status === 422 && !!e.data?.tooFar, km: e.data?.km || 0 });
       }
-    })();
-    return () => { cancelled = true; };
-  }, [pickup, drop]);
-  const onDropInput = (val) => {
-    setDropQuery(val);
+    }, 400);
+    return () => { clearTimeout(t); c.abort(); };
+  }, [pickup.lat, pickup.lon, drop, hasStop]);
+  function onDropText(val) {
+    setDropText(val);
+    setDrop(null);
     clearTimeout(searchTimer.current);
-    if (val.trim().length < 3) {
-      setSuggestions([]);
-      return;
-    }
+    searchCtrl.current?.abort();
+    if (val.trim().length < 3) return setSuggestions([]);
     searchTimer.current = setTimeout(async () => {
+      const c = new AbortController();
+      searchCtrl.current = c;
       try {
-        const res = await fetch(`https://openstreetmap.org{encodeURIComponent(val)}`);
-        const list = await res.json();
-        setSuggestions(Array.isArray(list) ? list : []);
-      } catch {}
-    }, 350);
-  };
-
-  const selectDestination = (item) => {
-    const pt = { lat: Number(item.lat), lng: Number(item.lon) };
-    setDrop(pt);
-    setDropQuery(item.display_name.split(',').slice(0, 3).join(', '));
-    setSuggestions([]);
-    setRideState(RIDE_STATES.SELECTING);
-  };
-
-  const handleMapTap = (pt) => {
-    if (rideState !== RIDE_STATES.IDLE && rideState !== RIDE_STATES.SELECTING) return;
-    setDrop(pt);
-    setSuggestions([]);
-    setRideState(RIDE_STATES.SELECTING);
-    reverseGeocode(pt.lat, pt.lng, setDropQuery);
-  };
-
-  const vehObj = VEHICLES.find((v) => v.id === selectedVehicle) || VEHICLES[0];
-  const fare = calculateFare(vehObj, routeInfo.km, routeInfo.min, 1.0);
-
-  const bookRide = async () => {
-    if (!drop) return;
-    const ridePayload = {
-      id: `RG-${Date.now().toString().slice(-6)}`,
-      otp: generateRideOtp(),
-      vehicle: vehObj.name,
-      vehicleId: vehObj.id,
-      pickup,
-      pickupAddress: pickupText,
-      drop,
-      dropAddress: dropQuery,
-      distanceKm: fare.distanceKm,
-      etaMin: fare.etaMin,
-      fare: fare.total,
-      partnerEarning: fare.partnerEarning,
-      paymentMode,
-      parcelNote: selectedVehicle === 'parcel' ? parcelNote : '',
-      status: RIDE_STATES.SEARCHING,
-      createdAt: Date.now()
-    };
-    setActiveRide(ridePayload);
-    setRideState(RIDE_STATES.SEARCHING);
-    try {
-      localStorage.setItem('govind_active_ride', JSON.stringify(ridePayload));
-      await fetch('/api/ride', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'book', ride: ridePayload })
-      });
-    } catch {}
-  };
-
-  const cancelRide = () => {
-    setRideState(RIDE_STATES.SELECTING);
-    setActiveRide(null);
-    try { localStorage.removeItem('govind_active_ride'); } catch {}
-  };
-
-  const askAiSupport = async () => {
-    if (!helpQ.trim() || helpBusy) return;
-    setHelpBusy(true);
-    setHelpAns('');
-    try {
-      const res = await fetch('/api/ai-brain', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'GENERAL',
-          prompt: `You are Rider Govind 24x7 Customer Support in India. Answer concisely in Gujarati/Hindi/English: ${helpQ}`
-        })
-      });
-      const reader = res.body?.getReader();
-      if (!reader) throw new Error('Stream unavailable');
-      const dec = new TextDecoder();
-      let full = '';
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        for (const line of dec.decode(value, { stream: true }).split(/\r?\n/)) {
-          if (!line.startsWith('data:')) continue;
-          const p = line.slice(5).trim();
-          if (!p || p === '[DONE]') continue;
-          try {
-            const ev = JSON.parse(p);
-            if (ev.text) { full += ev.text; setHelpAns(full); }
-          } catch {}
-        }
+        const d = await apiJson('/api/places?q=' + encodeURIComponent(val.trim()), { signal: c.signal }, 8000);
+        setSuggestions(Array.isArray(d.results) ? d.results.slice(0, 6) : []);
+      } catch (e) {
+        if (!e.aborted) setSuggestions([]);
       }
-    } catch {
-      setHelpAns('Support is temporarily busy. For urgent help, tap SOS 112.');
-    } finally {
-      setHelpBusy(false);
+    }, 400);
+  }
+
+  function chooseDrop(p) {
+    setDrop({ lat: p.lat, lon: p.lon });
+    setDropText(p.area ? p.name + ', ' + p.area : p.name);
+    setSuggestions([]);
+  }
+
+  async function onMapTap(pt) {
+    const { lat, lng: lon } = pt;
+    if (mapTarget === 'pickup') {
+      setPickup({ lat, lon, text: 'Finding address…', state: 'ok' });
+      setMapTarget('drop');
+      const text = await reverse(lat, lon);
+      setPickup((p) => (p.lat === lat ? { ...p, text } : p));
+    } else {
+      setDrop({ lat, lon });
+      setDropText('Finding address…');
+      setSuggestions([]);
+      const text = await reverse(lat, lon);
+      setDropText((t) => (t === 'Finding address…' ? text : t));
     }
-  };
+  }
+
+  function startVoice() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    const rec = new SR();
+    rec.lang = navigator.language || 'en-IN';
+    rec.onstart = () => setVoiceMsg('Listening…');
+    rec.onresult = (e) => { const t = e.results?.[0]?.[0]?.transcript; if (t) onDropText(t); };
+    rec.onerror = (e) => setVoiceMsg(e.error === 'not-allowed' ? 'Microphone permission denied.' : 'Voice search failed. Please type.');
+    rec.onend = () => setVoiceMsg((m) => (m === 'Listening…' ? '' : m));
+    try { rec.start(); } catch {}
+  }
+
+  async function bookNow() {
+    const opt = quote.data?.options?.find((o) => o.vehicle === vehicle);
+    if (booking || !opt) return;
+    setBooking(true);
+    setBookError('');
+    try {
+      const d = await apiJson('/api/ride/book', {
+        method: 'POST', headers: JSON_HEADERS,
+        body: JSON.stringify({ quoteId: opt.quoteId, payMode, pickupText: pickup.text, dropText, stopText: hasStop ? stopText.trim() : '' })
+      }, 20000);
+      if (!d?.ride) throw new Error('Booking failed. Please try again.');
+      setRide(d.ride);
+    } catch (e) {
+      setBookError(e.message);
+    } finally {
+      setBooking(false);
+    }
+  }
+
+  async function cancelRide() {
+    if (!ride) return;
+    try {
+      const d = await apiJson('/api/ride/cancel', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ id: ride.id }) }, 10000);
+      setRide(d?.ride && ACTIVE.includes(d.ride.status) ? d.ride : null);
+    } catch (e) {
+      setBookError(e.message);
+    }
+  }
+
+  const rideActive = ride && ACTIVE.includes(ride.status);
+
   return (
-    <div style={S.page}>
-      <div style={S.topBar}>
-        <div style={S.pill}>
-          <span style={{ width: 8, height: 8, borderRadius: 99, background: '#22c55e' }} />
-          <span>Rider Govind</span>
+    <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100dvh', background: '#F8FAFC', color: '#0F172A', fontFamily: 'Inter, system-ui, sans-serif', position: 'relative' }}>
+      <header style={{ background: '#0F172A', color: '#F8FAFC', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div><b style={{ fontSize: 16, color: '#FACC15' }}>RIDER GOVIND</b><br /><small style={{ fontSize: 11, color: '#94A3B8' }}>Bike • Auto • Cab (up to 250 km)</small></div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" onClick={() => setHelpOpen(true)} style={{ padding: '8px 12px', borderRadius: 999, border: '1px solid #334155', background: '#1E293B', color: '#fff', fontSize: 12, fontWeight: 700 }}>Support</button>
+          <a href="tel:112" style={{ padding: '8px 12px', borderRadius: 999, background: '#DC2626', color: '#fff', fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>SOS 112</a>
         </div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button type="button" onClick={() => setHelpOpen((v) => !v)} style={{ ...S.pill, cursor: 'pointer' }}>Support</button>
-          <a href="tel:112" style={S.sosBtn}>SOS 112</a>
-        </div>
+      </header>
+
+      <div style={{ height: '42dvh', minHeight: 240 }}>
+        <LiveMap
+          pickup={pickup.lat != null ? { lat: pickup.lat, lng: pickup.lon } : null}
+          drop={drop ? { lat: drop.lat, lng: drop.lon } : null}
+          routeCoords={quote.data?.coords || []}
+          onMapTap={onMapTap}
+        />
       </div>
 
-      <div style={{ flex: 1, minHeight: 0 }}>
-        <LiveMap pickup={pickup} drop={drop} routeCoords={routeInfo.coords} onMapTap={handleMapTap} />
-      </div>
+      <section style={{ position: 'relative', marginTop: -18, background: '#fff', borderRadius: '20px 20px 0 0', padding: 14, boxShadow: '0 -6px 20px rgba(15,23,42,.12)', minHeight: '50dvh' }}>
+        <div style={{ width: 40, height: 4, borderRadius: 4, background: '#CBD5E1', margin: '0 auto 12px' }} />
 
-      {helpOpen && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 900, background: 'rgba(15,23,42,.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }} onClick={() => setHelpOpen(false)}>
-          <div style={{ background: '#fff', borderRadius: 16, padding: 14, width: '100%', maxWidth: 380 }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-              <b style={{ fontSize: 14, color: '#0f172a' }}>Rider Govind 24×7 Helpdesk</b>
-              <button type="button" onClick={() => setHelpOpen(false)} style={{ border: 0, background: 'none', fontSize: 16, fontWeight: 700 }}>✕</button>
-            </div>
-            <input style={S.input} placeholder="Ask about fare, parcel, OTP or safety…" value={helpQ} onChange={(e) => setHelpQ(e.target.value)} />
-            <button type="button" disabled={helpBusy} onClick={askAiSupport} style={{ ...S.primaryBtn('#0f172a'), marginTop: 8, padding: 10 }}>
-              {helpBusy ? 'Connecting…' : 'Ask Support'}
-            </button>
-            {helpAns && <div style={{ marginTop: 10, fontSize: 12.5, lineHeight: 1.55, color: '#1e293b', background: '#f1f5f9', padding: 10, borderRadius: 10, maxHeight: 180, overflowY: 'auto' }}>{helpAns}</div>}
-          </div>
-        </div>
-      )}
-
-      <div style={S.sheet}>
-        {(rideState === RIDE_STATES.IDLE || rideState === RIDE_STATES.SELECTING) && (
-          <>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#16a34a', marginBottom: 4 }}>● PICKUP: {pickupText}</div>
-            <input style={S.input} placeholder="Where to? Search destination anywhere in India…" value={dropQuery} onChange={(e) => onDropInput(e.target.value)} />
-
-            {suggestions.length > 0 && (
-              <div style={{ border: '1px solid #cbd5e1', borderRadius: 10, marginTop: 6, overflow: 'hidden' }}>
-                {suggestions.map((item, idx) => (
-                  <button key={idx} type="button" onClick={() => selectDestination(item)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 11px', border: 0, borderBottom: '1px solid #e2e8f0', background: '#fff', fontSize: 12, color: '#0f172a', cursor: 'pointer' }}>
-                    {item.display_name}
-                  </button>
-                ))}
-              </div>
+        {rideActive ? (
+          <div style={{ border: '1.5px solid #16A34A', borderRadius: 14, padding: 14 }}>
+            <b style={{ fontSize: 16 }}>{STATUS_TEXT[ride.status] || ride.status}</b>
+            <p style={{ margin: '6px 0', fontSize: 13, color: '#475569' }}>{ride.pickupText} → {ride.dropText}</p>
+            <p style={{ margin: '6px 0', fontSize: 14 }}>{ride.vehicle} • {inr(ride.fare)} • {ride.payMode}</p>
+            {ride.otp && <p style={{ margin: '6px 0', fontWeight: 800, fontSize: 18 }}>Start PIN: {ride.otp}</p>}
+            {ride.driver && <p style={{ margin: '6px 0', fontSize: 13 }}>{ride.driver.name} • {ride.driver.vehicleNo}</p>}
+            {bookError && <p style={{ color: '#B91C1C', fontSize: 13 }}>{bookError}</p>}
+            {ride.status !== 'STARTED' && (
+              <button type="button" onClick={cancelRide} style={{ width: '100%', marginTop: 8, padding: 12, border: 0, borderRadius: 12, background: '#FEE2E2', color: '#B91C1C', fontWeight: 700 }}>Cancel ride</button>
             )}
+          </div>
+        ) : (
+          <>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', background: '#F0FDF4', border: '1px solid #86EFAC', borderRadius: 12, padding: '10px 12px', marginBottom: 10 }}>
+              <div style={{ flex: 1, fontSize: 14, fontWeight: 600, minWidth: 0 }}>
+                <small style={{ color: '#15803D', display: 'block' }}>Pickup</small>
+                {pickup.state === 'ok' ? pickup.text : PICKUP_MSG[pickup.state]}
+              </div>
+              <button type="button" onClick={locate} style={{ padding: '8px 10px', borderRadius: 10, border: 0, background: '#16A34A', color: '#fff', fontWeight: 700, fontSize: 12 }}>GPS</button>
+              <button type="button" onClick={() => setMapTarget('pickup')} style={{ padding: '8px 10px', borderRadius: 10, border: '1px solid #16A34A', background: mapTarget === 'pickup' ? '#DCFCE7' : '#fff', color: '#15803D', fontWeight: 700, fontSize: 12 }}>{mapTarget === 'pickup' ? 'Tap map…' : 'Pick on map'}</button>
+            </div>
 
-            {drop && (
-              <div style={{ marginTop: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: '#475569', marginBottom: 6 }}>
-                  <span>Distance: <b>{fare.distanceKm} km</b> • Est. Time: <b>{fare.etaMin} min</b></span>
-                  <button type="button" onClick={() => setShowBreakdown((v) => !v)} style={{ border: 0, background: 'none', color: '#2563eb', fontWeight: 700, fontSize: 11 }}>
-                    {showBreakdown ? 'Hide Fare Info' : 'Fare Breakdown'}
-                  </button>
-                </div>
+            <DestinationPanel
+              pickup={pickup} dropText={dropText} onDropText={onDropText} suggestions={suggestions} onPickSuggestion={chooseDrop} onQuick={chooseDrop}
+              showStop={stopOn} onToggleStop={() => setStopOn((v) => !v)} stopText={stopText} onStopText={setStopText}
+              voiceOk={voiceOk} onVoice={startVoice} voiceMsg={voiceMsg}
+            />
 
-                {showBreakdown && (
-                  <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 10, padding: 9, fontSize: 11, color: '#334155', marginBottom: 8 }}>
-                    Base ₹{fare.base} + Distance ₹{fare.distanceCharge} + Time ₹{fare.timeCharge} + GST ₹{fare.gst} = <b>₹{fare.total}</b>
-                  </div>
-                )}
-
-                {VEHICLES.map((v) => {
-                  const vf = calculateFare(v, routeInfo.km, routeInfo.min, 1.0);
-                  const active = selectedVehicle === v.id;
-                  return (
-                    <div key={v.id} style={S.card(active)} onClick={() => setSelectedVehicle(v.id)}>
-                      <div>
-                        <div style={{ fontSize: 13.5, fontWeight: 800, color: '#0f172a' }}>{v.name} {v.seats > 0 ? `• ${v.seats} Seat` : ''}</div>
-                        <div style={{ fontSize: 11, color: '#64748b' }}>{v.tag} • {vf.etaMin} min</div>
-                      </div>
-                      <div style={{ fontSize: 15, fontWeight: 800, color: '#0f172a' }}>₹{vf.total}</div>
-                    </div>
-                  );
-                })}
-
-                {selectedVehicle === 'parcel' && (
-                  <input style={{ ...S.input, marginBottom: 8 }} placeholder="Receiver name & phone (No prohibited items)" value={parcelNote} onChange={(e) => setParcelNote(e.target.value)} />
-                )}
-
-                <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-                  {['UPI', 'CASH'].map((pm) => (
-                    <button key={pm} type="button" onClick={() => setPaymentMode(pm)} style={{ flex: 1, padding: 8, borderRadius: 9, border: `1.5px solid ${paymentMode === pm ? '#16a34a' : '#cbd5e1'}`, background: paymentMode === pm ? '#dcfce7' : '#fff', fontWeight: 700, fontSize: 12, color: '#0f172a' }}>
-                      Pay via {pm}
-                    </button>
-                  ))}
-                </div>
-
-                <button type="button" onClick={bookRide} style={S.primaryBtn('#16a34a')}>
-                  Book {vehObj.name} • ₹{fare.total} ({paymentMode})
-                </button>
+            {drop && pickup.lat != null && (
+              <div style={{ marginTop: 14 }}>
+                <FarePanel quote={quote} vehicle={vehicle} onVehicle={setVehicle} payMode={payMode} onPayMode={setPayMode} onBook={bookNow} booking={booking} bookError={bookError} />
               </div>
             )}
           </>
         )}
+      </section>
 
-        {rideState === RIDE_STATES.SEARCHING && activeRide && (
-          <div style={{ textAlign: 'center', padding: '8px 0' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: '#0f172a' }}>Searching nearby {activeRide.vehicle} partners…</div>
-            <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
-              Booking ID: <b>{activeRide.id}</b> • Fare: <b>₹{activeRide.fare}</b> ({activeRide.paymentMode})
-            </div>
-            <div style={{ margin: '12px auto', padding: '10px 16px', background: '#eff6ff', border: '1.5px dashed #2563eb', borderRadius: 12, display: 'inline-block' }}>
-              <span style={{ fontSize: 11, color: '#1e40af', display: 'block' }}>Share Start OTP with Partner</span>
-              <b style={{ fontSize: 22, letterSpacing: 6, color: '#1e3a8a' }}>{activeRide.otp}</b>
-            </div>
-            <button type="button" onClick={cancelRide} style={{ ...S.primaryBtn('#ef4444'), marginTop: 6 }}>
-              Cancel Request
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+      <SupportSheet open={helpOpen} onClose={() => setHelpOpen(false)} />
+    </main>
   );
 }
