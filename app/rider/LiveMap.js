@@ -102,7 +102,7 @@ export default function LiveMap({ pickup, drop, routeCoords, onMapTap, hint = 'T
     const L = LRef.current;
     const map = mapRef.current;
     if (!L || !map) return;
-    const opts = { paddingTopLeft:, paddingBottomRight:, maxZoom: 16 };
+    const opts = { padding:, maxZoom: 16 };
     const rb = layers.current.route?.getBounds();
     if (rb && rb.isValid()) map.fitBounds(rb, opts);
     else if (hasP && hasD) map.fitBounds(L.latLngBounds([[pLat, pLng], [dLat, dLng]]), opts);
