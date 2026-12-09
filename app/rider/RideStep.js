@@ -1,0 +1,117 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { inr } from './geo';
+
+const REASONS = new Array('Driver is taking too long', 'Booked by mistake', 'Changed my plan', 'Driver asked me to cancel', 'Other');
+const ASSIGNED = new Array('ACCEPTED', 'ARRIVING', 'ARRIVED');
+const TEXT = { ACCEPTED: 'Driver accepted your ride', ARRIVING: 'Driver is on the way', ARRIVED: 'Driver has arrived', STARTED: 'Trip in progress', COMPLETED: 'Trip completed', CANCELLED: 'Ride cancelled', NO_DRIVER_FOUND: 'No driver found nearby' };
+const btn = (bg, color = '#fff') => ({ width: '100%', padding: 13, border: 0, borderRadius: 12, background: bg, color, fontWeight: 800, fontSize: 15 });
+
+function UpiQr({ link }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    let off = false;
+    import('qrcode')
+      .then((m) => (m.default || m).toDataURL(link, { margin: 1, width: 220 }))
+      .then((u) => { if (!off) setSrc(u); })
+      .catch(() => { if (!off) setSrc(''); });
+    return () => { off = true; };
+  }, [link]);
+  return src ? <img src={src} alt="UPI QR code to pay the driver" width={200} height={200} style={{ display: 'block', margin: '0 auto' }} /> : <p style={{ fontSize: 13, color: '#64748B' }}>Preparing QR…</p>;
+}
+
+export default function RideStep({ ride, tipTotal, error, onTip, onCancel, onRate, onDone }) {
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [stars, setStars] = useState(0);
+  const [rated, setRated] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const st = ride.status;
+  const total = (Number(ride.fare) || 0) + tipTotal;
+  const canCancel = st === 'SEARCHING' || ASSIGNED.includes(st);
+  const upi = ride.driver?.upi || ride.driver?.upiId;
+  const link = upi ? 'upi://pay?pa=' + encodeURIComponent(upi).replace('%40', '@') + '&pn=' + encodeURIComponent(ride.driver?.name || 'Driver') + '&am=' + total.toFixed(2) + '&cu=INR&tn=' + encodeURIComponent('Rider Govind ' + ride.id) : '';
+  const showQr = ride.payMode === 'UPI' && (st === 'STARTED' || st === 'COMPLETED');
+
+  async function run(fn) {
+    setBusy(true);
+    try { return await fn(); } finally { setBusy(false); }
+  }
+
+  return (
+    <div>
+      <h2 style={{ fontSize: 18, margin: '0 0 4px' }}>{st === 'SEARCHING' ? 'Finding your driver…' : TEXT[st] || st}</h2>
+      <p style={{ margin: '0 0 10px', fontSize: 13, color: '#475569' }}>{ride.vehicle} • {inr(total)} {tipTotal ? '(incl. ₹' + tipTotal + ' tip)' : ''} • {ride.payMode}</p>
+      {error && <p style={{ color: '#B91C1C', fontSize: 13, wordBreak: 'break-word' }}>{error}</p>}
+
+      {st === 'SEARCHING' && (
+        <div style={{ background: '#FEFCE8', borderRadius: 12, padding: 12, marginBottom: 10 }}>
+          <b style={{ fontSize: 13 }}>Add a tip to find a driver faster</b>
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            {new Array(10, 20, 30).map((a) => (
+              <button key={a} type="button" disabled={busy} onClick={() => run(() => onTip(a))} style={{ flex: 1, padding: 10, borderRadius: 10, border: '1.5px solid #CA8A04', background: '#fff', fontWeight: 800 }}>+₹{a}</button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {(ASSIGNED.includes(st) || st === 'STARTED') && ride.driver && (
+        <div style={{ border: '1px solid #E2E8F0', borderRadius: 12, padding: 12, marginBottom: 10 }}>
+          <b style={{ fontSize: 16 }}>{ride.driver.name}</b>
+          <p style={{ margin: '2px 0', fontSize: 13, color: '#475569' }}>{ride.driver.vehicleNo}{ride.driver.rating ? ' • ★ ' + ride.driver.rating : ''}</p>
+          {ride.driver.phone && <a href={'tel:' + ride.driver.phone} style={{ fontSize: 13, fontWeight: 700 }}>Call driver</a>}
+        </div>
+      )}
+
+      {ASSIGNED.includes(st) && ride.otp && (
+        <div style={{ background: '#0F172A', color: '#FACC15', borderRadius: 12, padding: 12, textAlign: 'center', marginBottom: 10 }}>
+          <small style={{ color: '#CBD5E1' }}>Share this PIN with the driver to start</small>
+          <div style={{ fontSize: 30, fontWeight: 900, letterSpacing: 8 }}>{ride.otp}</div>
+        </div>
+      )}
+
+      {showQr && (
+        <div style={{ border: '1px solid #E2E8F0', borderRadius: 12, padding: 12, marginBottom: 10, textAlign: 'center' }}>
+          <b style={{ fontSize: 14 }}>Pay driver directly: {inr(total)}</b>
+          {link ? <UpiQr link={link} /> : <p style={{ fontSize: 13, color: '#B91C1C' }}>Driver payment details are not available. Please pay in cash or ask support.</p>}
+        </div>
+      )}
+
+      {st === 'COMPLETED' && !rated && (
+        <div style={{ textAlign: 'center', marginBottom: 10 }}>
+          <b>Rate your trip</b>
+          <div style={{ fontSize: 34 }}>
+            {new Array(1, 2, 3, 4, 5).map((n) => (
+              <button key={n} type="button" aria-label={n + ' star'} disabled={busy} onClick={() => run(async () => { setStars(n); if (await onRate(n)) setRated(true); })} style={{ border: 0, background: 'none', fontSize: 34, color: n <= stars ? '#F59E0B' : '#CBD5E1' }}>★</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {st === 'COMPLETED' && rated && <p style={{ textAlign: 'center', color: '#15803D', fontWeight: 700 }}>Thank you for your rating!</p>}
+
+      {canCancel && !cancelOpen && <button type="button" onClick={() => setCancelOpen(true)} style={btn('#FEE2E2', '#B91C1C')}>Cancel ride</button>}
+      {canCancel && cancelOpen && (
+        <div style={{ border: '1px solid #FECACA', borderRadius: 12, padding: 12 }}>
+          <b style={{ fontSize: 14 }}>Why are you cancelling?</b>
+          {REASONS.map((r) => (
+            <label key={r} style={{ display: 'flex', gap: 8, padding: '8px 0', fontSize: 14 }}>
+              <input type="radio" name="reason" checked={reason === r} onChange={() => setReason(r)} />{r}
+            </label>
+          ))}
+          <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+            <button type="button" onClick={() => setCancelOpen(false)} style={{ ...btn('#F1F5F9', '#0F172A'), flex: 1 }}>Keep ride</button>
+            <button type="button" disabled={!reason || busy} onClick={() => run(() => onCancel(reason))} style={{ ...btn('#DC2626'), flex: 1, opacity: !reason || busy ? 0.6 : 1 }}>Confirm cancel</button>
+          </div>
+        </div>
+      )}
+
+      {(ASSIGNED.includes(st) || st === 'STARTED' || st === 'SEARCHING') && (
+        <a href="tel:112" style={{ display: 'block', textAlign: 'center', marginTop: 10, padding: 12, borderRadius: 12, background: '#DC2626', color: '#fff', fontWeight: 800, textDecoration: 'none' }}>SOS 112</a>
+      )}
+      {!canCancel && st !== 'STARTED' && (
+        <button type="button" onClick={onDone} style={{ ...btn('#0F172A'), marginTop: 10 }}>Done</button>
+      )}
+    </div>
+  );
+}
