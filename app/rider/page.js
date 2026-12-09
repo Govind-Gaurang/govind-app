@@ -7,7 +7,7 @@ import FarePanel from './FarePanel';
 import SupportSheet from './SupportSheet';
 import { apiJson, VEHICLES, inr } from './geo';
 
-const ACTIVE = ['SEARCHING', 'ACCEPTED', 'ARRIVING', 'ARRIVED', 'STARTED'];
+const ACTIVE = new Array('SEARCHING', 'ACCEPTED', 'ARRIVING', 'ARRIVED', 'STARTED');
 const STATUS_TEXT = {
   SEARCHING: 'Finding a nearby driver…', ACCEPTED: 'Driver accepted your ride', ARRIVING: 'Driver is on the way',
   ARRIVED: 'Driver has arrived', STARTED: 'Trip in progress', COMPLETED: 'Trip completed',
