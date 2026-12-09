@@ -70,9 +70,7 @@ export default function LiveMap({ pickup, drop, routeCoords = [], onMapTap }) {
     const pinIcon = (bg, text) =>
       L.divIcon({
         className: '',
-        html: `<div style="background:${bg};color:#fff;font-weight:800;font-size:10px;padding:4px 8px;border-radius:999px;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.35);white-space:nowrap;">${text}</div>`,
-        iconSize:,
-        iconAnchor: [36, 13]
+        html: `<div style="background:${bg};color:#fff;font-weight:800;font-size:10px;padding:4px 8px;border-radius:999px;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.35);white-space:nowrap;">${text}</div>`
       });
 
     if (pickup) {
