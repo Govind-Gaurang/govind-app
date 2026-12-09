@@ -11,8 +11,7 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 function pinIcon(L, bg, label) {
   return L.divIcon({
     className: 'rg-pin',
-    iconSize:,
-    iconAnchor:,
+    iconSize: null,
     html: '<div style="transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;pointer-events:none"><div style="background:' + bg + ';color:#fff;font:800 11px system-ui,sans-serif;padding:5px 9px;border-radius:999px;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.35);white-space:nowrap">' + label + '</div><div style="width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid ' + bg + ';margin-top:-1px"></div></div>'
   });
 }
@@ -71,6 +70,7 @@ export default function LiveMap({ pickup, drop, routeCoords, onMapTap, hint = 'T
       fitKey.current = '';
     };
   }, []);
+
   useEffect(() => {
     const L = LRef.current;
     const map = mapRef.current;
