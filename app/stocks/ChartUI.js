@@ -12,14 +12,14 @@ export const STYLES = [
   ['ha', 'Heikin Ashi']
 ];
 export const INDICATORS = [
-  ['sma', 'SMA 20'],
-  ['ema', 'EMA 50'],
+  ['sma', 'SMA 20 (Blue Line)'],
+  ['ema', 'EMA 50 (Orange Line)'],
   ['bb', 'Bollinger Bands'],
-  ['st', 'SuperTrend'],
-  ['rsi', 'RSI (14)'],
-  ['macd', 'MACD'],
+  ['st', 'SuperTrend (Buy/Sell Trend)'],
+  ['rsi', 'RSI (14) Momentum'],
+  ['macd', 'MACD Crossover'],
   ['pivot', 'Pivot Points (S1-S3, R1-R3)'],
-  ['patterns', 'Candlestick Patterns']
+  ['patterns', 'Candlestick Patterns (Doji, Hammer, Engulfing)']
 ];
 export const TOOLS = [
   ['pan', '☝', 'Pan'],
@@ -34,39 +34,51 @@ const btn = (on) => ({
   minWidth: 34,
   borderRadius: 6,
   border: `1px solid ${on ? '#0ea5e9' : '#334155'}`,
-  background: on ? 'rgba(14,165,233,.2)' : '#0f172a',
+  background: on ? 'rgba(14,165,233,.25)' : '#0f172a',
   color: on ? '#bae6fd' : '#e2e8f0',
-  fontSize: 13,
+  fontSize: 12,
+  fontWeight: 600,
   cursor: 'pointer',
   whiteSpace: 'nowrap',
   flex: '0 0 auto'
 });
 
-const panel = {
-  position: 'absolute',
-  left: 8,
-  top: '100%',
-  marginTop: 4,
+const backdrop = {
+  position: 'fixed',
+  inset: 0,
+  zIndex: 99999,
+  background: 'rgba(2, 6, 23, 0.78)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: 16
+};
+
+const modalBox = {
   background: '#0f172a',
-  border: '1px solid #334155',
-  borderRadius: 10,
-  padding: 6,
-  minWidth: 230,
-  maxHeight: '60vh',
+  border: '1.5px solid #38bdf8',
+  borderRadius: 14,
+  padding: 12,
+  width: '100%',
+  maxWidth: 340,
+  maxHeight: '75vh',
   overflowY: 'auto',
-  boxShadow: '0 8px 24px rgba(0,0,0,.5)'
+  boxShadow: '0 12px 32px rgba(0,0,0,.75)'
 };
 
 const item = (on) => ({
   display: 'flex',
   justifyContent: 'space-between',
+  alignItems: 'center',
   width: '100%',
-  padding: '10px 12px',
-  border: 0,
-  borderRadius: 8,
-  background: on ? 'rgba(14,165,233,.2)' : 'transparent',
-  color: '#e2e8f0',
-  fontSize: 14,
+  padding: '11px 12px',
+  marginBottom: 4,
+  border: `1px solid ${on ? '#0ea5e9' : '#1e293b'}`,
+  borderRadius: 9,
+  background: on ? 'rgba(14,165,233,.22)' : '#1e293b',
+  color: '#f8fafc',
+  fontSize: 13.5,
+  fontWeight: on ? 700 : 500,
   textAlign: 'left',
   cursor: 'pointer'
 });
@@ -77,45 +89,59 @@ export function TopBar({ tf, onTf, styleKey, onStyle, ind, onInd, fs, onFs, side
   const styleLabel = STYLES.find((s) => s[0] === styleKey)?.[1] || 'Candles';
 
   return (
-    <div style={{ position: 'relative', zIndex: 20, borderBottom: '1px solid #1e293b' }}>
-      <div style={{ display: 'flex', gap: 6, padding: 6, overflowX: 'auto', alignItems: 'center' }}>
+    <div style={{ position: 'sticky', top: 0, zIndex: 30, background: '#0b1220', borderBottom: '1px solid #1e293b' }}>
+      <div style={{ display: 'flex', gap: 5, padding: 6, overflowX: 'auto', alignItems: 'center' }}>
         <button type="button" style={btn(sidebar)} onClick={onSidebar} aria-label="Toggle drawing tools">✎</button>
+        <button type="button" style={{ ...btn(menu === 'style'), borderColor: '#38bdf8' }} onClick={() => toggle('style')}>{styleLabel} ▾</button>
+        <button type="button" style={{ ...btn(menu === 'ind'), borderColor: '#facc15', color: '#fde047' }} onClick={() => toggle('ind')}>fx Indicators ▾</button>
         {TIMEFRAMES.map((t) => (
           <button key={t} type="button" style={btn(tf === t)} onClick={() => onTf(t)}>{t}</button>
         ))}
-        <button type="button" style={btn(menu === 'style')} onClick={() => toggle('style')}>{styleLabel} ▾</button>
-        <button type="button" style={btn(menu === 'ind')} onClick={() => toggle('ind')}>fx Indicators ▾</button>
         <button type="button" style={btn(fs)} onClick={onFs}>{fs ? '⤡ Exit' : '⤢ Full'}</button>
       </div>
 
       {menu === 'style' && (
-        <div style={panel}>
-          {STYLES.map(([k, label]) => (
-            <button
-              key={k}
-              type="button"
-              style={item(styleKey === k)}
-              onClick={() => {
-                onStyle(k);
-                setMenu(null);
-              }}
-            >
-              <span>{label}</span>
-              {styleKey === k && <span>✓</span>}
-            </button>
-          ))}
+        <div style={backdrop} onClick={() => setMenu(null)}>
+          <div style={modalBox} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <b style={{ color: '#38bdf8', fontSize: 14 }}>📊 Chart Type</b>
+              <button type="button" style={btn(false)} onClick={() => setMenu(null)}>✕</button>
+            </div>
+            {STYLES.map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                style={item(styleKey === k)}
+                onClick={() => {
+                  onStyle(k);
+                  setMenu(null);
+                }}
+              >
+                <span>{label}</span>
+                {styleKey === k && <span style={{ color: '#38bdf8' }}>✓</span>}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
       {menu === 'ind' && (
-        <div style={panel}>
-          {INDICATORS.map(([k, label]) => (
-            <button key={k} type="button" style={item(!!ind[k])} onClick={() => onInd(k)}>
-              <span>{label}</span>
-              <span>{ind[k] ? '✓' : ''}</span>
+        <div style={backdrop} onClick={() => setMenu(null)}>
+          <div style={modalBox} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <b style={{ color: '#facc15', fontSize: 14 }}>⚡ Indicators &amp; Patterns</b>
+              <button type="button" style={btn(false)} onClick={() => setMenu(null)}>✕</button>
+            </div>
+            {INDICATORS.map(([k, label]) => (
+              <button key={k} type="button" style={item(!!ind[k])} onClick={() => onInd(k)}>
+                <span>{label}</span>
+                <span style={{ color: '#4ade80', fontWeight: 700 }}>{ind[k] ? '✓ ON' : 'OFF'}</span>
+              </button>
+            ))}
+            <button type="button" style={{ ...btn(true), width: '100%', marginTop: 6, padding: 10, background: '#0284c7', color: '#fff' }} onClick={() => setMenu(null)}>
+              Apply Indicators
             </button>
-          ))}
-          <button type="button" style={{ ...btn(false), width: '100%', marginTop: 6 }} onClick={() => setMenu(null)}>Done</button>
+          </div>
         </div>
       )}
     </div>
@@ -123,9 +149,9 @@ export function TopBar({ tf, onTf, styleKey, onStyle, ind, onInd, fs, onFs, side
 }
 
 export function LeftBar({ tool, onTool, onZoomIn, onZoomOut, onClear }) {
-  const sq = (on) => ({ ...btn(on), width: 40, height: 40, padding: 0, fontSize: 16 });
+  const sq = (on) => ({ ...btn(on), width: 38, height: 38, padding: 0, fontSize: 15 });
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 6, borderRight: '1px solid #1e293b', overflowY: 'auto', flex: '0 0 auto' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: 5, borderRight: '1px solid #1e293b', overflowY: 'auto', flex: '0 0 auto' }}>
       {TOOLS.map(([k, icon, label]) => (
         <button key={k} type="button" title={label} aria-label={label} style={sq(tool === k)} onClick={() => onTool(k)}>{icon}</button>
       ))}
