@@ -1,6 +1,6 @@
 import { requireDriver } from '../../../../../lib/partner/session';
 import { db, json } from '../../../../../lib/partner/server';
-import { PLANS, verifyRazorpaySignature } from '../../../../../lib/partner/razorpay';
+import { getPlanForVehicle, verifyRazorpaySignature } from '../../../../../lib/partner/razorpay';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +11,7 @@ export async function POST(request) {
   if (!b) return json({ error: 'Invalid JSON body.' }, 400);
 
   const kind = String(b.kind || '');
-  const plan = PLANS[kind];
+  const plan = getPlanForVehicle(auth.driver.vehicle_type, kind);
   if (!plan) return json({ error: 'Invalid plan.' }, 422);
 
   const ok = verifyRazorpaySignature({
