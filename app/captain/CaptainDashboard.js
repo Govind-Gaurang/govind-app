@@ -6,6 +6,12 @@ import { capApi } from '../../lib/partner/client';
 const box = { background: '#fff', borderRadius: 16, padding: 14, border: '1px solid #E2E8F0', marginBottom: 12 };
 const btn = (bg = '#0F172A', col = '#FACC15') => ({ width: '100%', padding: 13, borderRadius: 12, border: 0, background: bg, color: col, fontWeight: 800, fontSize: 14.5, marginTop: 8 });
 
+const PASS_RATES = {
+  bike: { day: 25, month: 499 },
+  auto: { day: 39, month: 799 },
+  cab: { day: 69, month: 1199 }
+};
+
 function CaptainQr({ upi, name, amount }) {
   const [src, setSrc] = useState('');
   const link = 'upi://pay?pa=' + encodeURIComponent(upi).replace('%40', '@') + '&pn=' + encodeURIComponent(name || 'GovindCaptain') + '&am=' + Number(amount).toFixed(2) + '&cu=INR';
@@ -67,7 +73,7 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
         });
         rzp.open();
       } else {
-        setErr('Razorpay checkout script loading. Please retry in 2 seconds.');
+        setErr('Payment checkout loading. Please retry in 2 seconds.');
       }
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
@@ -81,24 +87,18 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
   const walletInr = Math.round((Number(driver?.wallet_paise) || 0) / 100);
+  const rates = PASS_RATES[driver?.vehicle_type] || PASS_RATES.bike;
   const activeFare = active ? Math.round((Number(active.fare_paise) + Number(active.tip_paise || 0)) / 100) : 0;
+  const activeTip = active ? Math.round(Number(active.tip_paise || 0) / 100) : 0;
 
   return (
-    <div style={{ padding: 14 }}>
+    <div style={{ padding: '4px 0' }}>
       {err && <p style={{ background: '#FEF2F2', color: '#B91C1C', padding: 10, borderRadius: 12, fontSize: 13 }}>{err}</p>}
-
-      {driver.kyc_status !== 'approved' && (
-        <div style={{ ...box, background: '#FFFBEB', borderColor: '#F59E0B' }}>
-          <b>KYC Status: {driver.kyc_status.toUpperCase()}</b>
-          <p style={{ fontSize: 12.5, color: '#92400E', margin: '4px 0' }}>Your documents & UPI ID are under verification. Once approved, you can go online.</p>
-          <button type="button" onClick={onEditSetup} style={btn('#0F172A', '#FACC15')}>Edit Documents / UPI ID</button>
-        </div>
-      )}
 
       <div style={{ ...box, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <b style={{ fontSize: 16 }}>{driver.full_name || 'Govind Captain'}</b>
-          <br /><small style={{ color: '#64748B' }}>{driver.vehicle_number} • Referral: <b>{driver.referral_code}</b></small>
+          <br /><small style={{ color: '#64748B' }}>{String(driver.vehicle_type || 'bike').toUpperCase()} • {driver.vehicle_number} • Ref: <b>{driver.referral_code}</b></small>
         </div>
         <button type="button" disabled={busy} onClick={toggleOnline} style={{ padding: '12px 18px', borderRadius: 999, border: 0, background: driver.online ? '#16A34A' : '#DC2626', color: '#fff', fontWeight: 900, fontSize: 13 }}>
           {driver.online ? '🟢 ONLINE' : '🔴 GO ONLINE'}
@@ -107,19 +107,21 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
 
       <div style={box}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <b>Wallet: ₹{walletInr} • Mode: {driver.plan_mode === 'pass' ? '0% Pass' : '7% Commission'}</b>
+          <b>Wallet: ₹{walletInr} • {driver.plan_mode === 'pass' ? '0% Pass' : '7% Comm.'}</b>
           <small style={{ color: '#15803D', fontWeight: 700 }}>Rides: {driver.completed_rides || 0}</small>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginTop: 10 }}>
-          <button type="button" disabled={busy} onClick={() => buyPlan('day')} style={{ padding: 10, borderRadius: 10, border: '1.5px solid #16A34A', background: '#F0FDF4', fontWeight: 800, fontSize: 12 }}>₹25 / Day<br /><small>0% Comm.</small></button>
-          <button type="button" disabled={busy} onClick={() => buyPlan('month')} style={{ padding: 10, borderRadius: 10, border: '1.5px solid #2563EB', background: '#EFF6FF', fontWeight: 800, fontSize: 12 }}>₹499 / Mo<br /><small>0% Comm.</small></button>
+          <button type="button" disabled={busy} onClick={() => buyPlan('day')} style={{ padding: 10, borderRadius: 10, border: '1.5px solid #16A34A', background: '#F0FDF4', fontWeight: 800, fontSize: 12 }}>₹{rates.day} / Day<br /><small>0% Pass</small></button>
+          <button type="button" disabled={busy} onClick={() => buyPlan('month')} style={{ padding: 10, borderRadius: 10, border: '1.5px solid #2563EB', background: '#EFF6FF', fontWeight: 800, fontSize: 12 }}>₹{rates.month} / Mo<br /><small>0% Pass</small></button>
           <button type="button" disabled={busy} onClick={() => buyPlan('topup100')} style={{ padding: 10, borderRadius: 10, border: '1.5px solid #CA8A04', background: '#FEFCE8', fontWeight: 800, fontSize: 12 }}>+₹100<br /><small>7% Wallet</small></button>
         </div>
+        <button type="button" onClick={onEditSetup} style={{ marginTop: 8, border: 0, background: 'none', color: '#2563EB', fontSize: 12, fontWeight: 700 }}>Edit UPI / Documents →</button>
       </div>
 
       {active ? (
         <div style={{ ...box, border: '2px solid #16A34A', background: '#F0FDF4' }}>
           <b style={{ fontSize: 16, color: '#15803D' }}>Active Ride ({active.status.toUpperCase()}) • ₹{activeFare}</b>
+          {activeTip > 0 && <span style={{ marginLeft: 8, background: '#16A34A', color: '#fff', padding: '2px 8px', borderRadius: 99, fontSize: 11, fontWeight: 800 }}>🎁 +₹{activeTip} Tip</span>}
           <p style={{ fontSize: 13, margin: '6px 0' }}><b>Pickup:</b> {active.pickup_text}<br /><b>Drop:</b> {active.drop_text}</p>
 
           {active.status === 'accepted' && (
@@ -150,10 +152,16 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
         <div style={box}>
           <b style={{ fontSize: 15 }}>{driver.online ? 'Searching for nearby rides…' : 'You are Offline'}</b>
           {offers.map((o) => {
+            const tipAmt = Math.round(Number(o.tip_paise || 0) / 100);
             const earn = Math.round((Number(o.fare_paise) + Number(o.tip_paise || 0)) / 100);
+            const pickKm = o.pickup_km != null ? `${Number(o.pickup_km).toFixed(1)} km away` : '';
             return (
               <div key={o.id} style={{ border: '2px solid #FACC15', borderRadius: 14, padding: 12, marginTop: 10, background: '#FEFCE8' }}>
-                <b style={{ fontSize: 17 }}>New Ride • ₹{earn} ({o.km} km)</b>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <b style={{ fontSize: 17 }}>New Ride • ₹{earn} ({o.km} km)</b>
+                  {pickKm && <span style={{ background: '#0F172A', color: '#FACC15', padding: '3px 8px', borderRadius: 99, fontSize: 11, fontWeight: 800 }}>📍 {pickKm}</span>}
+                </div>
+                {tipAmt > 0 && <div style={{ display: 'inline-block', marginTop: 4, background: '#16A34A', color: '#fff', padding: '2px 8px', borderRadius: 99, fontSize: 11.5, fontWeight: 800 }}>🎁 +₹{tipAmt} Customer Tip Included!</div>}
                 <p style={{ fontSize: 13, margin: '6px 0' }}>{o.pickup_text} → {o.drop_text}</p>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button type="button" disabled={busy} onClick={() => rideAction('decline', o.id)} style={{ ...btn('#FEE2E2', '#B91C1C'), flex: 1 }}>Ignore</button>
