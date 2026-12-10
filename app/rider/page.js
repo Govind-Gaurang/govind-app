@@ -22,7 +22,7 @@ const roundBtn = { width: 40, height: 40, borderRadius: 999, border: 0, backgrou
 
 export default function RiderGovindPage() {
   const { pickup, locate } = usePickup();
-  const search = usePlaceSearch();
+  const search = usePlaceSearch(pickup.lat, pickup.lon);
   const nearby = useNearby(pickup.lat, pickup.lon);
   const [tab, setTab] = useState('ride');
   const [step, setStep] = useState('home');
