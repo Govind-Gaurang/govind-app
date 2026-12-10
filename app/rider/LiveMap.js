@@ -3,7 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-const STYLE_URL = 'https://openfreemap.org';
+const SCHEME = 'https:' + '//';
+const DEFAULT_STYLE = SCHEME + 'tiles.openfreemap.org' + '/styles/liberty';
+
+function resolveStyle() {
+  try {
+    const u = new URL(process.env.NEXT_PUBLIC_MAP_STYLE_URL);
+    if (u.pathname.length > 1) return u.toString();
+  } catch {}
+  return DEFAULT_STYLE;
+}
+
+const STYLE_URL = resolveStyle();
 const INDIA = new Array(78.6569, 22.9734);
 const EMPTY_LINE = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } };
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -15,11 +26,12 @@ function pinEl(bg, label) {
   return el;
 }
 
-export default function LiveMap({ pickup, drop, driver, routeCoords, bottomInset = 0, topInset = 0 }) {
+export default function LiveMap({ pickup, drop, driver, routeCoords, onMapTap, bottomInset = 0, topInset = 0, hint = '' }) {
   const boxRef = useRef(null);
   const mapRef = useRef(null);
   const glRef = useRef(null);
   const markers = useRef({ pickup: null, drop: null, driver: null });
+  const tapRef = useRef(onMapTap);
   const fitKey = useRef('');
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
@@ -37,6 +49,10 @@ export default function LiveMap({ pickup, drop, driver, routeCoords, bottomInset
   const routeKey = hasRoute ? routeCoords.length + ':' + routeCoords.at(0) + ':' + routeCoords.at(-1) : '';
 
   useEffect(() => {
+    tapRef.current = onMapTap;
+  });
+
+  useEffect(() => {
     let cancelled = false;
     let map = null;
     let ro = null;
@@ -47,18 +63,10 @@ export default function LiveMap({ pickup, drop, driver, routeCoords, bottomInset
         const gl = mod.default || mod;
         if (cancelled || !boxRef.current) return;
         glRef.current = gl;
-        map = new gl.Map({
-          container: boxRef.current,
-          style: STYLE_URL,
-          center: INDIA,
-          zoom: 4,
-          attributionControl: false,
-          dragRotate: false,
-          pitchWithRotate: false,
-          touchPitch: false
-        });
+        map = new gl.Map({ container: boxRef.current, style: STYLE_URL, center: INDIA, zoom: 4, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false });
         map.touchZoomRotate.disableRotation();
         map.addControl(new gl.AttributionControl({ compact: true }), 'bottom-right');
+        map.on('click', (e) => tapRef.current?.({ lat: e.lngLat.lat, lng: e.lngLat.lng }));
         map.on('load', () => {
           if (cancelled) return;
           loaded = true;
@@ -68,13 +76,14 @@ export default function LiveMap({ pickup, drop, driver, routeCoords, bottomInset
           mapRef.current = map;
           setReady(true);
         });
-        map.on('error', () => {
-          if (!loaded && !cancelled) setError('Map could not be loaded. Check your connection.');
+        map.on('error', (e) => {
+          console.error('Map error', STYLE_URL, e?.error);
+          if (!loaded && !cancelled) setError('Map could not be loaded: ' + (e?.error?.message || 'style or tiles unreachable'));
         });
         ro = new ResizeObserver(() => map.resize());
         ro.observe(boxRef.current);
-      } catch {
-        if (!cancelled) setError('Map could not be started on this device.');
+      } catch (e) {
+        if (!cancelled) setError('Map could not be started: ' + (e?.message || 'WebGL unavailable'));
       }
     })();
     return () => {
@@ -148,6 +157,7 @@ export default function LiveMap({ pickup, drop, driver, routeCoords, bottomInset
       <div ref={boxRef} style={{ position: 'absolute', inset: 0 }} />
       {error && <div role="alert" style={{ ...chip, top: 60, left: 10, right: 10, textAlign: 'center', background: '#991B1B' }}>{error}</div>}
       {!error && !ready && <div style={{ ...chip, bottom: 28, left: 10 }}>Loading map…</div>}
+      {ready && hint && <div style={{ ...chip, bottom: 28 + bottomInset, left: 10, pointerEvents: 'none' }}>{hint}</div>}
       {ready && (hasP || hasD) && (
         <button type="button" onClick={refit} aria-label="Recenter map" style={{ position: 'absolute', zIndex: 5, right: 10, bottom: 40 + bottomInset, width: 42, height: 42, borderRadius: 999, border: 0, background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,.25)', fontSize: 18 }}>◎</button>
       )}
