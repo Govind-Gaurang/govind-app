@@ -33,6 +33,7 @@ export default function RiderGovindPage() {
   const [vehicle, setVehicle] = useState(VEHICLES[0].id);
   const [quote, setQuote] = useState(EMPTY_QUOTE);
   const [ride, setRide] = useState(null);
+  const [onlineFleet, setOnlineFleet] = useState([]);
   const [tipTotal, setTipTotal] = useState(0);
   const [booking, setBooking] = useState(false);
   const [err, setErr] = useState('');
@@ -59,6 +60,19 @@ export default function RiderGovindPage() {
     }).catch(() => {});
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  useEffect(() => {
+    if (step !== 'fare' || pickup.lat == null) return;
+    let off = false;
+    const poll = () => {
+      apiJson('/api/ride/drivers?lat=' + pickup.lat + '&lon=' + pickup.lon, {}, 6000)
+        .then((d) => { if (!off && Array.isArray(d?.drivers)) setOnlineFleet(d.drivers); })
+        .catch(() => {});
+    };
+    poll();
+    const t = setInterval(poll, 8000);
+    return () => { off = true; clearInterval(t); };
+  }, [step, pickup.lat, pickup.lon]);
 
   useEffect(() => {
     if (!ride || !ACTIVE.includes(ride.status)) return;
@@ -200,7 +214,7 @@ export default function RiderGovindPage() {
         </>
       ) : (
         <div style={{ position: 'absolute', inset: 0 }}>
-          <LiveMap pickup={mapPickup} drop={mapDrop} driver={mapDriver} routeCoords={step === 'fare' ? quote.data?.coords || [] : []} bottomInset={inset} />
+          <LiveMap pickup={mapPickup} drop={mapDrop} driver={mapDriver} nearbyDrivers={step === 'fare' ? onlineFleet : []} routeCoords={step === 'fare' ? quote.data?.coords || [] : []} bottomInset={inset} />
           {topButtons}
           {step === 'fare' && backBtn('search')}
 
