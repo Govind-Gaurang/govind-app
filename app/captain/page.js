@@ -8,7 +8,7 @@ import CaptainDashboard from './CaptainDashboard';
 import SupportSheet from '../rider/SupportSheet';
 
 const SCHEME = 'https:' + '//';
-const RZP_SCRIPT = SCHEME + 'https://razorpay.com' + '/v1/checkout.js';
+const RZP_SCRIPT = SCHEME + 'checkout.' + 'razorpay.com' + '/v1/checkout.js';
 
 export default function GovindCaptainPage() {
   const [step, setStep] = useState(1);
