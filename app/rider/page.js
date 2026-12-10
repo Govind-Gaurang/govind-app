@@ -21,19 +21,16 @@ const sheet = { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, 
 const roundBtn = { width: 40, height: 40, borderRadius: 999, border: 0, background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,.25)', fontSize: 18 };
 
 export default function RiderGovindPage() {
-  const { pickup, locate, setManual, reverse } = usePickup();
+  const { pickup, locate } = usePickup();
   const search = usePlaceSearch();
   const nearby = useNearby(pickup.lat, pickup.lon);
   const [tab, setTab] = useState('ride');
   const [step, setStep] = useState('home');
   const [drop, setDrop] = useState(null);
   const [dropText, setDropText] = useState('');
-  const [pending, setPending] = useState(null);
-  const [mapTarget, setMapTarget] = useState('drop');
   const [stopOn, setStopOn] = useState(false);
   const [stopText, setStopText] = useState('');
   const [vehicle, setVehicle] = useState(VEHICLES[0].id);
-  const [payMode, setPayMode] = useState('UPI');
   const [quote, setQuote] = useState(EMPTY_QUOTE);
   const [ride, setRide] = useState(null);
   const [tipTotal, setTipTotal] = useState(0);
@@ -94,23 +91,10 @@ export default function RiderGovindPage() {
     setRecents(addRecent({ name: p.name, area: p.area || '', lat: p.lat, lon: p.lon }));
     setDrop({ lat: p.lat, lon: p.lon });
     setDropText(text);
-    setPending(null);
     search.reset('');
     setQuote(EMPTY_QUOTE);
     setStep('fare');
   }, [search]);
-
-  const onMapTap = useCallback(async (pt) => {
-    if (step !== 'pick') return;
-    const { lat, lng: lon } = pt;
-    if (mapTarget === 'pickup') {
-      await setManual(lat, lon);
-      return;
-    }
-    setPending({ lat, lon, text: 'Finding address…' });
-    const text = await reverse(lat, lon);
-    setPending((p) => (p && p.lat === lat ? { ...p, text } : p));
-  }, [step, mapTarget, setManual, reverse]);
 
   async function bookNow() {
     const opt = quote.data?.options?.find((o) => o.vehicle === vehicle);
@@ -118,7 +102,7 @@ export default function RiderGovindPage() {
     setBooking(true);
     setErr('');
     try {
-      const d = await post('/api/ride/book', { quoteId: opt.quoteId, payMode, pickupText: pickup.text, dropText, stopText: hasStop ? stopText.trim() : '' }, 20000);
+      const d = await post('/api/ride/book', { quoteId: opt.quoteId, payMode: 'UPI', pickupText: pickup.text, dropText, stopText: hasStop ? stopText.trim() : '' }, 20000);
       if (!d?.ride) throw new Error('Booking failed. Please try again.');
       setTipTotal(0);
       setRide(d.ride);
@@ -175,9 +159,9 @@ export default function RiderGovindPage() {
   const rp = ride?.pickup && Number.isFinite(ride.pickup.lat) ? { lat: ride.pickup.lat, lng: ride.pickup.lon } : null;
   const rd = ride?.drop && Number.isFinite(ride.drop.lat) ? { lat: ride.drop.lat, lng: ride.drop.lon } : null;
   const mapPickup = step === 'ride' && rp ? rp : pickup.lat != null ? { lat: pickup.lat, lng: pickup.lon } : null;
-  const mapDrop = step === 'pick' ? (pending ? { lat: pending.lat, lng: pending.lon } : null) : step === 'ride' && rd ? rd : drop ? { lat: drop.lat, lng: drop.lon } : null;
+  const mapDrop = step === 'ride' && rd ? rd : drop ? { lat: drop.lat, lng: drop.lon } : null;
   const mapDriver = step === 'ride' && ride?.driver && Number.isFinite(ride.driver.lat) ? { lat: ride.driver.lat, lng: ride.driver.lon ?? ride.driver.lng } : null;
-  const inset = step === 'fare' ? Math.round(vh * 0.5) : step === 'ride' ? Math.round(vh * 0.42) : step === 'pick' ? 120 : 0;
+  const inset = step === 'fare' ? Math.round(vh * 0.5) : step === 'ride' ? Math.round(vh * 0.42) : 0;
   const topButtons = (
     <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 10, display: 'flex', gap: 8 }}>
       <button type="button" onClick={() => setHelpOpen(true)} style={{ padding: '9px 14px', borderRadius: 999, border: 0, background: '#fff', fontWeight: 800, fontSize: 12, boxShadow: '0 2px 8px rgba(0,0,0,.25)' }}>Support</button>
@@ -216,27 +200,14 @@ export default function RiderGovindPage() {
         </>
       ) : (
         <div style={{ position: 'absolute', inset: 0 }}>
-          <LiveMap pickup={mapPickup} drop={mapDrop} driver={mapDriver} routeCoords={step === 'fare' ? quote.data?.coords || [] : []} onMapTap={onMapTap} bottomInset={inset} hint={step === 'pick' ? 'Tap the map to choose your point' : ''} />
+          <LiveMap pickup={mapPickup} drop={mapDrop} driver={mapDriver} routeCoords={step === 'fare' ? quote.data?.coords || [] : []} bottomInset={inset} />
           {topButtons}
           {step === 'fare' && backBtn('search')}
-          {step === 'pick' && backBtn('search')}
-
-          {step === 'pick' && (
-            <div style={sheet}>
-              <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-                {new Array('drop', 'pickup').map((t) => (
-                  <button key={t} type="button" onClick={() => setMapTarget(t)} aria-pressed={mapTarget === t} style={{ flex: 1, padding: 9, borderRadius: 10, border: '1.5px solid ' + (mapTarget === t ? '#0F172A' : '#CBD5E1'), background: mapTarget === t ? '#F1F5F9' : '#fff', fontWeight: 700, fontSize: 13 }}>{t === 'drop' ? 'Set drop' : 'Set pickup'}</button>
-                ))}
-              </div>
-              <p style={{ fontSize: 13, margin: '6px 0' }}>{mapTarget === 'pickup' ? (pickup.state === 'ok' ? 'Pickup: ' + pickup.text : PICKUP_MSG[pickup.state]) : pending ? 'Drop: ' + pending.text : 'Tap the map to choose your drop point.'}</p>
-              <button type="button" disabled={!pending || pending.text === 'Finding address…'} onClick={() => chooseDrop({ name: pending.text, area: '', lat: pending.lat, lon: pending.lon })} style={{ width: '100%', padding: 14, border: 0, borderRadius: 12, background: '#FACC15', fontWeight: 900, fontSize: 15, opacity: !pending ? 0.5 : 1 }}>Confirm drop</button>
-            </div>
-          )}
 
           {step === 'fare' && (
             <div style={sheet}>
               <p style={{ margin: '0 0 10px', fontSize: 13, color: '#475569' }}>{pickup.text || PICKUP_MSG[pickup.state]} → <b style={{ color: '#0F172A' }}>{dropText}</b></p>
-              <FarePanel quote={quote} vehicle={vehicle} onVehicle={setVehicle} payMode={payMode} onPayMode={setPayMode} onBook={bookNow} booking={booking} bookError={err} />
+              <FarePanel quote={quote} vehicle={vehicle} onVehicle={setVehicle} onBook={bookNow} booking={booking} bookError={err} />
             </div>
           )}
 
@@ -249,7 +220,7 @@ export default function RiderGovindPage() {
       )}
 
       {step === 'search' && tab === 'ride' && (
-        <SearchStep pickup={pickup} onClose={() => setStep('home')} search={search} onPick={chooseDrop} onSelectOnMap={() => { setPending(null); setMapTarget('drop'); setStep('pick'); }}
+        <SearchStep pickup={pickup} onClose={() => setStep('home')} search={search} onPick={chooseDrop}
           showStop={stopOn} onToggleStop={() => setStopOn((v) => !v)} stopText={stopText} onStopText={setStopText} voice={voice} recents={recents} nearby={nearby} onFav={favToggle} />
       )}
 
