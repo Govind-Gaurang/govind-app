@@ -8,7 +8,7 @@ const TEST_OWNER = '8401426326';
 
 function friendly(error) {
   const m = String(error?.message || '');
-  if (/unsupported phone provider/i.test(m)) return 'SMS OTP is not active yet. Use "Continue with Google" below (Free) or Test Skip for 8401426326.';
+  if (/unsupported phone provider/i.test(m)) return 'SMS OTP is not active yet. Use "Continue with Google" below.';
   if (/rate limit|too many/i.test(m)) return 'Too many attempts. Please wait a few minutes.';
   return m || 'Something went wrong. Please try again.';
 }
@@ -92,7 +92,7 @@ export function AuthStep({ t, wa, setWa, referral, setReferral, onDone, onTestSk
 
           {isOwnerTest && (
             <button type="button" onClick={() => onTestSkip(phone)} style={{ marginTop: 10, width: '100%', padding: 12, borderRadius: 12, border: '1.5px dashed #16A34A', background: '#F0FDF4', color: '#15803D', fontWeight: 800, fontSize: 13.5, cursor: 'pointer' }}>
-              ⚡ Test Skip OTP (8401426326 Only) →
+              ⚡ Skip & Continue →
             </button>
           )}
         </>
