@@ -1,0 +1,146 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { RX, norm } from '../../lib/partner/validators';
+import { api, uploadDoc } from '../../lib/captain/browser';
+import { UploadBox } from './StepsVehicle';
+import { btn, inputStyle, cardStyle, linkBtn, ErrorText, H1, Sub, Y, INK, GREY } from './ui';
+
+const okDoc = (d) => !!d && d.status !== 'rejected';
+const TEST_OWNER = '8401426326';
+
+function Card({ i, title, done, active, children }) {
+  const locked = active !== -1 && i > active;
+  const open = i === active;
+  return (
+    <div style={{ ...cardStyle, opacity: locked ? 0.55 : 1, borderColor: open ? INK : '#E5E7EB' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <span style={{ width: 28, height: 28, borderRadius: 99, display: 'grid', placeItems: 'center', background: done[i] ? '#16A34A' : locked ? '#E5E7EB' : Y, color: done[i] ? '#fff' : INK, fontWeight: 800, fontSize: 14 }}>{done[i] ? '✓' : locked ? '🔒' : i + 1}</span>
+        <b style={{ fontSize: 15 }}>{title}</b>
+      </div>
+      {open && <div style={{ marginTop: 12 }}>{children}</div>}
+    </div>
+  );
+}
+
+export function DocsStep({ t, driver, docs, reload, onSubmit, isTestOwner, onTestApprove }) {
+  const [files, setFiles] = useState({});
+  const [dl, setDl] = useState('');
+  const [name, setName] = useState(driver?.full_name || '');
+  const [idKind, setIdKind] = useState('pan');
+  const [idNum, setIdNum] = useState('');
+  const [upi, setUpi] = useState(driver?.upi_id || '');
+  const [geo, setGeo] = useState(false);
+  const [c1, setC1] = useState(false);
+  const [c2, setC2] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem('captain_perm') || '{}');
+      setC1(!!s.c1);
+      setC2(!!s.c2);
+    } catch {}
+    if (navigator.permissions?.query) {
+      navigator.permissions.query({ name: 'geolocation' }).then((p) => {
+        setGeo(p.state === 'granted');
+        p.onchange = () => setGeo(p.state === 'granted');
+      }).catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('captain_perm', JSON.stringify({ c1, c2 }));
+  }, [c1, c2]);
+
+  const done = new Array(
+    !!driver?.vehicle_number,
+    okDoc(docs.dl),
+    !!driver?.full_name && okDoc(docs.selfie),
+    okDoc(docs.id_proof),
+    !!driver?.upi_verified,
+    geo && c1 && c2
+  );
+  const active = done.findIndex((d) => !d);
+  const allDone = active === -1;
+  const pick = (type) => (f) => setFiles((x) => ({ ...x, [type]: f }));
+  const showSkip = isTestOwner || String(driver?.phone || '').endsWith(TEST_OWNER);
+
+  async function run(fn) {
+    setBusy(true);
+    setErr('');
+    try {
+      await fn();
+      await reload();
+    } catch (e) {
+      setErr(e.message || t('err'));
+    }
+    setBusy(false);
+  }
+
+  const dlOk = RX.dl.test(norm(dl)) && files.dl;
+  const nameOk = name.trim().length >= 3 && files.selfie;
+  const idOk = (idKind === 'pan' ? RX.pan.test(norm(idNum)) : RX.last4.test(idNum)) && files.id_proof;
+  const upiOk = RX.upi.test(upi.trim().toLowerCase());
+  const rejected = (type) => docs[type]?.status === 'rejected' && <ErrorText>{docs[type].reject_reason || 'Rejected'}</ErrorText>;
+
+  return (
+    <>
+      <H1>{t('dc_t')}</H1>
+      <Sub>{t('dc_s')}</Sub>
+      <div style={{ display: 'grid', gap: 10 }}>
+        <Card i={0} done={done} active={active} title={`${t('d1')}: ${driver?.vehicle_number || ''}`} />
+
+        <Card i={1} done={done} active={active} title={t('d2')}>
+          <input value={dl} onChange={(e) => setDl(e.target.value.toUpperCase().slice(0, 20))} placeholder="GJ0520110012345" aria-label={t('dl')} style={inputStyle} />
+          <div style={{ display: 'flex', marginTop: 10 }}><UploadBox label={t('d2')} upLabel={t('up')} doneLabel={t('done')} done={!!files.dl} onFile={pick('dl')} /></div>
+          {rejected('dl')}
+          <button type="button" disabled={!dlOk || busy} onClick={() => run(() => uploadDoc('dl', files.dl, { number: dl }))} style={{ ...btn(!!dlOk && !busy), marginTop: 10 }}>{t('save')}</button>
+        </Card>
+
+        <Card i={2} done={done} active={active} title={t('d3')}>
+          <input value={name} onChange={(e) => setName(e.target.value.slice(0, 60))} placeholder={t('name')} aria-label={t('name')} style={inputStyle} />
+          <div style={{ display: 'flex', marginTop: 10 }}><UploadBox label={t('selfie')} upLabel={t('up')} doneLabel={t('done')} done={!!files.selfie} onFile={pick('selfie')} capture="user" /></div>
+          {rejected('selfie')}
+          <button type="button" disabled={!nameOk || busy} onClick={() => run(async () => { await api('/api/partner/profile', { full_name: name }); await uploadDoc('selfie', files.selfie); })} style={{ ...btn(!!nameOk && !busy), marginTop: 10 }}>{t('save')}</button>
+        </Card>
+
+        <Card i={3} done={done} active={active} title={t('d4')}>
+          <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+            {new Array(new Array('pan', 'PAN'), new Array('aadhaar_masked', t('masked'))).map(([k, l]) => (
+              <button key={k} type="button" onClick={() => { setIdKind(k); setIdNum(''); }} aria-pressed={idKind === k} style={{ flex: 1, padding: 10, borderRadius: 10, border: `1.5px solid ${idKind === k ? INK : '#D1D5DB'}`, background: idKind === k ? Y : '#fff', fontWeight: 700, color: INK }}>{l}</button>
+            ))}
+          </div>
+          <input value={idNum} onChange={(e) => setIdNum(idKind === 'pan' ? e.target.value.toUpperCase().slice(0, 10) : e.target.value.replace(/\D/g, '').slice(0, 4))} inputMode={idKind === 'pan' ? 'text' : 'numeric'} placeholder={idKind === 'pan' ? 'ABCDE1234F' : t('aad4')} aria-label={idKind === 'pan' ? t('pan') : t('aad4')} style={inputStyle} />
+          <div style={{ display: 'flex', marginTop: 10 }}><UploadBox label={idKind === 'pan' ? 'PAN' : t('masked')} upLabel={t('up')} doneLabel={t('done')} done={!!files.id_proof} onFile={pick('id_proof')} /></div>
+          {rejected('id_proof')}
+          <button type="button" disabled={!idOk || busy} onClick={() => run(() => uploadDoc('id_proof', files.id_proof, { idKind, number: idNum }))} style={{ ...btn(!!idOk && !busy), marginTop: 10 }}>{t('save')}</button>
+        </Card>
+
+        <Card i={4} done={done} active={active} title={t('d5')}>
+          <input value={upi} onChange={(e) => setUpi(e.target.value.toLowerCase().replace(/\s/g, '').slice(0, 64))} placeholder="name@ybl" aria-label="UPI ID" autoCapitalize="none" style={inputStyle} />
+          <button type="button" disabled={!upiOk || busy} onClick={() => run(() => api('/api/partner/upi', { upi }))} style={{ ...btn(upiOk && !busy), marginTop: 10 }}>{t('upi_v')}</button>
+        </Card>
+
+        <Card i={5} done={done} active={active} title={t('d6')}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
+            <span style={{ fontSize: 14 }}>{geo ? '✅' : '⬜'} {t('p1')}</span>
+            {!geo && <button type="button" onClick={() => navigator.geolocation?.getCurrentPosition(() => setGeo(true), () => {})} style={linkBtn}>{t('p_allow')}</button>}
+          </div>
+          <label style={{ display: 'flex', gap: 10, fontSize: 14, margin: '8px 0' }}><input type="checkbox" checked={c1} onChange={(e) => setC1(e.target.checked)} style={{ width: 20, height: 20 }} />{t('p2')}</label>
+          <label style={{ display: 'flex', gap: 10, fontSize: 14, margin: '8px 0' }}><input type="checkbox" checked={c2} onChange={(e) => setC2(e.target.checked)} style={{ width: 20, height: 20 }} />{t('p3')}</label>
+        </Card>
+      </div>
+      <ErrorText>{err}</ErrorText>
+      <div style={{ flex: 1, minHeight: 16 }} />
+      <button type="button" disabled={!allDone || busy} onClick={onSubmit} style={btn(allDone && !busy)}>{t('submit')}</button>
+
+      {showSkip && (
+        <button type="button" onClick={onTestApprove} style={{ marginTop: 10, width: '100%', padding: 12, borderRadius: 12, border: '1.5px dashed #16A34A', background: '#F0FDF4', color: '#15803D', fontWeight: 800, fontSize: 13.5, cursor: 'pointer' }}>
+          ⚡ Test Skip KYC & Go Online (8401426326 Only) →
+        </button>
+      )}
+    </>
+  );
+}
