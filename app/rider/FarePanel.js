@@ -15,7 +15,7 @@ function dropClock(mins) {
   return ' • Drop ' + d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
 }
 
-export default function FarePanel({ quote, vehicle, onVehicle, payMode, onPayMode, onBook, booking, bookError }) {
+export default function FarePanel({ quote, vehicle, onVehicle, onBook, booking, bookError }) {
   const data = quote.data;
   const selected = data?.options?.find((o) => o.vehicle === vehicle);
   const meta = VEHICLES.find((v) => v.id === vehicle);
@@ -68,17 +68,13 @@ export default function FarePanel({ quote, vehicle, onVehicle, payMode, onPayMod
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-        {new Array('UPI', 'CASH').map((m) => (
-          <button key={m} type="button" onClick={() => onPayMode(m)} aria-pressed={payMode === m} style={{ flex: 1, padding: 11, borderRadius: 12, border: '1.5px solid ' + (payMode === m ? '#16A34A' : '#CBD5E1'), background: payMode === m ? '#DCFCE7' : '#fff', fontWeight: 700, fontSize: 14 }}>Pay {m}</button>
-        ))}
-      </div>
-
       {bookError && <p style={{ color: '#B91C1C', fontSize: 13, marginTop: 8, wordBreak: 'break-word' }}>{bookError}</p>}
-      <button type="button" onClick={onBook} disabled={!selected || booking || quote.loading}
-        style={{ marginTop: 10, width: '100%', padding: 15, background: '#FACC15', color: '#111', border: 0, borderRadius: 14, fontWeight: 900, fontSize: 16, opacity: !selected || booking || quote.loading ? 0.6 : 1 }}>
-        {booking ? 'Booking…' : selected ? 'Book ' + (meta?.label || '') + ' • ' + inr(selected.fare) : 'Calculating fare…'}
-      </button>
+      {selected && !quote.loading && (
+        <button type="button" onClick={onBook} disabled={booking}
+          style={{ marginTop: 10, width: '100%', padding: 15, background: '#FACC15', color: '#111', border: 0, borderRadius: 14, fontWeight: 900, fontSize: 16, opacity: booking ? 0.6 : 1 }}>
+          {booking ? 'Booking…' : 'Book ' + (meta?.label || '') + ' • ' + inr(selected.fare)}
+        </button>
+      )}
     </div>
   );
 }
