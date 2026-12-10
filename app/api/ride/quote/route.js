@@ -1,8 +1,9 @@
 import { MAX_KM, VEHICLE_IDS, computeFare, signQuote } from '../../../../lib/ride/quote';
+import { OSRM_BASE } from '../../../../lib/geo/endpoints';
 
 export const dynamic = 'force-dynamic';
 
-const OSRM = process.env.OSRM_URL || 'https://project-osrm.org';
+const UA = process.env.GEO_USER_AGENT || 'GovindRider/1.0 (contact: support@govind.shop)';
 const valid = (p) => Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
 const fail = (error, status, extra = {}) => Response.json({ error, ...extra }, { status });
 
@@ -19,11 +20,14 @@ export async function POST(request) {
 
   let r;
   try {
-    const url = `${OSRM}/route/v1/driving/${pickup.lon},${pickup.lat};${drop.lon},${drop.lat}?overview=simplified&geometries=geojson`;
-    const res = await fetch(url, { cache: 'no-store' });
+    const url = `${OSRM_BASE}/route/v1/driving/${pickup.lon},${pickup.lat};${drop.lon},${drop.lat}?overview=simplified&geometries=geojson`;
+    const res = await fetch(url, { headers: { 'User-Agent': UA }, cache: 'no-store' });
     const d = await res.json().catch(() => null);
-    r = d?.routes?.[0];
-    if (!res.ok || !r) return fail('No road route found between pickup and drop.', 404);
+    if (!d) return fail(`Routing service error (HTTP ${res.status}).`, 502);
+    if (d.code === 'NoRoute') return fail('No road route found between pickup and drop.', 404);
+    if (d.code === 'NoSegment') return fail('Pickup or drop is too far from a road. Choose a point nearer a road.', 404);
+    if (d.code !== 'Ok' || !d.routes?.[0]) return fail(`Routing failed: ${d.message || d.code || `HTTP ${res.status}`}.`, 502);
+    r = d.routes[0];
   } catch (e) {
     return fail(`Routing service unreachable: ${e?.message || 'unknown error'}`, 502);
   }
