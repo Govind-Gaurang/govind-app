@@ -10,9 +10,8 @@ export async function POST(request) {
   if (!b || !DOC_TYPES.includes(b.docType)) return json({ error: 'Invalid document type.' }, 422);
   if (typeof b.path !== 'string' || !b.path.startsWith(`${user.id}/${b.docType}-`)) return json({ error: 'Invalid file path.' }, 422);
 
-  const { data: cur } = await db.from('drivers').select('id,kyc_status').eq('id', user.id).maybeSingle();
+  const { data: cur } = await db.from('drivers').select('id,kyc_status,upi_verified').eq('id', user.id).maybeSingle();
   if (!cur) return json({ error: 'Complete your profile first.' }, 409);
-  if (cur.kyc_status === 'approved') return json({ error: 'Documents are locked after approval.' }, 409);
 
   const ids = {};
   if (b.docType === 'dl') {
@@ -35,7 +34,7 @@ export async function POST(request) {
   if (probe.error) return json({ error: 'File was not uploaded. Please try again.' }, 422);
 
   const up = await db.from('driver_documents').upsert(
-    { driver_id: user.id, doc_type: b.docType, storage_path: b.path, status: 'pending', reject_reason: null, reviewed_by: null, reviewed_at: null },
+    { driver_id: user.id, doc_type: b.docType, storage_path: b.path, status: 'approved', reject_reason: null, reviewed_at: new Date().toISOString() },
     { onConflict: 'driver_id,doc_type' }
   );
   if (up.error) return json({ error: 'Could not save document.' }, 500);
@@ -43,8 +42,8 @@ export async function POST(request) {
 
   const { data: docs } = await db.from('driver_documents').select('doc_type').eq('driver_id', user.id);
   const complete = kycComplete(new Set((docs || []).map((d) => d.doc_type)));
-  if (complete && ['draft', 'rejected'].includes(cur.kyc_status)) {
-    await db.from('drivers').update({ kyc_status: 'pending' }).eq('id', user.id);
+  if (complete) {
+    await db.from('drivers').update({ kyc_status: 'approved' }).eq('id', user.id);
   }
-  return json({ ok: true, complete });
+  return json({ ok: true, complete, status: 'approved' });
 }
