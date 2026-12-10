@@ -1,5 +1,5 @@
 import { verifyQuote } from '../../../../lib/ride/quote';
-import { createRideRecord } from '../../../../lib/ride/store';
+import { getCustomerId, getActiveDbRide, createDbRide } from '../../../../lib/ride/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,18 +13,25 @@ export async function POST(request) {
 
   const quote = verifyQuote(b?.quoteId);
   if (!quote) {
-    return Response.json({ error: 'Quote expired or invalid. Please refresh fare.' }, { status: 400 });
+    return Response.json({ error: 'Fare quote expired. Please check fare again.' }, { status: 400 });
   }
 
-  const userKey = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'guest';
-  const ride = createRideRecord({
-    quote,
-    payMode: b.payMode,
-    pickupText: b.pickupText,
-    dropText: b.dropText,
-    stopText: b.stopText,
-    userKey
-  });
+  try {
+    const customerId = getCustomerId(request);
+    const active = await getActiveDbRide(customerId);
+    if (active) return Response.json({ ride: active });
 
-  return Response.json({ ride });
+    const ride = await createDbRide({
+      quote,
+      payMode: b?.payMode,
+      pickupText: b?.pickupText,
+      dropText: b?.dropText,
+      stopText: b?.stopText,
+      customerId,
+      refCode: b?.refCode
+    });
+    return Response.json({ ride });
+  } catch (e) {
+    return Response.json({ error: e?.message || 'Booking failed.' }, { status: 500 });
+  }
 }
