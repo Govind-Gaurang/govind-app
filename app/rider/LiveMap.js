@@ -75,7 +75,7 @@ export default function LiveMap({ pickup, drop, driver, routeCoords, onMapTap, b
           setReady(true);
         });
         map.on('error', () => {
-          if (!loaded && !cancelled) setError('Map could not be loaded. Check your connection (WebGL required).');
+          if (!loaded && !cancelled) setError('Map could not be loaded. Check your connection.');
         });
         ro = new ResizeObserver(() => map.resize());
         ro.observe(boxRef.current);
