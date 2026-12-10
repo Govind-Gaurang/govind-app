@@ -1,9 +1,9 @@
-import { getActiveRideForUser } from '../../../../lib/ride/store';
+import { getCustomerId, getActiveDbRide } from '../../../../lib/ride/db';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
-  const userKey = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'guest';
-  const ride = getActiveRideForUser(userKey);
+  const customerId = getCustomerId(request);
+  const ride = await getActiveDbRide(customerId);
   return Response.json({ ride });
 }
