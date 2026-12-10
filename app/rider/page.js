@@ -200,11 +200,17 @@ export default function RiderGovindPage() {
         </div>
       ) : step === 'home' ? (
         <>
-          <div style={{ position: 'relative', flex: '0 0 38dvh' }}>
-            <LiveMap pickup={mapPickup} drop={null} routeCoords={[]} />
-            {topButtons}
-          </div>
-          <section style={{ flex: 1, minHeight: 0, overflowY: 'auto', marginTop: -16, position: 'relative', zIndex: 5, background: '#fff', borderRadius: '20px 20px 0 0', padding: 14 }}>
+          <header style={{ background: '#0F172A', color: '#F8FAFC', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <a href="/" style={{ color: '#FACC15', textDecoration: 'none', fontWeight: 900, fontSize: 16 }}>←</a>
+              <div><b style={{ fontSize: 15, color: '#FACC15' }}>RIDER GOVIND</b><br /><small style={{ fontSize: 10.5, color: '#94A3B8' }}>All-India Bike • Auto • Cab</small></div>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" onClick={() => setHelpOpen(true)} style={{ padding: '7px 11px', borderRadius: 999, border: '1px solid #334155', background: '#1E293B', color: '#fff', fontSize: 11.5, fontWeight: 700 }}>Support</button>
+              <a href="tel:112" style={{ padding: '7px 11px', borderRadius: 999, background: '#DC2626', color: '#fff', fontSize: 11.5, fontWeight: 800, textDecoration: 'none' }}>SOS 112</a>
+            </div>
+          </header>
+          <section style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: '#fff', padding: 14 }}>
             <HomeStep pickup={pickup} onLocate={locate} onOpenSearch={() => setStep('search')} onMic={() => voice.startVoice()} voiceOk={voice.voiceOk} recents={recents} nearby={nearby} onPick={chooseDrop} onFav={favToggle} />
           </section>
         </>
