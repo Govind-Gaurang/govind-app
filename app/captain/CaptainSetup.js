@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { tr } from '../../lib/captain/i18n';
 import { supabase, api, uploadDoc } from '../../lib/captain/browser';
 import { Shell, btn, ErrorText, H1, Sub, cardStyle, RED } from './ui';
-import { LocationStep, LanguageStep, WelcomeStep } from './StepsIntro';
+import { LanguageStep, WelcomeStep } from './StepsIntro';
 import { AuthStep } from './StepAuth';
 import { CityStep, VehicleStep, VehicleInfoStep } from './StepsVehicle';
 import { DocsStep } from './StepDocs';
@@ -14,7 +14,7 @@ const STORE = 'captain_setup_v1';
 const TEST_OWNER = '8401426326';
 
 export default function CaptainSetup() {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(2);
   const [lang, setLang] = useState('gu');
   const [city, setCity] = useState('');
   const [gps, setGps] = useState({ lat: 21.7565, lon: 72.1445 });
@@ -31,6 +31,7 @@ export default function CaptainSetup() {
   const [ready, setReady] = useState(false);
 
   const t = useCallback((k) => tr(lang, k), [lang]);
+  const isOwner = testPhone === TEST_OWNER || String(driver?.phone || '').endsWith(TEST_OWNER);
 
   const loadDriver = useCallback(async (jump) => {
     const { driver: d } = await api('/api/partner/profile', null, 'GET');
@@ -53,12 +54,24 @@ export default function CaptainSetup() {
   }, []);
 
   useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        setGps({ lat, lon });
+        try {
+          const res = await fetch(`/api/geo/city?lat=${lat}&lon=${lon}`);
+          const d = await res.json();
+          if (res.ok && d.city) setCity((prev) => prev || d.city);
+        } catch {}
+      }, () => {});
+    }
     (async () => {
       try {
         const s = JSON.parse(localStorage.getItem(STORE) || '{}');
         if (s.lang) setLang(s.lang);
         if (s.city) setCity(s.city);
-        if (s.step && s.step <= 4) setStep(s.step);
+        if (s.step && s.step >= 2 && s.step <= 4) setStep(s.step);
         if (typeof s.wa === 'boolean') setWa(s.wa);
         if (s.referral) setReferral(s.referral);
         if (s.testPhone) setTestPhone(s.testPhone);
@@ -80,7 +93,7 @@ export default function CaptainSetup() {
     document.documentElement.lang = lang;
   }, [ready, lang, city, step, wa, referral, testPhone]);
 
-  const back = () => setStep((s) => (s === 5 && authed ? 3 : Math.max(1, s - 1)));
+  const back = () => setStep((s) => (s === 5 && authed ? 3 : Math.max(2, s - 1)));
 
   async function save(patch, next) {
     setBusy(true);
@@ -90,7 +103,12 @@ export default function CaptainSetup() {
       await loadDriver(false);
       setStep(next);
     } catch (e) {
-      setErr(e.message || t('err'));
+      if (isOwner) {
+        setDriver((d) => ({ ...(d || {}), ...patch }));
+        setStep(next);
+      } else {
+        setErr(e.message || t('err'));
+      }
     }
     setBusy(false);
   }
@@ -107,7 +125,7 @@ export default function CaptainSetup() {
     setUploading('');
   }
 
-  async function handleTestSkipAuth(ph) {
+  function handleTestSkipAuth(ph) {
     setTestPhone(ph);
     setAuthed(true);
     setStep(5);
@@ -117,46 +135,40 @@ export default function CaptainSetup() {
     setBusy(true);
     setErr('');
     try {
-      if (authed) {
-        await api('/api/partner/profile', { test_approve: true, phone: '+91' + TEST_OWNER });
-        await loadDriver(false);
-      } else {
-        setDriver({
-          id: 'test-owner',
-          full_name: 'Gaurang Captain',
-          phone: '+91' + TEST_OWNER,
-          city: city || 'Bhavnagar',
-          vehicle_type: form.kind === 'rc' ? 'bike' : 'bike',
-          vehicle_number: form.number || 'GJ04AB1234',
-          upi_id: 'govind@ybl',
-          upi_verified: true,
-          kyc_status: 'approved',
-          plan_mode: 'pass',
-          wallet_paise: 10000,
-          online: false,
-          referral_code: 'GOVIND49'
-        });
-      }
-      setStep(9);
-    } catch (e) {
-      setErr(e.message || t('err'));
-    }
+      await api('/api/partner/profile', { test_approve: true, phone: '+91' + TEST_OWNER });
+      await loadDriver(false);
+    } catch {}
+    setDriver((d) => ({
+      id: d?.id || 'test-owner',
+      full_name: d?.full_name || 'Gaurang Captain',
+      phone: '+91' + TEST_OWNER,
+      city: city || 'Bhavnagar',
+      vehicle_type: d?.vehicle_type || 'bike',
+      vehicle_number: d?.vehicle_number || form.number || 'GJ04AB1234',
+      upi_id: d?.upi_id || 'govind@ybl',
+      upi_verified: true,
+      kyc_status: 'approved',
+      plan_mode: d?.plan_mode || 'pass',
+      wallet_paise: d?.wallet_paise ?? 10000,
+      online: d?.online || false,
+      referral_code: d?.referral_code || 'GOVIND49'
+    }));
     setBusy(false);
+    setStep(9);
   }
 
   if (!ready) return <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center' }}>…</div>;
 
   let body = null;
-  if (step === 1) body = <LocationStep t={t} onDone={(g) => { if (g.city) setCity(g.city); if (g.lat && g.lon) setGps({ lat: g.lat, lon: g.lon }); setStep(2); }} />;
-  else if (step === 2) body = <LanguageStep t={t} lang={lang} onPick={setLang} onNext={() => setStep(3)} />;
+  if (step === 2) body = <LanguageStep t={t} lang={lang} onPick={setLang} onNext={() => setStep(3)} />;
   else if (step === 3) body = <WelcomeStep t={t} onStart={() => setStep(authed ? 5 : 4)} />;
   else if (step === 4) body = <AuthStep t={t} wa={wa} setWa={setWa} referral={referral} setReferral={setReferral} onDone={async () => { setAuthed(true); await loadDriver(true); }} onTestSkip={handleTestSkipAuth} />;
-  else if (step === 5) body = <CityStep t={t} city={city} setCity={setCity} busy={busy} err={err} onNext={() => save({ city: city.trim(), lang, referral_code: referral || undefined, whatsapp_updates: wa }, 6)} />;
-  else if (step === 6) body = <VehicleStep t={t} value={driver?.vehicle_type} busy={busy} err={err} onPick={(v) => save({ vehicle_type: v }, 7)} />;
-  else if (step === 7) body = <VehicleInfoStep t={t} form={form} setForm={setForm} docs={docs} uploading={uploading} onUpload={onUpload} busy={busy} err={err} onNext={() => save({ fuel_type: form.fuel, vehicle_number: form.number }, 8)} />;
-  else if (step === 8) body = <DocsStep t={t} driver={driver} docs={docs} reload={() => loadDriver(false)} isTestOwner={testPhone === TEST_OWNER} onTestApprove={handleTestApprove} onSubmit={async () => { const d = await loadDriver(false); if (d && ['pending', 'approved'].includes(d.kyc_status)) setStep(9); else setErr(t('err')); }} />;
+  else if (step === 5) body = <CityStep t={t} city={city} setCity={setCity} busy={busy} err={err} onNext={() => save({ city: city.trim(), lang, referral_code: referral || undefined, whatsapp_updates: wa }, 6)} onSkip={isOwner ? () => setStep(6) : null} />;
+  else if (step === 6) body = <VehicleStep t={t} value={driver?.vehicle_type} busy={busy} err={err} onPick={(v) => save({ vehicle_type: v }, 7)} onSkip={isOwner ? () => setStep(7) : null} />;
+  else if (step === 7) body = <VehicleInfoStep t={t} form={form} setForm={setForm} docs={docs} uploading={uploading} onUpload={onUpload} busy={busy} err={err} onNext={() => save({ fuel_type: form.fuel, vehicle_number: form.number }, 8)} onSkip={isOwner ? () => setStep(8) : null} />;
+  else if (step === 8) body = <DocsStep t={t} driver={driver} docs={docs} reload={() => loadDriver(false)} isTestOwner={isOwner} onTestApprove={handleTestApprove} onSubmit={async () => { const d = await loadDriver(false); if (d && ['pending', 'approved'].includes(d.kyc_status)) setStep(9); else setErr(t('err')); }} />;
   else if (driver?.kyc_status === 'approved') body = <CaptainDashboard driver={driver} gps={gps} onRefresh={() => loadDriver(false)} onEditSetup={() => setStep(8)} />;
-  else body = <FinalStep t={t} docs={docs} onFix={() => setStep(8)} isTestOwner={testPhone === TEST_OWNER || String(driver?.phone || '').endsWith(TEST_OWNER)} onTestApprove={handleTestApprove} />;
+  else body = <FinalStep t={t} docs={docs} onFix={() => setStep(8)} isTestOwner={isOwner} onTestApprove={handleTestApprove} />;
 
   return (
     <Shell t={t} lang={lang} step={step} onBack={back}>
@@ -180,7 +192,7 @@ function FinalStep({ t, docs, onFix, isTestOwner, onTestApprove }) {
       {rejected.length > 0 && <button type="button" onClick={onFix} style={btn()}>{t('cont')}</button>}
       {isTestOwner && (
         <button type="button" onClick={onTestApprove} style={{ marginTop: 10, width: '100%', padding: 12, borderRadius: 12, border: '1.5px dashed #16A34A', background: '#F0FDF4', color: '#15803D', fontWeight: 800, fontSize: 13.5, cursor: 'pointer' }}>
-          ⚡ Test Approve & Open Dashboard (8401426326 Only) →
+          ⚡ Skip →
         </button>
       )}
     </>
