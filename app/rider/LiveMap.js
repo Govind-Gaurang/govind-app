@@ -18,6 +18,7 @@ const STYLE_URL = resolveStyle();
 const INDIA = new Array(78.6569, 22.9734);
 const EMPTY_LINE = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } };
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const VEH_ICON = { BIKE: '🏍️', AUTO: '🛺', CAB: '🚕' };
 
 function pinEl(bg, label) {
   const el = document.createElement('div');
@@ -26,11 +27,19 @@ function pinEl(bg, label) {
   return el;
 }
 
-export default function LiveMap({ pickup, drop, driver, routeCoords, onMapTap, bottomInset = 0, topInset = 0, hint = '' }) {
+function fleetEl(vehicle) {
+  const el = document.createElement('div');
+  el.style.cssText = 'width:32px;height:32px;border-radius:999px;background:#fff;border:2px solid #0F172A;box-shadow:0 3px 8px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-size:17px;pointer-events:none';
+  el.textContent = VEH_ICON[vehicle] || '🏍️';
+  return el;
+}
+
+export default function LiveMap({ pickup, drop, driver, nearbyDrivers = [], routeCoords, onMapTap, bottomInset = 0, topInset = 0 }) {
   const boxRef = useRef(null);
   const mapRef = useRef(null);
   const glRef = useRef(null);
   const markers = useRef({ pickup: null, drop: null, driver: null });
+  const fleetMarkers = useRef(new Map());
   const tapRef = useRef(onMapTap);
   const fitKey = useRef('');
   const [ready, setReady] = useState(false);
@@ -77,8 +86,7 @@ export default function LiveMap({ pickup, drop, driver, routeCoords, onMapTap, b
           setReady(true);
         });
         map.on('error', (e) => {
-          console.error('Map error', STYLE_URL, e?.error);
-          if (!loaded && !cancelled) setError('Map could not be loaded: ' + (e?.error?.message || 'style or tiles unreachable'));
+          if (!loaded && !cancelled) setError('Map could not be loaded: ' + (e?.error?.message || 'style unreachable'));
         });
         ro = new ResizeObserver(() => map.resize());
         ro.observe(boxRef.current);
@@ -91,6 +99,8 @@ export default function LiveMap({ pickup, drop, driver, routeCoords, onMapTap, b
       ro?.disconnect();
       Object.values(markers.current).forEach((m) => m?.remove());
       markers.current = { pickup: null, drop: null, driver: null };
+      fleetMarkers.current.forEach((m) => m?.remove());
+      fleetMarkers.current.clear();
       if (map) map.remove();
       mapRef.current = null;
       fitKey.current = '';
@@ -115,6 +125,24 @@ export default function LiveMap({ pickup, drop, driver, routeCoords, onMapTap, b
     sync('drop', hasD, dLat, dLng, '#dc2626', 'DROP');
     sync('driver', hasV, vLat, vLng, '#2563eb', 'DRIVER');
   }, [ready, hasP, hasD, hasV, pLat, pLng, dLat, dLng, vLat, vLng]);
+
+  useEffect(() => {
+    const gl = glRef.current;
+    const map = mapRef.current;
+    if (!ready || !gl || !map) return;
+    const fm = fleetMarkers.current;
+    const activeIds = new Set();
+    for (const d of nearbyDrivers || []) {
+      if (!d?.id || !isNum(d.lat) || !isNum(d.lon)) continue;
+      activeIds.add(d.id);
+      const pos = new Array(d.lon, d.lat);
+      if (fm.has(d.id)) fm.get(d.id).setLngLat(pos);
+      else fm.set(d.id, new gl.Marker({ element: fleetEl(d.vehicle), anchor: 'center' }).setLngLat(pos).addTo(map));
+    }
+    for (const [id, m] of fm.entries()) {
+      if (!activeIds.has(id)) { m.remove(); fm.delete(id); }
+    }
+  }, [ready, nearbyDrivers]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -157,7 +185,6 @@ export default function LiveMap({ pickup, drop, driver, routeCoords, onMapTap, b
       <div ref={boxRef} style={{ position: 'absolute', inset: 0 }} />
       {error && <div role="alert" style={{ ...chip, top: 60, left: 10, right: 10, textAlign: 'center', background: '#991B1B' }}>{error}</div>}
       {!error && !ready && <div style={{ ...chip, bottom: 28, left: 10 }}>Loading map…</div>}
-      {ready && hint && <div style={{ ...chip, bottom: 28 + bottomInset, left: 10, pointerEvents: 'none' }}>{hint}</div>}
       {ready && (hasP || hasD) && (
         <button type="button" onClick={refit} aria-label="Recenter map" style={{ position: 'absolute', zIndex: 5, right: 10, bottom: 40 + bottomInset, width: 42, height: 42, borderRadius: 999, border: 0, background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,.25)', fontSize: 18 }}>◎</button>
       )}
