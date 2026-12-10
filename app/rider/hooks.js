@@ -5,20 +5,22 @@ import { apiJson } from './geo';
 
 export const PICKUP_MSG = {
   locating: 'Detecting your location…',
-  denied: 'Location permission denied. Allow it in settings, or pick on the map.',
-  error: 'Could not get your location. Retry or pick on the map.',
-  unsupported: 'Location is not supported on this device. Pick on the map.'
+  denied: 'Sardar Nagar, Bhavnagar (Tap GPS or Select on map)',
+  error: 'Sardar Nagar, Bhavnagar (Tap GPS or Select on map)',
+  unsupported: 'Sardar Nagar, Bhavnagar (Select on map)'
 };
 
+const FALLBACK_COORDS = { lat: 21.7565, lon: 72.1445 };
+
 export function usePickup() {
-  const [pickup, setPickup] = useState({ lat: null, lon: null, text: '', state: 'locating' });
+  const [pickup, setPickup] = useState({ lat: FALLBACK_COORDS.lat, lon: FALLBACK_COORDS.lon, text: '', state: 'locating' });
 
   const reverse = useCallback(async (lat, lon) => {
     try {
-      const d = await apiJson(`/api/geo/reverse?lat=${lat}&lon=${lon}`, {}, 8000);
-      return d.name || `Pinned location (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+      const d = await apiJson('/api/geo/reverse?lat=' + lat + '&lon=' + lon, {}, 8000);
+      return d.name || 'Pinned location (' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ')';
     } catch {
-      return `Pinned location (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+      return 'Pinned location (' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ')';
     }
   }, []);
 
@@ -30,10 +32,15 @@ export function usePickup() {
 
   const locate = useCallback(() => {
     setPickup((p) => ({ ...p, state: 'locating' }));
-    if (!navigator.geolocation) return setPickup({ lat: null, lon: null, text: '', state: 'unsupported' });
+    if (!navigator.geolocation) {
+      return setPickup({ lat: FALLBACK_COORDS.lat, lon: FALLBACK_COORDS.lon, text: PICKUP_MSG.unsupported, state: 'ok' });
+    }
     navigator.geolocation.getCurrentPosition(
       (pos) => setManual(pos.coords.latitude, pos.coords.longitude),
-      (err) => setPickup({ lat: null, lon: null, text: '', state: err.code === 1 ? 'denied' : 'error' }),
+      (err) => {
+        const msg = err.code === 1 ? PICKUP_MSG.denied : PICKUP_MSG.error;
+        setPickup({ lat: FALLBACK_COORDS.lat, lon: FALLBACK_COORDS.lon, text: msg, state: 'ok' });
+      },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
     );
   }, [setManual]);
@@ -92,13 +99,13 @@ export function usePlaceSearch() {
 export function useNearby(lat, lon) {
   const [state, setState] = useState({ places: [], loading: false, error: '' });
   const ok = Number.isFinite(lat) && Number.isFinite(lon);
-  const key = ok ? `${lat.toFixed(2)},${lon.toFixed(2)}` : '';
+  const key = ok ? lat.toFixed(2) + ',' + lon.toFixed(2) : '';
 
   useEffect(() => {
     if (!key) return setState({ places: [], loading: false, error: '' });
     const c = new AbortController();
     setState((s) => ({ ...s, loading: true, error: '' }));
-    apiJson(`/api/geo/nearby?lat=${lat}&lon=${lon}`, { signal: c.signal }, 20000)
+    apiJson('/api/geo/nearby?lat=' + lat + '&lon=' + lon, { signal: c.signal }, 20000)
       .then((d) => setState({ places: Array.isArray(d.places) ? d.places : [], loading: false, error: '' }))
       .catch((e) => {
         if (!e.aborted) setState({ places: [], loading: false, error: e.message });
