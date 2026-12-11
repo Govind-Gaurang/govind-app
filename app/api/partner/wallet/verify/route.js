@@ -1,6 +1,6 @@
 import { requireDriver } from '../../../../../lib/partner/session';
 import { db, json } from '../../../../../lib/partner/server';
-import { getPlanForVehicle, verifyRazorpaySignature } from '../../../../../lib/partner/razorpay';
+import { verifyHmac } from '../../../../../lib/partner/razorpay';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,27 +8,32 @@ export async function POST(request) {
   const auth = await requireDriver(request);
   if (auth.res) return auth.res;
   const b = await request.json().catch(() => null);
-  if (!b) return json({ error: 'Invalid JSON body.' }, 400);
-
-  const kind = String(b.kind || '');
-  const plan = getPlanForVehicle(auth.driver.vehicle_type, kind);
-  if (!plan) return json({ error: 'Invalid plan.' }, 422);
-
-  const ok = verifyRazorpaySignature({
-    orderId: b.razorpay_order_id,
-    paymentId: b.razorpay_payment_id,
-    signature: b.razorpay_signature
-  });
-  if (!ok) return json({ error: 'Payment signature verification failed.' }, 400);
-
-  const paymentId = String(b.razorpay_payment_id);
-  if (kind === 'day' || kind === 'month') {
-    await db.rpc('buy_pass', { p_driver: auth.driver.id, p_kind: kind, p_payment: paymentId });
-  } else {
-    await db.rpc('credit_wallet', { p_driver: auth.driver.id, p_paise: plan.paise, p_ref: paymentId, p_reason: 'Wallet recharge ₹100' });
-    await db.from('drivers').update({ plan_mode: 'commission' }).eq('id', auth.driver.id);
+  if (!b?.razorpay_order_id || !b?.razorpay_payment_id || !b?.razorpay_signature) {
+    return json({ error: 'Missing payment details.' }, 400);
   }
 
-  const { data: driver } = await db.from('drivers').select('*').eq('id', auth.driver.id).single();
-  return json({ ok: true, driver });
+  const secret = process.env.RAZORPAY_KEY_SECRET || '';
+  const payload = `${b.razorpay_order_id}|${b.razorpay_payment_id}`;
+  if (!verifyHmac(payload, b.razorpay_signature, secret)) {
+    return json({ error: 'Payment signature check failed.' }, 400);
+  }
+
+  const { data: row } = await db
+    .from('rzp_orders')
+    .select('total_paise')
+    .eq('rzp_order_id', b.razorpay_order_id)
+    .eq('driver_id', auth.driver.id)
+    .maybeSingle();
+
+  if (!row) return json({ error: 'Order not found.' }, 404);
+
+  const { data: res, error } = await db.rpc('activate_rzp_order', {
+    p_order: b.razorpay_order_id,
+    p_payment: b.razorpay_payment_id,
+    p_paid_paise: Number(row.total_paise)
+  });
+
+  if (error || !res?.ok) return json({ error: 'Could not activate pass.' }, 500);
+  const { data: order } = await db.from('rzp_orders').select('*').eq('rzp_order_id', b.razorpay_order_id).single();
+  return json({ ok: true, order });
 }
