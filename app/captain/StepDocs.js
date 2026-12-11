@@ -9,9 +9,9 @@ import { btn, inputStyle, cardStyle, linkBtn, ErrorText, H1, Sub, Y, INK, GREY }
 const okDoc = (d) => !!d && d.status !== 'rejected';
 const TEST_OWNER = '8401426326';
 
-function Card({ i, title, done, active, children }) {
-  const locked = active !== -1 && i > active;
-  const open = i === active;
+function Card({ i, title, done, active, unlockAll, children }) {
+  const locked = !unlockAll && active !== -1 && i > active;
+  const open = unlockAll || i === active;
   return (
     <div style={{ ...cardStyle, opacity: locked ? 0.55 : 1, borderColor: done[i] ? '#16A34A' : open ? INK : '#E5E7EB', background: done[i] ? '#F0FDF4' : '#fff' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -67,10 +67,7 @@ export function DocsStep({ t, driver, docs, reload, onSubmit, isTestOwner, onTes
   const allDone = active === -1;
   const pick = (type) => (f) => {
     setFiles((x) => ({ ...x, [type]: f }));
-    try {
-      const url = URL.createObjectURL(f);
-      setPreviews((p) => ({ ...p, [type]: url }));
-    } catch {}
+    try { setPreviews((p) => ({ ...p, [type]: URL.createObjectURL(f) })); } catch {}
   };
   const showSkip = isTestOwner || String(driver?.phone || '').endsWith(TEST_OWNER);
 
@@ -97,23 +94,23 @@ export function DocsStep({ t, driver, docs, reload, onSubmit, isTestOwner, onTes
       <H1>{t('dc_t')}</H1>
       <Sub>{t('dc_s')}</Sub>
       <div style={{ display: 'grid', gap: 10 }}>
-        <Card i={0} done={done} active={active} title={`${t('d1')}: ${driver?.vehicle_number || ''}`} />
+        <Card i={0} done={done} active={active} unlockAll={showSkip} title={`${t('d1')}: ${driver?.vehicle_number || ''}`} />
 
-        <Card i={1} done={done} active={active} title={t('d2')}>
+        <Card i={1} done={done} active={active} unlockAll={showSkip} title={t('d2')}>
           <input value={dl} onChange={(e) => setDl(e.target.value.toUpperCase().slice(0, 20))} placeholder="GJ0520110012345" aria-label={t('dl')} style={inputStyle} />
           <div style={{ display: 'flex', marginTop: 10 }}><UploadBox label={t('d2')} upLabel={t('up')} doneLabel="Ready ✓" done={!!files.dl} preview={previews.dl} onFile={pick('dl')} /></div>
           {rejected('dl')}
           <button type="button" disabled={!dlOk || busy} onClick={() => run(() => uploadDoc('dl', files.dl, { number: dl }))} style={{ ...btn(!!dlOk && !busy), marginTop: 10 }}>{busy ? 'Verifying…' : t('save')}</button>
         </Card>
 
-        <Card i={2} done={done} active={active} title={t('d3')}>
+        <Card i={2} done={done} active={active} unlockAll={showSkip} title={t('d3')}>
           <input value={name} onChange={(e) => setName(e.target.value.slice(0, 60))} placeholder={t('name')} aria-label={t('name')} style={inputStyle} />
           <div style={{ display: 'flex', marginTop: 10 }}><UploadBox label={t('selfie')} upLabel={t('up')} doneLabel="Ready ✓" done={!!files.selfie} preview={previews.selfie} onFile={pick('selfie')} capture="user" /></div>
           {rejected('selfie')}
           <button type="button" disabled={!nameOk || busy} onClick={() => run(async () => { await api('/api/partner/profile', { full_name: name }); await uploadDoc('selfie', files.selfie); })} style={{ ...btn(!!nameOk && !busy), marginTop: 10 }}>{busy ? 'Verifying…' : t('save')}</button>
         </Card>
 
-        <Card i={3} done={done} active={active} title={t('d4')}>
+        <Card i={3} done={done} active={active} unlockAll={showSkip} title={t('d4')}>
           <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
             {new Array(new Array('pan', 'PAN'), new Array('aadhaar_masked', t('masked'))).map(([k, l]) => (
               <button key={k} type="button" onClick={() => { setIdKind(k); setIdNum(''); }} aria-pressed={idKind === k} style={{ flex: 1, padding: 10, borderRadius: 10, border: `1.5px solid ${idKind === k ? INK : '#D1D5DB'}`, background: idKind === k ? Y : '#fff', fontWeight: 700, color: INK }}>{l}</button>
@@ -125,12 +122,12 @@ export function DocsStep({ t, driver, docs, reload, onSubmit, isTestOwner, onTes
           <button type="button" disabled={!idOk || busy} onClick={() => run(() => uploadDoc('id_proof', files.id_proof, { idKind, number: idNum }))} style={{ ...btn(!!idOk && !busy), marginTop: 10 }}>{busy ? 'Verifying…' : t('save')}</button>
         </Card>
 
-        <Card i={4} done={done} active={active} title={t('d5')}>
+        <Card i={4} done={done} active={active} unlockAll={showSkip} title={t('d5')}>
           <input value={upi} onChange={(e) => setUpi(e.target.value.toLowerCase().replace(/\s/g, '').slice(0, 64))} placeholder="name@ybl" aria-label="UPI ID" autoCapitalize="none" style={inputStyle} />
           <button type="button" disabled={!upiOk || busy} onClick={() => run(() => api('/api/partner/upi', { upi }))} style={{ ...btn(upiOk && !busy), marginTop: 10 }}>{busy ? 'Verifying…' : t('upi_v')}</button>
         </Card>
 
-        <Card i={5} done={done} active={active} title={t('d6')}>
+        <Card i={5} done={done} active={active} unlockAll={showSkip} title={t('d6')}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
             <span style={{ fontSize: 14 }}>{geo ? '✅' : '⬜'} {t('p1')}</span>
             {!geo && <button type="button" onClick={() => navigator.geolocation?.getCurrentPosition(() => setGeo(true), () => {})} style={linkBtn}>{t('p_allow')}</button>}
