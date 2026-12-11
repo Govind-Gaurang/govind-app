@@ -2,30 +2,46 @@
 
 import { useState } from 'react';
 import { RX, norm } from '../../lib/partner/validators';
+import { INDIA_STATES } from '../../lib/captain/india';
 import { btn, inputStyle, cardStyle, linkBtn, ErrorText, H1, Sub, Y, INK, GREY } from './ui';
 
-const CITIES = new Array('Bhavnagar', 'Ahmedabad', 'Surat', 'Rajkot', 'Vadodara', 'Jamnagar', 'Junagadh', 'Gandhinagar');
+const STATE_NAMES = Object.keys(INDIA_STATES);
 
 export function CityStep({ t, city, setCity, onNext, busy, err, onSkip }) {
+  const detectedState = STATE_NAMES.find((st) => INDIA_STATES[st].some((c) => c.toLowerCase() === String(city || '').trim().toLowerCase())) || 'Gujarat';
+  const [stateName, setStateName] = useState(detectedState);
   const [edit, setEdit] = useState(!city);
+  const [query, setQuery] = useState('');
   const ok = city.trim().length >= 2;
+
+  const citiesInState = (INDIA_STATES[stateName] || []).filter((c) => c.toLowerCase().includes(query.trim().toLowerCase()));
+
   return (
     <>
       <H1>{t('city_t')}</H1>
       <Sub>{t('city_s')}</Sub>
-      {edit ? (
-        <div>
-          <input autoFocus value={city} onChange={(e) => setCity(e.target.value)} placeholder={t('city_ph')} aria-label={t('city_ph')} style={inputStyle} />
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-            {CITIES.map((c) => (
-              <button key={c} type="button" onClick={() => { setCity(c); setEdit(false); }} style={{ padding: '8px 14px', borderRadius: 99, border: '1.5px solid #CBD5E1', background: city === c ? Y : '#F8FAFC', fontWeight: 700, fontSize: 13, color: INK }}>{c}</button>
-            ))}
+      {!edit && city ? (
+        <div style={{ ...cardStyle, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <b style={{ fontSize: 20 }}>📍 {city}</b>
+            <br /><small style={{ color: GREY }}>{stateName}, India</small>
           </div>
+          <button type="button" onClick={() => setEdit(true)} style={linkBtn}>{t('change')}</button>
         </div>
       ) : (
-        <div style={{ ...cardStyle, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <b style={{ fontSize: 20 }}>📍 {city}</b>
-          <button type="button" onClick={() => setEdit(true)} style={linkBtn}>{t('change')}</button>
+        <div>
+          <label style={{ fontSize: 12.5, color: GREY, fontWeight: 700 }}>Select State / રાજ્ય પસંદ કરો</label>
+          <select value={stateName} onChange={(e) => { setStateName(e.target.value); setQuery(''); }} style={{ ...inputStyle, marginTop: 4, marginBottom: 10, fontWeight: 700 }}>
+            {STATE_NAMES.map((st) => <option key={st} value={st}>{st}</option>)}
+          </select>
+
+          <input value={query} onChange={(e) => { setQuery(e.target.value); setCity(e.target.value); }} placeholder={`Search city in ${stateName}…`} style={inputStyle} />
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, maxHeight: 190, overflowY: 'auto' }}>
+            {citiesInState.map((c) => (
+              <button key={c} type="button" onClick={() => { setCity(c); setQuery(''); setEdit(false); }} style={{ padding: '8px 14px', borderRadius: 99, border: '1.5px solid #CBD5E1', background: city === c ? Y : '#F8FAFC', fontWeight: 700, fontSize: 13, color: INK }}>{c}</button>
+            ))}
+          </div>
         </div>
       )}
       <ErrorText>{err}</ErrorText>
@@ -69,19 +85,21 @@ export function VehicleStep({ t, value, onPick, busy, err, onSkip }) {
     </>
   );
 }
-
 function fmtPlate(v) {
   const n = norm(v);
   const m = n.match(/^([A-Z]{2})([0-9]{1,2})([A-Z]{0,3})([0-9]{0,4})$/);
   return m ? [m[1], m[2], m[3], m[4]].filter(Boolean).join(' ') : n;
 }
 
-function Plate({ value }) {
+function PlateGuide({ value }) {
   const text = fmtPlate(value);
   return (
-    <div style={{ display: 'flex', alignItems: 'stretch', border: '3px solid #111', borderRadius: 10, overflow: 'hidden', background: '#fff', margin: '4px 0 10px' }}>
-      <div style={{ background: '#1D4ED8', color: '#fff', fontSize: 10, fontWeight: 800, padding: '6px 7px', display: 'flex', alignItems: 'flex-end' }}>IND</div>
-      <div style={{ flex: 1, textAlign: 'center', fontSize: 26, fontWeight: 900, letterSpacing: 3, padding: '8px 4px', color: text ? '#111' : '#D1D5DB' }}>{text || 'GJ 04 AB 1234'}</div>
+    <div style={{ background: '#EFF6FF', borderRadius: 12, padding: 10, margin: '6px 0 10px', border: '1px solid #BFDBFE' }}>
+      <div style={{ display: 'flex', alignItems: 'stretch', border: '3px solid #111', borderRadius: 8, overflow: 'hidden', background: '#fff' }}>
+        <div style={{ background: '#1D4ED8', color: '#fff', fontSize: 10, fontWeight: 800, padding: '6px 7px', display: 'flex', alignItems: 'flex-end' }}>IND</div>
+        <div style={{ flex: 1, textAlign: 'center', fontSize: 24, fontWeight: 900, letterSpacing: 3, padding: '6px 4px', color: text ? '#111' : '#94A3B8' }}>{text || 'GJ 04 AB 1234'}</div>
+      </div>
+      <div style={{ fontSize: 11.5, fontWeight: 700, color: '#1E40AF', marginTop: 6, textAlign: 'right' }}>↖ Enter exact RC Number shown on your plate</div>
     </div>
   );
 }
@@ -98,11 +116,13 @@ export function UploadBox({ label, doneLabel, upLabel, done, busy, onFile, captu
 }
 
 export function VehicleInfoStep({ t, form, setForm, docs, uploading, onUpload, onNext, busy, err, onSkip }) {
+  const [platePreview, setPlatePreview] = useState('');
   const number = norm(form.number);
   const numberOk = RX.vehicle.test(number);
   const photosOk = form.kind === 'rc' ? !!(docs.rc_front && docs.rc_back) : !!docs.road_tax;
   const ok = numberOk && !!form.fuel && photosOk;
   const fuels = new Array('petrol', 'diesel', 'cng', 'electric');
+
   const radio = (id, label) => (
     <button type="button" onClick={() => setForm({ ...form, kind: id })} role="radio" aria-checked={form.kind === id} style={{ flex: 1, ...cardStyle, padding: 12, fontWeight: 700, cursor: 'pointer', borderColor: form.kind === id ? INK : '#E5E7EB', background: form.kind === id ? '#FFF8DB' : '#fff', color: INK }}>
       {form.kind === id ? '◉' : '○'} {label}
@@ -111,6 +131,7 @@ export function VehicleInfoStep({ t, form, setForm, docs, uploading, onUpload, o
   const box = (type, label) => (
     <UploadBox key={type} label={label} upLabel={t('up')} doneLabel="Verified ✓" done={!!docs[type]} busy={uploading === type} onFile={(f) => onUpload(type, f)} />
   );
+
   return (
     <>
       <H1>{t('vi_t')}</H1>
@@ -119,15 +140,30 @@ export function VehicleInfoStep({ t, form, setForm, docs, uploading, onUpload, o
         {radio('tax', t('tax'))}
       </div>
       <label style={{ fontSize: 13, color: GREY }}>{t('vnum')}</label>
-      <Plate value={form.number} />
+      <PlateGuide value={form.number} />
       <input value={form.number} onChange={(e) => setForm({ ...form, number: e.target.value.toUpperCase().slice(0, 14) })} placeholder="GJ 04 AB 1234" aria-label={t('vnum')} autoCapitalize="characters" style={{ ...inputStyle, letterSpacing: 2, fontWeight: 700, borderColor: form.number && !numberOk ? '#B91C1C' : '#D1D5DB' }} />
+
+      <div style={{ marginTop: 12 }}>
+        <UploadBox
+          label="Vehicle Number Plate Photo"
+          upLabel="Tap to upload plate photo"
+          doneLabel="Plate Photo Ready ✓"
+          done={!!platePreview}
+          preview={platePreview}
+          onFile={(f) => {
+            try { setPlatePreview(URL.createObjectURL(f)); } catch {}
+            onUpload('rc_front', f);
+          }}
+        />
+      </div>
+
       <label style={{ fontSize: 13, color: GREY, display: 'block', margin: '14px 0 6px' }}>{t('fuel')}</label>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {fuels.map((f) => (
           <button key={f} type="button" onClick={() => setForm({ ...form, fuel: f })} aria-pressed={form.fuel === f} style={{ padding: '10px 16px', borderRadius: 99, border: `1.5px solid ${form.fuel === f ? INK : '#D1D5DB'}`, background: form.fuel === f ? Y : '#fff', fontWeight: 700, color: INK }}>{t(f)}</button>
         ))}
       </div>
-      <div style={{ display: 'flex', gap: 10, margin: '16px 0 0' }}>
+      <div style={{ display: 'flex', gap: 10, margin: '14px 0 0' }}>
         {form.kind === 'rc' ? new Array(box('rc_front', t('front')), box('rc_back', t('backp'))) : box('road_tax', t('taxp'))}
       </div>
       <ErrorText>{err}</ErrorText>
