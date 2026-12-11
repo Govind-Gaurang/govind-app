@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { RX, norm } from '../../lib/partner/validators';
 import { INDIA_STATES } from '../../lib/captain/india';
+import { verifyDocumentOcr } from '../../lib/captain/ocr';
 import { btn, inputStyle, cardStyle, linkBtn, ErrorText, H1, Sub, Y, INK, GREY } from './ui';
 
 const STATE_NAMES = Object.keys(INDIA_STATES);
@@ -104,24 +105,58 @@ function PlateGuide({ value }) {
   );
 }
 
-export function UploadBox({ label, doneLabel, upLabel, done, busy, onFile, capture, preview }) {
+export function UploadBox({ label, doneLabel, upLabel, done, busy, onFile, preview }) {
+  const handle = (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (f) onFile(f);
+  };
   return (
-    <label style={{ ...cardStyle, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 96, textAlign: 'center', cursor: 'pointer', borderStyle: 'dashed', borderColor: done ? '#16A34A' : '#9CA3AF', background: done ? '#F0FDF4' : '#fff', flex: 1, overflow: 'hidden' }}>
-      {preview ? <img src={preview} alt={label} style={{ width: '100%', maxHeight: 90, objectFit: 'cover', borderRadius: 8 }} /> : <span style={{ fontSize: 24 }}>{done ? '✅' : '📷'}</span>}
+    <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 104, textAlign: 'center', borderStyle: 'dashed', borderColor: done ? '#16A34A' : '#9CA3AF', background: done ? '#F0FDF4' : '#fff', flex: 1, overflow: 'hidden' }}>
+      {preview ? <img src={preview} alt={label} style={{ width: '100%', maxHeight: 90, objectFit: 'cover', borderRadius: 8 }} /> : <span style={{ fontSize: 22 }}>{done ? '✅' : '📄'}</span>}
       <span style={{ fontSize: 13, fontWeight: 700 }}>{label}</span>
-      <span style={{ fontSize: 12, color: done ? '#15803D' : GREY }}>{busy ? 'Verifying…' : done ? doneLabel : upLabel}</span>
-      <input type="file" accept="image/*" {...(capture ? { capture } : {})} style={{ display: 'none' }} disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f); }} />
-    </label>
+      <span style={{ fontSize: 11.5, color: done ? '#15803D' : GREY }}>{busy ? 'Scanning OCR…' : done ? doneLabel : upLabel}</span>
+      <div style={{ display: 'flex', gap: 6, width: '100%', marginTop: 2 }}>
+        <label style={{ flex: 1, padding: '7px 4px', borderRadius: 8, background: '#0F172A', color: '#FACC15', fontSize: 11.5, fontWeight: 800, cursor: 'pointer' }}>
+          📷 Camera
+          <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} disabled={busy} onChange={handle} />
+        </label>
+        <label style={{ flex: 1, padding: '7px 4px', borderRadius: 8, background: '#E2E8F0', color: INK, fontSize: 11.5, fontWeight: 800, cursor: 'pointer' }}>
+          🖼️ Gallery
+          <input type="file" accept="image/*" style={{ display: 'none' }} disabled={busy} onChange={handle} />
+        </label>
+      </div>
+    </div>
   );
 }
 
 export function VehicleInfoStep({ t, form, setForm, docs, uploading, onUpload, onNext, busy, err, onSkip }) {
   const [platePreview, setPlatePreview] = useState('');
+  const [ocrErr, setOcrErr] = useState('');
+  const [scanning, setScanning] = useState(false);
+
   const number = norm(form.number);
   const numberOk = RX.vehicle.test(number);
   const photosOk = form.kind === 'rc' ? !!(docs.rc_front && docs.rc_back) : !!docs.road_tax;
   const ok = numberOk && !!form.fuel && photosOk;
   const fuels = new Array('petrol', 'diesel', 'cng', 'electric');
+
+  async function handlePlateFile(f) {
+    setOcrErr('');
+    if (!numberOk) {
+      setOcrErr('First type your valid Vehicle Number above (e.g. GJ04AB1234).');
+      return;
+    }
+    setScanning(true);
+    try {
+      await verifyDocumentOcr(f, number, 'Vehicle Number Plate');
+      try { setPlatePreview(URL.createObjectURL(f)); } catch {}
+      await onUpload('rc_front', f);
+    } catch (e) {
+      setOcrErr(e.message);
+    }
+    setScanning(false);
+  }
 
   const radio = (id, label) => (
     <button type="button" onClick={() => setForm({ ...form, kind: id })} role="radio" aria-checked={form.kind === id} style={{ flex: 1, ...cardStyle, padding: 12, fontWeight: 700, cursor: 'pointer', borderColor: form.kind === id ? INK : '#E5E7EB', background: form.kind === id ? '#FFF8DB' : '#fff', color: INK }}>
@@ -145,15 +180,13 @@ export function VehicleInfoStep({ t, form, setForm, docs, uploading, onUpload, o
 
       <div style={{ marginTop: 12 }}>
         <UploadBox
-          label="Vehicle Number Plate Photo"
-          upLabel="Tap to upload plate photo"
-          doneLabel="Plate Photo Ready ✓"
+          label="Vehicle Number Plate Photo (OCR Verified)"
+          upLabel="Camera or Gallery"
+          doneLabel="Plate Number Matched ✓"
           done={!!platePreview}
+          busy={scanning}
           preview={platePreview}
-          onFile={(f) => {
-            try { setPlatePreview(URL.createObjectURL(f)); } catch {}
-            onUpload('rc_front', f);
-          }}
+          onFile={handlePlateFile}
         />
       </div>
 
@@ -166,7 +199,7 @@ export function VehicleInfoStep({ t, form, setForm, docs, uploading, onUpload, o
       <div style={{ display: 'flex', gap: 10, margin: '14px 0 0' }}>
         {form.kind === 'rc' ? new Array(box('rc_front', t('front')), box('rc_back', t('backp'))) : box('road_tax', t('taxp'))}
       </div>
-      <ErrorText>{err}</ErrorText>
+      <ErrorText>{ocrErr || err}</ErrorText>
       <div style={{ flex: 1, minHeight: 16 }} />
       <button type="button" onClick={onNext} disabled={!ok || busy} style={btn(ok && !busy)}>{t('cont')}</button>
       {onSkip && (
