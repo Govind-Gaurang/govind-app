@@ -9,11 +9,15 @@ const OLA_AUTO = 'https:' + '//api.' + 'olamaps.io' + '/places/v1/autocomplete';
 export async function GET(request) {
   const sp = new URL(request.url).searchParams;
   const q = String(sp.get('q') || '').trim();
+  const app = sp.get('app') === 'captain' ? 'captain' : 'rider';
   const lat = Number(sp.get('lat'));
   const lon = Number(sp.get('lon'));
   if (q.length < 2) return Response.json({ items: [] });
 
-  const olaKey = await getSecret('OLA_MAPS_API_KEY');
+  const primaryKey = app === 'captain' ? 'OLA_CAPTAIN_API_KEY' : 'OLA_RIDER_API_KEY';
+  const fallbackKey = app === 'captain' ? 'OLA_RIDER_API_KEY' : 'OLA_CAPTAIN_API_KEY';
+  const olaKey = (await getSecret(primaryKey)) || (await getSecret(fallbackKey)) || (await getSecret('OLA_MAPS_API_KEY'));
+
   if (olaKey) {
     try {
       const u = new URL(OLA_AUTO);
@@ -30,7 +34,7 @@ export async function GET(request) {
           lat: Number(p.geometry?.location?.lat || 0),
           lon: Number(p.geometry?.location?.lng || 0)
         })).filter((x) => x.lat && x.lon);
-        if (items.length) return Response.json({ items, provider: 'ola' });
+        if (items.length) return Response.json({ items, provider: `ola-${app}` });
       }
     } catch {}
   }
