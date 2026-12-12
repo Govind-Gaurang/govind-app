@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { PHOTON_URL } from '../../../../lib/geo/endpoints';
 import { getSecret } from '../../../../lib/platform/settings';
 
@@ -22,12 +23,18 @@ export async function GET(request) {
     try {
       const u = new URL(OLA_AUTO);
       u.searchParams.set('input', q);
-      if (Number.isFinite(lat) && Number.isFinite(lon)) u.searchParams.set('location', `${lat},${lon}`);
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        u.searchParams.set('location', `${lat},${lon}`);
+        u.searchParams.set('radius', '50000');
+      }
       u.searchParams.set('api_key', olaKey);
-      const r = await fetch(u.toString(), { cache: 'no-store' });
+      const r = await fetch(u.toString(), {
+        headers: { 'X-Request-Id': randomUUID(), Accept: 'application/json' },
+        cache: 'no-store'
+      });
       const d = await r.json();
       if (r.ok && Array.isArray(d.predictions)) {
-        const items = d.predictions.slice(0, 6).map((p) => ({
+        const items = d.predictions.slice(0, 8).map((p) => ({
           id: p.place_id || p.reference,
           name: p.structured_formatting?.main_text || p.description,
           label: p.description,
@@ -54,10 +61,8 @@ export async function GET(request) {
     const items = list.map((f, idx) => {
       const p = f.properties || {};
       const coords = Array.isArray(f.geometry?.coordinates) ? f.geometry.coordinates : [];
-      const flon = coords[0];
-      const flat = coords[1];
       const parts = [p.name, p.street, p.city || p.district, p.state].filter(Boolean);
-      return { id: String(p.osm_id || idx), name: p.name || parts[0] || q, label: parts.join(', '), lat: Number(flat), lon: Number(flon) };
+      return { id: String(p.osm_id || idx), name: p.name || parts[0] || q, label: parts.join(', '), lat: Number(coords[1]), lon: Number(coords[0]) };
     }).filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lon));
     return Response.json({ items, provider: 'photon' });
   } catch {
