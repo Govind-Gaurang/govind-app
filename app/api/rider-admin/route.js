@@ -10,7 +10,7 @@ const SESSION_MS = 8 * 3600 * 1000;
 const REFERRAL_TARGET = 100;
 const REFERRAL_BONUS_PAISE = 4900;
 const MAX_ADJUST_RUPEES = 10000;
-const SECRET_KEYS = ['OLA_MAPS_API_KEY'];
+const SECRET_KEYS = ['OLA_RIDER_API_KEY', 'OLA_CAPTAIN_API_KEY'];
 const ACTIVE_RIDE = ['searching', 'accepted', 'arrived', 'started'];
 const UUID = /^[0-9a-f-]{36}$/i;
 
