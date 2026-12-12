@@ -20,7 +20,7 @@ export default function LiveMap({ pickup, drop, driver }) {
     import('leaflet').then((mod) => {
       if (cancelled || !boxRef.current || mapRef.current) return;
       const L = mod.default || mod;
-      const map = L.map(boxRef.current, { zoomControl: true, attributionControl: false }).setView([pLat, pLon], 15);
+      const map = L.map(boxRef.current, { zoomControl: true, attributionControl: false }).setView(new Array(pLat, pLon), 15);
       L.tileLayer(TILE_URL, { maxZoom: 19 }).addTo(map);
       mapRef.current = { map, L };
       setTimeout(() => { try { map.invalidateSize(); } catch {} }, 250);
@@ -48,12 +48,12 @@ export default function LiveMap({ pickup, drop, driver }) {
       const icon = L.divIcon({
         className: '',
         html: `<div style="width:32px;height:32px;border-radius:99px;background:${bg};color:#fff;display:grid;place-items:center;font-size:16px;border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.3)">${emoji}</div>`,
-        iconSize:,
-        iconAnchor: [16, 16]
+        iconSize: new Array(32, 32),
+        iconAnchor: new Array(16, 16)
       });
-      const m = L.marker([lat, lon], { icon }).addTo(map);
+      const m = L.marker(new Array(lat, lon), { icon }).addTo(map);
       layersRef.current.push(m);
-      pts.push([lat, lon]);
+      pts.push(new Array(lat, lon));
     };
 
     if (Number.isFinite(Number(pickup?.lat)) && Number.isFinite(Number(pickup?.lon))) {
@@ -69,7 +69,7 @@ export default function LiveMap({ pickup, drop, driver }) {
     if (pts.length >= 2) {
       const line = L.polyline(pts, { color: '#2563EB', weight: 4 }).addTo(map);
       layersRef.current.push(line);
-      try { map.fitBounds(L.latLngBounds(pts), { padding:, maxZoom: 16 }); } catch {}
+      try { map.fitBounds(L.latLngBounds(pts), { padding: new Array(30, 30), maxZoom: 16 }); } catch {}
     } else if (pts.length === 1) {
       try { map.setView(pts[0], 15); } catch {}
     }
