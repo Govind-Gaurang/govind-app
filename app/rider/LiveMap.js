@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import 'leaflet/dist/leaflet.css';
 
-const TILE_URL = 'https:' + '//' + 'https://cartocdn.com{z}/{x}/{y}.png';
+const TILE_URL = 'https:' + 'https://cartocdn.com{z}/{x}/{y}.png';
 
 export default function LiveMap({ pickup, drop, driver }) {
   const boxRef = useRef(null);
@@ -23,8 +23,8 @@ export default function LiveMap({ pickup, drop, driver }) {
       const map = L.map(boxRef.current, { zoomControl: true, attributionControl: false }).setView(new Array(pLat, pLon), 15);
       L.tileLayer(TILE_URL, { maxZoom: 19 }).addTo(map);
       mapRef.current = { map, L };
-      setTimeout(() => { try { map.invalidateSize(); } catch {} }, 300);
-      setTimeout(() => { try { map.invalidateSize(); } catch {} }, 1000);
+      setTimeout(() => { try { map.invalidateSize(); } catch {} }, 250);
+      setTimeout(() => { try { map.invalidateSize(); } catch {} }, 900);
     }).catch(() => {});
 
     return () => {
@@ -80,6 +80,7 @@ export default function LiveMap({ pickup, drop, driver }) {
   return (
     <div style={{ width: '100%', height: 240, borderRadius: 16, overflow: 'hidden', border: '1.5px solid #CBD5E1', background: '#E2E8F0', position: 'relative', zIndex: 1 }}>
       <div ref={boxRef} style={{ width: '100%', height: '100%' }} />
+      <span style={{ position: 'absolute', bottom: 4, right: 6, zIndex: 5, background: 'rgba(255,255,255,0.85)', padding: '2px 6px', borderRadius: 4, fontSize: 10, fontWeight: 700, color: '#334155' }}>Ola Maps • © OpenStreetMap</span>
     </div>
   );
 }
