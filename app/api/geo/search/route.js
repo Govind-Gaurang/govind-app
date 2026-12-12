@@ -1,9 +1,9 @@
 import { PHOTON_URL } from '../../../../lib/geo/endpoints';
+import { getSecret } from '../../../../lib/platform/settings';
 
 export const dynamic = 'force-dynamic';
 
 const UA = process.env.GEO_USER_AGENT || 'GovindRider/1.0 (contact: support@govind.shop)';
-const OLA_KEY = process.env.OLA_MAPS_API_KEY || '';
 const OLA_AUTO = 'https:' + '//api.' + 'olamaps.io' + '/places/v1/autocomplete';
 
 export async function GET(request) {
@@ -13,12 +13,13 @@ export async function GET(request) {
   const lon = Number(sp.get('lon'));
   if (q.length < 2) return Response.json({ items: [] });
 
-  if (OLA_KEY) {
+  const olaKey = await getSecret('OLA_MAPS_API_KEY');
+  if (olaKey) {
     try {
       const u = new URL(OLA_AUTO);
       u.searchParams.set('input', q);
       if (Number.isFinite(lat) && Number.isFinite(lon)) u.searchParams.set('location', `${lat},${lon}`);
-      u.searchParams.set('api_key', OLA_KEY);
+      u.searchParams.set('api_key', olaKey);
       const r = await fetch(u.toString(), { cache: 'no-store' });
       const d = await r.json();
       if (r.ok && Array.isArray(d.predictions)) {
@@ -45,9 +46,12 @@ export async function GET(request) {
     }
     const r = await fetch(u.toString(), { headers: { 'User-Agent': UA, Accept: 'application/json' }, next: { revalidate: 300 } });
     const d = await r.json();
-    const items = (d.features || []).map((f, idx) => {
+    const list = Array.isArray(d.features) ? d.features : [];
+    const items = list.map((f, idx) => {
       const p = f.properties || {};
-      const [flon, flat] = f.geometry?.coordinates || [];
+      const coords = Array.isArray(f.geometry?.coordinates) ? f.geometry.coordinates : [];
+      const flon = coords[0];
+      const flat = coords[1];
       const parts = [p.name, p.street, p.city || p.district, p.state].filter(Boolean);
       return { id: String(p.osm_id || idx), name: p.name || parts[0] || q, label: parts.join(', '), lat: Number(flat), lon: Number(flon) };
     }).filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lon));
