@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import 'leaflet/dist/leaflet.css';
 
-const TILE_URL = 'https:' + '//' + '{s}about:sanitized{z}/{x}/{y}{r}.png';
+const TILE_URL = 'https:' + '//' + 'https://cartocdn.com{z}/{x}/{y}.png';
 
 export default function LiveMap({ pickup, drop, driver }) {
   const boxRef = useRef(null);
@@ -23,7 +23,8 @@ export default function LiveMap({ pickup, drop, driver }) {
       const map = L.map(boxRef.current, { zoomControl: true, attributionControl: false }).setView(new Array(pLat, pLon), 15);
       L.tileLayer(TILE_URL, { maxZoom: 19 }).addTo(map);
       mapRef.current = { map, L };
-      setTimeout(() => { try { map.invalidateSize(); } catch {} }, 250);
+      setTimeout(() => { try { map.invalidateSize(); } catch {} }, 300);
+      setTimeout(() => { try { map.invalidateSize(); } catch {} }, 1000);
     }).catch(() => {});
 
     return () => {
