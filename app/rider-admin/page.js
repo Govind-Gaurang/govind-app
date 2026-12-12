@@ -391,28 +391,41 @@ function Sos() {
 
 function Settings() {
   const [st, reload] = useLoad(() => call('settings'), []);
-  const [key, setKey] = useState('');
+  const [riderKey, setRiderKey] = useState('');
+  const [capKey, setCapKey] = useState('');
   const [msg, setMsg] = useState({ error: '', ok: '' });
-  const ola = st.data?.secrets?.OLA_MAPS_API_KEY;
-  async function save() {
+  const rOla = st.data?.secrets?.OLA_RIDER_API_KEY;
+  const cOla = st.data?.secrets?.OLA_CAPTAIN_API_KEY;
+
+  async function save(keyName, val, clearFn, label) {
+    setMsg({ error: '', ok: '' });
     try {
-      await act('secret_set', { key: 'OLA_MAPS_API_KEY', value: key });
-      setKey('');
-      setMsg({ error: '', ok: 'Ola Maps API key saved (AES-256 encrypted).' });
+      await act('secret_set', { key: keyName, value: val });
+      clearFn('');
+      setMsg({ error: '', ok: `${label} saved (AES-256 encrypted).` });
       reload();
     } catch (e) {
       setMsg({ error: e.message, ok: '' });
     }
   }
+
   return (
     <div>
       <div style={box}>
-        <b>Ola Maps API Key Vault (Encrypted)</b>
-        <p style={{ fontSize: 13, margin: '4px 0' }}>Status: {ola?.set ? `Active (ends with ••••${ola.hint})` : 'Not set yet'}</p>
-        <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Paste OLA_MAPS_API_KEY here" autoComplete="off" style={{ ...inp, width: '100%' }} />
-        <button type="button" disabled={key.length < 10} style={{ ...btn(), marginTop: 6 }} onClick={save}>Save Encrypted Key</button>
-        <Msg error={msg.error || st.error} ok={msg.ok} />
+        <b>1. Govind Rider — Ola Maps API Key (50 Lakh Free Calls)</b>
+        <p style={{ fontSize: 13, margin: '4px 0' }}>Status: {rOla?.set ? `Active (ends with ••••${rOla.hint})` : 'Not set yet'}</p>
+        <input type="password" value={riderKey} onChange={(e) => setRiderKey(e.target.value)} placeholder="Paste Rider OLA_RIDER_API_KEY" autoComplete="off" style={{ ...inp, width: '100%' }} />
+        <button type="button" disabled={riderKey.length < 10} style={{ ...btn('#16A34A'), marginTop: 6 }} onClick={() => save('OLA_RIDER_API_KEY', riderKey, setRiderKey, 'Rider Ola Maps Key')}>Save Rider Key</button>
       </div>
+
+      <div style={box}>
+        <b>2. Govind Captain — Ola Maps API Key (50 Lakh Free Calls)</b>
+        <p style={{ fontSize: 13, margin: '4px 0' }}>Status: {cOla?.set ? `Active (ends with ••••${cOla.hint})` : 'Not set yet'}</p>
+        <input type="password" value={capKey} onChange={(e) => setCapKey(e.target.value)} placeholder="Paste Captain OLA_CAPTAIN_API_KEY" autoComplete="off" style={{ ...inp, width: '100%' }} />
+        <button type="button" disabled={capKey.length < 10} style={{ ...btn('#2563EB'), marginTop: 6 }} onClick={() => save('OLA_CAPTAIN_API_KEY', capKey, setCapKey, 'Captain Ola Maps Key')}>Save Captain Key</button>
+      </div>
+
+      <Msg error={msg.error || st.error} ok={msg.ok} />
       <h4>Admin audit log</h4>
       {(st.data?.audit || []).map((a, i) => <div key={i} style={{ fontSize: 12 }}>{when(a.created_at)} · {a.action} {a.target || ''}</div>)}
     </div>
