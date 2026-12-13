@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { apiJson } from '../../lib/ride/client';
 
 export function useCustomer() {
   const [id, setId] = useState('');
@@ -36,7 +35,8 @@ export function usePlaceSearch(q, bias) {
       const lat = Number(bias?.lat);
       const lon = Number(bias?.lon ?? bias?.lng);
       const near = Number.isFinite(lat) && Number.isFinite(lon) ? `&lat=${lat}&lon=${lon}` : '';
-      apiJson(`/api/geo/search?app=rider&q=${encodeURIComponent(val)}${near}`, { signal: c.signal }, 10000)
+      fetch(`/api/geo/search?app=rider&q=${encodeURIComponent(val)}${near}`, { signal: c.signal, cache: 'no-store' })
+        .then((r) => r.json())
         .then((d) => {
           const list = Array.isArray(d?.items) ? d.items : Array.isArray(d?.results) ? d.results : [];
           setItems(list.map((x) => ({
