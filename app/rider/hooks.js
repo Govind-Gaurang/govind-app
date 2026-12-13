@@ -1,183 +1,162 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiJson } from './geo';
 
-const DEFAULT_PICKUP = {
-  lat: 21.7565,
-  lon: 72.1445,
-  lng: 72.1445,
-  label: 'Sardar Nagar, Bhavnagar (Tap GPS to update)'
+export const PICKUP_MSG = {
+  locating: 'Detecting your location…',
+  denied: 'Sardar Nagar, Bhavnagar (Tap GPS to update)',
+  error: 'Sardar Nagar, Bhavnagar (Tap GPS to update)',
+  unsupported: 'Sardar Nagar, Bhavnagar'
 };
 
-export function useCustomer() {
-  const [id, setId] = useState('');
-  useEffect(() => {
-    try {
-      let cur = localStorage.getItem('govind_rider_id') || '';
-      if (!cur) {
-        cur = 'r_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
-        localStorage.setItem('govind_rider_id', cur);
-      }
-      setId(cur);
-    } catch {}
-  }, []);
-  return id;
-}
+const FALLBACK_COORDS = { lat: 21.7565, lon: 72.1445 };
 
 export function usePickup() {
-  const [pickup, setPickup] = useState(DEFAULT_PICKUP);
+  const [pickup, setPickup] = useState({ lat: FALLBACK_COORDS.lat, lon: FALLBACK_COORDS.lon, text: '', state: 'locating' });
+
+  const reverse = useCallback(async (lat, lon) => {
+    try {
+      const d = await apiJson(`/api/geo/reverse?lat=${lat}&lon=${lon}`, {}, 8000);
+      return d.name || `Pinned location (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+    } catch {
+      return `Pinned location (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+    }
+  }, []);
+
+  const setManual = useCallback(async (lat, lon) => {
+    setPickup({ lat, lon, text: 'Finding address…', state: 'ok' });
+    const text = await reverse(lat, lon);
+    setPickup((p) => (p.lat === lat ? { ...p, text } : p));
+  }, [reverse]);
 
   const locate = useCallback(() => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    setPickup((p) => ({ ...p, state: 'locating' }));
+    if (!navigator.geolocation) {
+      return setPickup({ lat: FALLBACK_COORDS.lat, lon: FALLBACK_COORDS.lon, text: PICKUP_MSG.unsupported, state: 'ok' });
+    }
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-        let label = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-        try {
-          const r = await fetch(`/api/geo/reverse?lat=${lat}&lon=${lon}`, { cache: 'no-store' });
-          const d = await r.json();
-          if (d?.label) label = d.label;
-        } catch {}
-        setPickup({ lat, lon, lng: lon, label });
+      (pos) => setManual(pos.coords.latitude, pos.coords.longitude),
+      (err) => {
+        const msg = err.code === 1 ? PICKUP_MSG.denied : PICKUP_MSG.error;
+        setPickup({ lat: FALLBACK_COORDS.lat, lon: FALLBACK_COORDS.lon, text: msg, state: 'ok' });
       },
-      () => {},
-      { enableHighAccuracy: true, timeout: 7000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
     );
-  }, []);
+  }, [setManual]);
 
   useEffect(() => {
     locate();
   }, [locate]);
 
-  return { pickup, setPickup, locate };
+  return { pickup, locate, setManual, reverse };
 }
 
-export function usePlaceSearch(q, bias) {
-  const [items, setItems] = useState([]);
+export function usePlaceSearch(lat, lon) {
+  const [text, setTextState] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const timer = useRef(null);
+  const ctrl = useRef(null);
+  const loc = useRef({ lat, lon });
 
   useEffect(() => {
-    const val = String(q || '').trim();
-    if (val.length < 2) {
-      setItems([]);
+    loc.current = { lat, lon };
+  });
+
+  const setText = useCallback((val) => {
+    setTextState(val);
+    setError('');
+    clearTimeout(timer.current);
+    ctrl.current?.abort();
+    if (val.trim().length < 2) {
+      setSuggestions([]);
       setBusy(false);
       return;
     }
-
-    const c = new AbortController();
     setBusy(true);
-    const timer = setTimeout(() => {
-      const lat = Number(bias?.lat);
-      const lon = Number(bias?.lon ?? bias?.lng);
-      const near = Number.isFinite(lat) && Number.isFinite(lon) ? `&lat=${lat}&lon=${lon}` : '';
-      fetch(`/api/geo/search?app=rider&q=${encodeURIComponent(val)}${near}`, { signal: c.signal, cache: 'no-store' })
-        .then((r) => r.json())
-        .then((d) => {
-          const list = Array.isArray(d?.items) ? d.items : Array.isArray(d?.results) ? d.results : [];
-          setItems(list.map((x) => ({
-            ...x,
-            label: x.label || [x.name, x.area].filter(Boolean).join(', ')
-          })));
-        })
-        .catch(() => {})
-        .finally(() => setBusy(false));
-    }, 320);
-
-    return () => {
-      clearTimeout(timer);
-      c.abort();
-    };
-  }, [q, bias?.lat, bias?.lon, bias?.lng]);
-
-  return { items, busy };
-}
-
-export function useNearby(pickup, active = true) {
-  const [drivers, setDrivers] = useState([]);
-
-  useEffect(() => {
-    if (!active) {
-      setDrivers([]);
-      return;
-    }
-    const lat = Number(pickup?.lat);
-    const lon = Number(pickup?.lon ?? pickup?.lng);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
-
-    let off = false;
-    const load = () => {
-      fetch(`/api/rides/nearby?lat=${lat}&lon=${lon}`, { cache: 'no-store' })
-        .then((r) => r.json())
-        .then((d) => {
-          if (!off) setDrivers(Array.isArray(d?.drivers) ? d.drivers : []);
-        })
-        .catch(() => {});
-    };
-    load();
-    const id = setInterval(load, 8000);
-    return () => {
-      off = true;
-      clearInterval(id);
-    };
-  }, [pickup?.lat, pickup?.lon, pickup?.lng, active]);
-
-  return drivers;
-}
-
-export function useSavedPlaces() {
-  const [saved, setSaved] = useState([]);
-
-  useEffect(() => {
-    try {
-      const raw = JSON.parse(localStorage.getItem('govind_saved_places') || '[]');
-      if (Array.isArray(raw)) setSaved(raw);
-    } catch {}
+    timer.current = setTimeout(async () => {
+      const c = new AbortController();
+      ctrl.current = c;
+      const { lat: la, lon: lo } = loc.current;
+      const near = Number.isFinite(la) && Number.isFinite(lo) ? `&lat=${la.toFixed(4)}&lon=${lo.toFixed(4)}` : '';
+      try {
+        const d = await apiJson(`/api/geo/search?app=rider&q=${encodeURIComponent(val.trim())}${near}`, { signal: c.signal }, 10000);
+        const list = Array.isArray(d.results) ? d.results : Array.isArray(d.items) ? d.items : [];
+        setSuggestions(list.slice(0, 8));
+        setBusy(false);
+      } catch (e) {
+        if (!e.aborted) {
+          setSuggestions([]);
+          setError(e.message || 'Search failed.');
+          setBusy(false);
+        }
+      }
+    }, 350);
   }, []);
 
-  const toggle = useCallback((place) => {
-    setSaved((prev) => {
-      const key = place?.label || place?.name;
-      const exists = prev.some((x) => (x.label || x.name) === key);
-      const next = exists ? prev.filter((x) => (x.label || x.name) !== key) : [place, ...prev].slice(0, 8);
-      try { localStorage.setItem('govind_saved_places', JSON.stringify(next)); } catch {}
-      return next;
-    });
+  const reset = useCallback((val = '') => {
+    clearTimeout(timer.current);
+    ctrl.current?.abort();
+    setTextState(val);
+    setSuggestions([]);
+    setBusy(false);
+    setError('');
   }, []);
 
-  return { saved, toggle };
+  return { text, setText, suggestions, busy, error, reset };
+}
+
+export function useNearby(lat, lon) {
+  const [state, setState] = useState({ places: [], loading: false, error: '' });
+  const ok = Number.isFinite(lat) && Number.isFinite(lon);
+  const key = ok ? `${lat.toFixed(2)},${lon.toFixed(2)}` : '';
+
+  useEffect(() => {
+    if (!key) return setState({ places: [], loading: false, error: '' });
+    const c = new AbortController();
+    setState((s) => ({ ...s, loading: true, error: '' }));
+    apiJson(`/api/geo/nearby?lat=${lat}&lon=${lon}`, { signal: c.signal }, 20000)
+      .then((d) => setState({ places: Array.isArray(d.places) ? d.places : [], loading: false, error: '' }))
+      .catch((e) => {
+        if (!e.aborted) setState({ places: [], loading: false, error: e.message });
+      });
+    return () => c.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  return state;
 }
 
 export function useVoice(onText) {
-  const [listening, setListening] = useState(false);
-  const recRef = useRef(null);
-  const supported = typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+  const [voiceOk, setOk] = useState(false);
+  const [voiceMsg, setMsg] = useState('');
+  const cb = useRef(onText);
 
-  const toggle = useCallback(() => {
-    if (!supported) return;
-    if (listening) {
-      try { recRef.current?.stop(); } catch {}
-      setListening(false);
-      return;
-    }
+  useEffect(() => {
+    cb.current = onText;
+  });
+  useEffect(() => {
+    setOk(!!(window.SpeechRecognition || window.webkitSpeechRecognition));
+  }, []);
+
+  const startVoice = useCallback(() => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    const rec = new SR();
+    rec.lang = navigator.language || 'en-IN';
+    rec.onstart = () => setMsg('Listening…');
+    rec.onresult = (e) => {
+      const t = e.results?.[0]?.[0]?.transcript;
+      if (t) cb.current?.(t);
+    };
+    rec.onerror = (e) => setMsg(e.error === 'not-allowed' ? 'Microphone permission denied.' : 'Voice search failed. Please type.');
+    rec.onend = () => setMsg((m) => (m === 'Listening…' ? '' : m));
     try {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const rec = new SR();
-      rec.lang = 'en-IN';
-      rec.interimResults = false;
-      rec.onresult = (e) => {
-        const txt = e?.results?.[0]?.[0]?.transcript || '';
-        if (txt && onText) onText(txt);
-      };
-      rec.onend = () => setListening(false);
-      rec.onerror = () => setListening(false);
-      recRef.current = rec;
-      setListening(true);
       rec.start();
-    } catch {
-      setListening(false);
-    }
-  }, [listening, onText, supported]);
+    } catch {}
+  }, []);
 
-  return { listening, supported, toggle };
+  return { voiceOk, voiceMsg, startVoice };
 }
