@@ -106,9 +106,6 @@ export default function RideStep({ ride, tipTotal, error, onTip, onCancel, onRat
         </div>
       )}
 
-      {(ASSIGNED.includes(st) || st === 'STARTED' || st === 'SEARCHING') && (
-        <a href="tel:112" style={{ display: 'block', textAlign: 'center', marginTop: 10, padding: 12, borderRadius: 12, background: '#DC2626', color: '#fff', fontWeight: 800, textDecoration: 'none' }}>SOS 112</a>
-      )}
       {!canCancel && st !== 'STARTED' && (
         <button type="button" onClick={onDone} style={{ ...btn('#0F172A'), marginTop: 10 }}>Done</button>
       )}
