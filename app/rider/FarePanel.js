@@ -59,19 +59,10 @@ export default function FarePanel({ quote, vehicle, onVehicle, onBook, booking, 
         })}
       </div>
 
-      {selected && !quote.loading && (
-        <div style={{ marginTop: 10, background: '#F8FAFC', borderRadius: 12, padding: 12, fontSize: 13 }}>
-          {selected.breakdown.map((r) => (
-            <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}><span>{r.label}</span><span>{inr(r.amount)}</span></div>
-          ))}
-          <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #E2E8F0', marginTop: 6, paddingTop: 6, fontWeight: 800 }}><span>Total ({data.km} km)</span><span>{inr(selected.fare)}</span></div>
-        </div>
-      )}
-
       {bookError && <p style={{ color: '#B91C1C', fontSize: 13, marginTop: 8, wordBreak: 'break-word' }}>{bookError}</p>}
       {selected && !quote.loading && (
         <button type="button" onClick={onBook} disabled={booking}
-          style={{ marginTop: 10, width: '100%', padding: 15, background: '#FACC15', color: '#111', border: 0, borderRadius: 14, fontWeight: 900, fontSize: 16, opacity: booking ? 0.6 : 1 }}>
+          style={{ marginTop: 12, width: '100%', padding: 15, background: '#FACC15', color: '#111', border: 0, borderRadius: 14, fontWeight: 900, fontSize: 16, opacity: booking ? 0.6 : 1 }}>
           {booking ? 'Booking…' : 'Book ' + (meta?.label || '') + ' • ' + inr(selected.fare)}
         </button>
       )}
