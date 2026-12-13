@@ -12,7 +12,7 @@ const DASH_TXT = {
   gu: {
     congrats: '🎫 અભિનંદન!',
     shiftTicket: 'તમારો Part-Time Shift SaaS Platform Access પાસ શરૂ થઈ ગયો છે (0% રાઇડ કમિશન)!',
-    dayTicket: (dt) => `આજની તારીખ (${dt}) રાત્રે 12:00 વાગ્યા સુધી તમારો SaaS Platform Access પાસ શરૂ થઈ ગઈ છે (0% કમિશન)!`,
+    dayTicket: (dt) => `આજની તારીખ (${dt}) રાત્રે 12:00 વાગ્યા સુધી તમારો SaaS Platform Access પાસ શરૂ થઈ ગયો છે (0% કમિશન)!`,
     monthTicket: '30 દિવસ સુધી તમારો SaaS Platform Access પાસ શરૂ થઈ ગયો છે (0% કમિશન)!',
     shiftHint: 'પાર્ટ-ટાઇમ શિફ્ટ (8–12, 12–4, 4–7, 7–11) માટે SaaS Platform Access રિચાર્જ — 0% રાઇડ કમિશન, ગ્રાહક પાસેથી મળતા પૂરા પૈસા તમારા!',
     dayHint: (dt) => `આજની તારીખ (${dt}) રાત્રે 12:00 વાગ્યા સુધી SaaS Platform Access રિચાર્જ (0% કમિશન).`,
@@ -276,16 +276,9 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
         </div>
       )}
 
-      {tab === 'refer' && (
-        <div style={box}>
-          <b>🎁 Refer &amp; Earn ₹49 Bonus</b>
-          <p style={{ fontSize: 13.5, color: '#475569' }}>Share your referral code <b>{driver.referral_code}</b> with fellow captains across India. Earn ₹49 when they complete 100 rides!</p>
-        </div>
-      )}
-
-      <nav style={{ position: 'fixed', bottom: 0, left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 480, background: '#fff', borderTop: '1px solid #E2E8F0', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', padding: '8px 4px', zIndex: 40 }}>
-        {[['home', '🏠', 'Home'], ['money', '💰', 'Platform Pass'], ['refer', '🎁', 'Referral'], ['home', '📋', `Orders (${offers.length})`]].map(([id, ic, lb], i) => (
-          <button key={i} type="button" onClick={() => setTab(id)} style={{ border: 0, background: 'none', fontWeight: tab === id && i !== 3 ? 900 : 600, fontSize: 11.5, color: tab === id && i !== 3 ? '#0F172A' : '#64748B' }}>
+      <nav style={{ position: 'fixed', bottom: 0, left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 480, background: '#fff', borderTop: '1px solid #E2E8F0', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', padding: '8px 4px', zIndex: 40 }}>
+        {[['home', '🏠', 'Home'], ['money', '💰', 'Platform Pass'], ['home', '📋', `Orders (${offers.length})`]].map(([id, ic, lb], i) => (
+          <button key={i} type="button" onClick={() => setTab(id)} style={{ border: 0, background: 'none', fontWeight: tab === id && i !== 2 ? 900 : 600, fontSize: 11.5, color: tab === id && i !== 2 ? '#0F172A' : '#64748B' }}>
             <div style={{ fontSize: 18 }}>{ic}</div>{lb}
           </button>
         ))}
