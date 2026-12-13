@@ -6,7 +6,7 @@ const IATA = {
   kol: 'CCU', ccu: 'CCU', ben: 'BLR', blr: 'BLR', ban: 'BLR', hyd: 'HYD',
   che: 'MAA', maa: 'MAA', pun: 'PNQ', pnq: 'PNQ', goa: 'GOI', goi: 'GOI',
   jai: 'JAI', dub: 'DXB', dxb: 'DXB', lon: 'LHR', lhr: 'LHR', sin: 'SIN',
-  ban_th: 'BKK', bkk: 'BKK', new: 'JFK', tor: 'YYZ'
+  bkk: 'BKK', new: 'JFK', tor: 'YYZ'
 };
 
 function getCode(city) {
@@ -17,7 +17,7 @@ function getCode(city) {
   return IATA[k] || 'BOM';
 }
 
-const SCHEME = 'https:' + '//';
+const H = 'https:' + '//';
 
 export async function POST(req) {
   try {
@@ -27,9 +27,7 @@ export async function POST(req) {
     const cid = process.env.CUELINKS_CID || '340629';
     const count = Math.max(1, Number(pax || 1));
 
-    if (action !== 'search') {
-      return NextResponse.json({ ok: false, msg: 'Invalid request' });
-    }
+    if (action !== 'search') return NextResponse.json({ ok: false, msg: 'Invalid request' });
 
     const m = mode || 'FLIGHT';
     const orig = getCode(from);
@@ -40,8 +38,8 @@ export async function POST(req) {
       const fCity = (from || 'Bhavnagar').split('-')[0].split('(')[0].trim();
       const tCity = (to || 'Ahmedabad').split('-')[0].split('(')[0].trim();
       const slug = `${fCity.toLowerCase().replace(/\s+/g, '-')}-to-${tCity.toLowerCase().replace(/\s+/g, '-')}`;
-      const redBusDest = encodeURIComponent(`${SCHEME}www.redbus.in/bus-tickets/${slug}`);
-      const abhiBusDest = encodeURIComponent(`${SCHEME}https://abhibus.com{encodeURIComponent(fCity)}/${encodeURIComponent(tCity)}/${cleanDate}`);
+      const redBusDest = encodeURIComponent(`${H}www.redbus.in/bus-tickets/${slug}`);
+      const abhiBusDest = encodeURIComponent(`${H}https://abhibus.com{encodeURIComponent(fCity)}/${encodeURIComponent(tCity)}/${cleanDate}`);
       return NextResponse.json({
         ok: true,
         results: [
@@ -52,7 +50,7 @@ export async function POST(req) {
             route: `${fCity} → ${tCity}`,
             date: cleanDate,
             cta: 'Check Live Seats →',
-            bookUrl: `${SCHEME}https://linksredirect.com{cid}&source=linkkit&url=${redBusDest}`
+            bookUrl: `${H}https://linksredirect.com{cid}&source=linkkit&url=${redBusDest}`
           },
           {
             id: 'BUS-ABHIBUS',
@@ -61,7 +59,7 @@ export async function POST(req) {
             route: `${fCity} → ${tCity}`,
             date: cleanDate,
             cta: 'View Live Fares →',
-            bookUrl: `${SCHEME}https://linksredirect.com{cid}&source=linkkit&url=${abhiBusDest}`
+            bookUrl: `${H}https://linksredirect.com{cid}&source=linkkit&url=${abhiBusDest}`
           }
         ]
       });
@@ -69,9 +67,9 @@ export async function POST(req) {
 
     if (m === 'FLIGHT') {
       const ddmm = `${cleanDate.slice(8, 10)}${cleanDate.slice(5, 7)}`;
-      const searchUrl = `${SCHEME}https://aviasales.com{orig}${ddmm}${dest}${count}?marker=${marker}`;
+      const searchUrl = `${H}https://aviasales.com{orig}${ddmm}${dest}${count}?marker=${marker}`;
       try {
-        const apiUrl = `${SCHEME}https://travelpayouts.com{orig}&destination=${dest}&departure_at=${cleanDate}&currency=inr&sorting=price&limit=6&token=${token}`;
+        const apiUrl = `${H}https://travelpayouts.com{orig}&destination=${dest}&departure_at=${cleanDate}&currency=inr&sorting=price&limit=6&token=${token}`;
         const res = await fetch(apiUrl, { signal: AbortSignal.timeout(7000), cache: 'no-store' });
         const api = await res.json();
         if (api?.success && Array.isArray(api.data) && api.data.length > 0) {
@@ -82,7 +80,7 @@ export async function POST(req) {
             route: `${orig} → ${dest}`,
             date: cleanDate,
             total: Math.round(Number(f.price || 0) * count),
-            bookUrl: f.link ? `${SCHEME}www.aviasales.com${f.link}${f.link.includes('?') ? '&' : '?'}marker=${marker}` : searchUrl
+            bookUrl: f.link ? `${H}https://aviasales.com${f.link}${f.link.includes('?') ? '&' : '?'}marker=${marker}` : searchUrl
           }));
           return NextResponse.json({ ok: true, results: list });
         }
@@ -106,9 +104,9 @@ export async function POST(req) {
 
     if (m === 'HOTEL') {
       const cityName = (from || 'Ahmedabad').split('-')[0].split('(')[0].trim();
-      const hotelSearchUrl = `${SCHEME}https://hotellook.com{encodeURIComponent(cityName)}&checkIn=${cleanDate}&adults=${count}&currency=INR&marker=${marker}`;
+      const hotelSearchUrl = `${H}https://hotellook.com{encodeURIComponent(cityName)}&checkIn=${cleanDate}&adults=${count}&currency=INR&marker=${marker}`;
       try {
-        const hUrl = `${SCHEME}https://hotellook.com{encodeURIComponent(cityName)}&checkIn=${cleanDate}&currency=inr&limit=6&token=${token}`;
+        const hUrl = `${H}https://hotellook.com{encodeURIComponent(cityName)}&checkIn=${cleanDate}&currency=inr&limit=6&token=${token}`;
         const res = await fetch(hUrl, { signal: AbortSignal.timeout(7000), cache: 'no-store' });
         const hotels = await res.json();
         if (Array.isArray(hotels) && hotels.length > 0) {
@@ -119,7 +117,7 @@ export async function POST(req) {
             route: cityName,
             date: cleanDate,
             total: Math.round(Number(h.priceFrom || 1200)),
-            bookUrl: `${SCHEME}https://hotellook.com{h.hotelId}&checkIn=${cleanDate}&adults=${count}&currency=INR&marker=${marker}`
+            bookUrl: `${H}https://hotellook.com{h.hotelId}&checkIn=${cleanDate}&adults=${count}&currency=INR&marker=${marker}`
           }));
           return NextResponse.json({ ok: true, results: list });
         }
