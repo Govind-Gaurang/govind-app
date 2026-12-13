@@ -92,3 +92,58 @@ export function usePlaceSearch(q, bias) {
 
   return { items, busy };
 }
+
+export function useNearby(pickup, active = true) {
+  const [drivers, setDrivers] = useState([]);
+
+  useEffect(() => {
+    if (!active) {
+      setDrivers([]);
+      return;
+    }
+    const lat = Number(pickup?.lat);
+    const lon = Number(pickup?.lon ?? pickup?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+
+    let off = false;
+    const load = () => {
+      fetch(`/api/rides/nearby?lat=${lat}&lon=${lon}`, { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((d) => {
+          if (!off) setDrivers(Array.isArray(d?.drivers) ? d.drivers : []);
+        })
+        .catch(() => {});
+    };
+    load();
+    const id = setInterval(load, 8000);
+    return () => {
+      off = true;
+      clearInterval(id);
+    };
+  }, [pickup?.lat, pickup?.lon, pickup?.lng, active]);
+
+  return drivers;
+}
+
+export function useSavedPlaces() {
+  const [saved, setSaved] = useState([]);
+
+  useEffect(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('govind_saved_places') || '[]');
+      if (Array.isArray(raw)) setSaved(raw);
+    } catch {}
+  }, []);
+
+  const toggle = useCallback((place) => {
+    setSaved((prev) => {
+      const key = place?.label || place?.name;
+      const exists = prev.some((x) => (x.label || x.name) === key);
+      const next = exists ? prev.filter((x) => (x.label || x.name) !== key) : [place, ...prev].slice(0, 8);
+      try { localStorage.setItem('govind_saved_places', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  }, []);
+
+  return { saved, toggle };
+}
