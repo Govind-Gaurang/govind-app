@@ -7,6 +7,7 @@ import HomeStep, { PlaceRow } from './HomeStep';
 import SearchStep from './SearchStep';
 import FarePanel from './FarePanel';
 import RideStep from './RideStep';
+import LogisticsStep from './LogisticsStep';
 import SupportSheet from './SupportSheet';
 import { apiJson, VEHICLES } from './geo';
 import { usePickup, usePlaceSearch, useNearby, useVoice, PICKUP_MSG } from './hooks';
@@ -14,7 +15,6 @@ import { loadPlaces, addRecent, toggleFav } from './storage';
 
 const ACTIVE = new Array('SEARCHING', 'ACCEPTED', 'ARRIVING', 'ARRIVED', 'STARTED');
 const EMPTY_QUOTE = { data: null, loading: false, error: '', tooFar: false, km: 0 };
-const PARCEL_HREF = process.env.NEXT_PUBLIC_PARCEL_ENABLED === 'true' ? '/rider/parcel' : '';
 const H = { 'Content-Type': 'application/json' };
 const post = (url, body, ms = 12000) => apiJson(url, { method: 'POST', headers: H, body: JSON.stringify(body) }, ms);
 const sheet = { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, background: '#fff', borderRadius: '20px 20px 0 0', padding: 14, boxShadow: '0 -6px 20px rgba(15,23,42,.18)', maxHeight: '58dvh', overflowY: 'auto' };
@@ -166,6 +166,7 @@ export default function RiderGovindPage() {
     setQuote(EMPTY_QUOTE);
     setTipTotal(0);
     setErr('');
+    setTab('ride');
     setStep('home');
   }
   const favToggle = (p) => setRecents(toggleFav(p));
@@ -183,11 +184,26 @@ export default function RiderGovindPage() {
   );
   const backBtn = (to) => <button type="button" aria-label="Back" onClick={() => setStep(to)} style={{ ...roundBtn, position: 'absolute', top: 10, left: 10, zIndex: 10 }}>←</button>;
 
+  const showHeader = step === 'home' || tab === 'parcel' || tab === 'truck' || tab === 'profile';
+
   return (
     <main style={{ maxWidth: 480, margin: '0 auto', height: '100dvh', position: 'relative', overflow: 'hidden', background: '#F8FAFC', color: '#0F172A', fontFamily: 'Inter, system-ui, sans-serif', display: 'flex', flexDirection: 'column' }}>
-      {tab === 'profile' ? (
+      {showHeader && (
+        <header style={{ background: '#0F172A', color: '#F8FAFC', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flex: '0 0 auto' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <a href="/" style={{ color: '#FACC15', textDecoration: 'none', fontWeight: 900, fontSize: 16 }}>←</a>
+            <div><b style={{ fontSize: 15, color: '#FACC15' }}>GOVIND SUPER APP</b><br /><small style={{ fontSize: 10.5, color: '#94A3B8' }}>Ride • Parcel • Truck • Travel</small></div>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" onClick={() => setHelpOpen(true)} style={{ padding: '7px 11px', borderRadius: 999, border: '1px solid #334155', background: '#1E293B', color: '#fff', fontSize: 11.5, fontWeight: 700 }}>Support</button>
+            <a href="tel:112" style={{ padding: '7px 11px', borderRadius: 999, background: '#DC2626', color: '#fff', fontSize: 11.5, fontWeight: 800, textDecoration: 'none' }}>SOS 112</a>
+          </div>
+        </header>
+      )}
+
+      {tab === 'profile' && step !== 'ride' ? (
         <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
-          <h1 style={{ fontSize: 20 }}>Profile</h1>
+          <h1 style={{ fontSize: 20 }}>Profile &amp; Saved Places</h1>
           <h3 style={{ fontSize: 13, color: '#475569' }}>Saved places</h3>
           {recents.filter((r) => r.fav).length === 0 && <p style={{ fontSize: 13, color: '#64748B' }}>No saved places yet. Tap the heart on a place to save it.</p>}
           {recents.filter((r) => r.fav).map((r) => <PlaceRow key={r.name + '-' + r.lat} place={r} onPick={(p) => { setTab('ride'); chooseDrop(p); }} fav onFav={favToggle} />)}
@@ -195,22 +211,14 @@ export default function RiderGovindPage() {
           {recents.map((r) => <PlaceRow key={'r-' + r.name + '-' + r.lat} place={r} onPick={(p) => { setTab('ride'); chooseDrop(p); }} fav={r.fav} onFav={favToggle} />)}
           <button type="button" onClick={() => setHelpOpen(true)} style={{ marginTop: 18, width: '100%', padding: 13, borderRadius: 12, border: 0, background: '#0F172A', color: '#fff', fontWeight: 700 }}>Contact support</button>
         </div>
+      ) : (tab === 'parcel' || tab === 'truck') && step !== 'ride' ? (
+        <section style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: '#F8FAFC', padding: 14 }}>
+          <LogisticsStep mode={tab} pickup={pickup} onLocate={locate} onBooked={(newRide) => { setTipTotal(0); setRide(newRide); setTab('ride'); setStep('ride'); }} />
+        </section>
       ) : step === 'home' ? (
-        <>
-          <header style={{ background: '#0F172A', color: '#F8FAFC', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <a href="/" style={{ color: '#FACC15', textDecoration: 'none', fontWeight: 900, fontSize: 16 }}>←</a>
-              <div><b style={{ fontSize: 15, color: '#FACC15' }}>RIDER GOVIND</b><br /><small style={{ fontSize: 10.5, color: '#94A3B8' }}>All-India Bike • Auto • Cab</small></div>
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" onClick={() => setHelpOpen(true)} style={{ padding: '7px 11px', borderRadius: 999, border: '1px solid #334155', background: '#1E293B', color: '#fff', fontSize: 11.5, fontWeight: 700 }}>Support</button>
-              <a href="tel:112" style={{ padding: '7px 11px', borderRadius: 999, background: '#DC2626', color: '#fff', fontSize: 11.5, fontWeight: 800, textDecoration: 'none' }}>SOS 112</a>
-            </div>
-          </header>
-          <section style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: '#fff', padding: 14 }}>
-            <HomeStep pickup={pickup} onLocate={locate} onOpenSearch={() => setStep('search')} onMic={() => voice.startVoice()} voiceOk={voice.voiceOk} recents={recents} nearby={nearby} onPick={chooseDrop} onFav={favToggle} />
-          </section>
-        </>
+        <section style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: '#fff', padding: 14 }}>
+          <HomeStep pickup={pickup} onLocate={locate} onOpenSearch={() => setStep('search')} onMic={() => voice.startVoice()} voiceOk={voice.voiceOk} recents={recents} nearby={nearby} onPick={chooseDrop} onFav={favToggle} />
+        </section>
       ) : (
         <div style={{ position: 'absolute', inset: 0 }}>
           <LiveMap pickup={mapPickup} drop={mapDrop} driver={mapDriver} nearbyDrivers={step === 'fare' ? onlineFleet : []} routeCoords={step === 'fare' ? quote.data?.coords || [] : []} bottomInset={inset} />
@@ -248,7 +256,7 @@ export default function RiderGovindPage() {
           showStop={stopOn} onToggleStop={() => setStopOn((v) => !v)} stopText={stopText} onStopText={setStopText} voice={voice} recents={recents} nearby={nearby} onFav={favToggle} />
       )}
 
-      {(tab === 'profile' || step === 'home') && <BottomNav tab={tab} onTab={(t) => { setTab(t); if (t === 'ride' && step !== 'home' && !ride) setStep('home'); }} parcelHref={PARCEL_HREF} />}
+      {showHeader && <BottomNav tab={tab} onTab={(t) => { setTab(t); if (!ride) setStep('home'); }} />}
       <SupportSheet open={helpOpen} onClose={() => setHelpOpen(false)} />
     </main>
   );
