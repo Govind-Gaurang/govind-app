@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import LiveMap from './LiveMap';
 import { apiJson, GOODS_VEHICLES, inr, QUICK_PLACES } from './geo';
 import { usePlaceSearch } from './hooks';
 
@@ -99,6 +100,15 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
   }
   return (
     <div style={{ paddingBottom: 24 }}>
+      <div style={{ height: 210, borderRadius: 16, overflow: 'hidden', border: '1.5px solid #CBD5E1', marginBottom: 12 }}>
+        <LiveMap
+          role="rider"
+          pickup={pickup.lat != null ? { lat: pickup.lat, lng: pickup.lon } : null}
+          drop={drop ? { lat: drop.lat, lng: drop.lon } : null}
+          routeCoords={quote.data?.coords || []}
+        />
+      </div>
+
       <div style={{ ...box, background: mode === 'parcel' ? '#FEFCE8' : '#EFF6FF', borderColor: mode === 'parcel' ? '#FDE047' : '#BFDBFE' }}>
         <b style={{ fontSize: 16 }}>{mode === 'parcel' ? '📦 Send Local Parcel (2-Wheeler)' : '🚚 Book Eeco / Chhota Hathi / Truck'}</b>
         <div style={{ fontSize: 12.5, color: '#475569', marginTop: 3 }}>
