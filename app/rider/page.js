@@ -17,7 +17,7 @@ const EMPTY_QUOTE = { data: null, loading: false, error: '', tooFar: false, km: 
 const PARCEL_HREF = process.env.NEXT_PUBLIC_PARCEL_ENABLED === 'true' ? '/rider/parcel' : '';
 const H = { 'Content-Type': 'application/json' };
 const post = (url, body, ms = 12000) => apiJson(url, { method: 'POST', headers: H, body: JSON.stringify(body) }, ms);
-const sheet = { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, background: '#fff', borderRadius: '20px 20px 0 0', padding: 14, boxShadow: '0 -6px 20px rgba(15,23,42,.18)', maxHeight: '62dvh', overflowY: 'auto' };
+const sheet = { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, background: '#fff', borderRadius: '20px 20px 0 0', padding: 14, boxShadow: '0 -6px 20px rgba(15,23,42,.18)', maxHeight: '58dvh', overflowY: 'auto' };
 const roundBtn = { width: 40, height: 40, borderRadius: 999, border: 0, background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,.25)', fontSize: 18 };
 
 export default function RiderGovindPage() {
@@ -73,7 +73,6 @@ export default function RiderGovindPage() {
     const t = setInterval(poll, 8000);
     return () => { off = true; clearInterval(t); };
   }, [step, pickup.lat, pickup.lon]);
-
   useEffect(() => {
     if (!ride || !ACTIVE.includes(ride.status)) return;
     const t = setInterval(async () => {
@@ -100,6 +99,7 @@ export default function RiderGovindPage() {
     }, 300);
     return () => { clearTimeout(t); c.abort(); };
   }, [step, pickup.lat, pickup.lon, drop, hasStop]);
+
   const chooseDrop = useCallback((p) => {
     const text = p.area ? p.name + ', ' + p.area : p.name;
     setRecents(addRecent({ name: p.name, area: p.area || '', lat: p.lat, lon: p.lon }));
@@ -168,14 +168,13 @@ export default function RiderGovindPage() {
     setErr('');
     setStep('home');
   }
-
   const favToggle = (p) => setRecents(toggleFav(p));
   const rp = ride?.pickup && Number.isFinite(ride.pickup.lat) ? { lat: ride.pickup.lat, lng: ride.pickup.lon } : null;
   const rd = ride?.drop && Number.isFinite(ride.drop.lat) ? { lat: ride.drop.lat, lng: ride.drop.lon } : null;
   const mapPickup = step === 'ride' && rp ? rp : pickup.lat != null ? { lat: pickup.lat, lng: pickup.lon } : null;
   const mapDrop = step === 'ride' && rd ? rd : drop ? { lat: drop.lat, lng: drop.lon } : null;
   const mapDriver = step === 'ride' && ride?.driver && Number.isFinite(ride.driver.lat) ? { lat: ride.driver.lat, lng: ride.driver.lon ?? ride.driver.lng } : null;
-  const inset = step === 'fare' ? Math.round(vh * 0.5) : step === 'ride' ? Math.round(vh * 0.42) : 0;
+  const inset = step === 'fare' ? Math.round(vh * 0.48) : step === 'ride' ? Math.round(vh * 0.42) : 0;
   const topButtons = (
     <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 10, display: 'flex', gap: 8 }}>
       <button type="button" onClick={() => setHelpOpen(true)} style={{ padding: '9px 14px', borderRadius: 999, border: 0, background: '#fff', fontWeight: 800, fontSize: 12, boxShadow: '0 2px 8px rgba(0,0,0,.25)' }}>Support</button>
@@ -219,10 +218,21 @@ export default function RiderGovindPage() {
           {step === 'fare' && backBtn('search')}
 
           {step === 'fare' && (
-            <div style={sheet}>
-              <p style={{ margin: '0 0 10px', fontSize: 13, color: '#475569' }}>{pickup.text || PICKUP_MSG[pickup.state]} → <b style={{ color: '#0F172A' }}>{dropText}</b></p>
-              <FarePanel quote={quote} vehicle={vehicle} onVehicle={setVehicle} onBook={bookNow} booking={booking} bookError={err} />
-            </div>
+            <>
+              <div style={{ position: 'absolute', top: 58, left: 12, right: 12, zIndex: 10, display: 'flex', flexDirection: 'column', gap: 6, pointerEvents: 'none' }}>
+                <div style={{ background: '#fff', borderRadius: 12, padding: '8px 12px', boxShadow: '0 3px 12px rgba(0,0,0,.18)', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+                  <span style={{ width: 9, height: 9, borderRadius: 99, background: '#16A34A', flexShrink: 0 }} />
+                  <b style={{ color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pickup.text || PICKUP_MSG[pickup.state]}</b>
+                </div>
+                <div style={{ background: '#fff', borderRadius: 12, padding: '8px 12px', boxShadow: '0 3px 12px rgba(0,0,0,.18)', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+                  <span style={{ width: 9, height: 9, borderRadius: 99, background: '#DC2626', flexShrink: 0 }} />
+                  <b style={{ color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{dropText}</b>
+                </div>
+              </div>
+              <div style={sheet}>
+                <FarePanel quote={quote} vehicle={vehicle} onVehicle={setVehicle} onBook={bookNow} booking={booking} bookError={err} />
+              </div>
+            </>
           )}
 
           {step === 'ride' && ride && (
