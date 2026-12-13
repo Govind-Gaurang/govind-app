@@ -1,10 +1,18 @@
 export const MAX_KM = 250;
+export const GOODS_MAX_KM = 1000;
 export const STOP_FEE = 15;
 
 export const VEHICLES = [
   { id: 'BIKE', label: 'Bike Taxi', seats: 1 },
   { id: 'AUTO', label: 'Auto', seats: 3 },
   { id: 'CAB', label: 'Cab', seats: 4 }
+];
+
+export const GOODS_VEHICLES = [
+  { id: 'EECO', label: 'Maruti Eeco', cap: '500 kg • 5 Seats', icon: '🚐', badge: 'SCHOOL / GOODS' },
+  { id: 'CHHOTA_HATHI', label: 'Chhota Hathi (Tata Ace)', cap: '750 kg • 7ft', icon: '🛻', badge: 'POPULAR' },
+  { id: 'BOLERO', label: 'Bolero Pickup', cap: '1.5 Ton • 8ft', icon: '🚚', badge: 'HEAVY' },
+  { id: 'TRUCK', label: 'Eicher / 14ft-20ft Truck', cap: '3.5 – 7 Ton', icon: '🚛', badge: 'ALL-INDIA' }
 ];
 
 export const QUICK_PLACES = [
