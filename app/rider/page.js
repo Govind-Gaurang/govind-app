@@ -213,7 +213,7 @@ export default function RiderGovindPage() {
         </div>
       ) : (tab === 'parcel' || tab === 'truck') && step !== 'ride' ? (
         <section style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: '#F8FAFC', padding: 14 }}>
-          <LogisticsStep mode={tab} pickup={pickup} onLocate={locate} onBooked={(newRide) => { setTipTotal(0); setRide(newRide); setTab('ride'); setStep('ride'); }} />
+          <LogisticsStep key={tab} mode={tab} pickup={pickup} onLocate={locate} onBooked={(newRide) => { setTipTotal(0); setRide(newRide); setTab('ride'); setStep('ride'); }} />
         </section>
       ) : step === 'home' ? (
         <section style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: '#fff', padding: 14 }}>
