@@ -1,39 +1,53 @@
-import { requireDriver } from '../../../../../lib/partner/session';
-import { db, json } from '../../../../../lib/partner/server';
-import { verifyHmac } from '../../../../../lib/partner/razorpay';
+import { createHmac, timingSafeEqual } from 'crypto';
+import { db, authUser, json } from '../../../../../lib/partner/server';
 
 export const dynamic = 'force-dynamic';
 
+function shiftEndUtc() {
+  const istMs = Date.now() + 5.5 * 3600 * 1000;
+  const ist = new Date(istMs);
+  const h = ist.getUTCHours();
+  const endHour = h < 12 ? 12 : h < 16 ? 16 : h < 19 ? 19 : 23;
+  const endIst = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate(), endHour, 0, 0);
+  return new Date(endIst - 5.5 * 3600 * 1000).toISOString();
+}
+
+function dayEndUtc() {
+  const istMs = Date.now() + 5.5 * 3600 * 1000;
+  const ist = new Date(istMs);
+  const endIst = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate(), 23, 59, 59);
+  return new Date(endIst - 5.5 * 3600 * 1000).toISOString();
+}
+
 export async function POST(request) {
-  const auth = await requireDriver(request);
-  if (auth.res) return auth.res;
-  const b = await request.json().catch(() => null);
-  if (!b?.razorpay_order_id || !b?.razorpay_payment_id || !b?.razorpay_signature) {
-    return json({ error: 'Missing payment details.' }, 400);
-  }
+  const user = await authUser(request);
+  if (!user) return json({ error: 'Login required.' }, 401);
 
+  const b = await request.json().catch(() => ({}));
+  const orderId = String(b.razorpay_order_id || '');
+  const paymentId = String(b.razorpay_payment_id || '');
+  const sig = String(b.razorpay_signature || '');
   const secret = process.env.RAZORPAY_KEY_SECRET || '';
-  const payload = `${b.razorpay_order_id}|${b.razorpay_payment_id}`;
-  if (!verifyHmac(payload, b.razorpay_signature, secret)) {
-    return json({ error: 'Payment signature check failed.' }, 400);
+
+  const expected = createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
+  if (!sig || expected.length !== sig.length || !timingSafeEqual(Buffer.from(expected), Buffer.from(sig))) {
+    return json({ error: 'Invalid payment signature.' }, 400);
   }
 
-  const { data: row } = await db
-    .from('rzp_orders')
-    .select('total_paise')
-    .eq('rzp_order_id', b.razorpay_order_id)
-    .eq('driver_id', auth.driver.id)
-    .maybeSingle();
+  const { data: ord } = await db.from('rzp_orders').select('*').eq('order_id', orderId).eq('driver_id', user.id).maybeSingle();
+  if (!ord) return json({ error: 'Order not found.' }, 404);
+  if (ord.status === 'paid') return json({ ok: true, order: ord });
 
-  if (!row) return json({ error: 'Order not found.' }, 404);
+  const now = new Date().toISOString();
+  const endsAt = ord.kind === 'shift'
+    ? shiftEndUtc()
+    : ord.kind === 'day'
+    ? dayEndUtc()
+    : new Date(Date.now() + 30 * 86400 * 1000).toISOString();
 
-  const { data: res, error } = await db.rpc('activate_rzp_order', {
-    p_order: b.razorpay_order_id,
-    p_payment: b.razorpay_payment_id,
-    p_paid_paise: Number(row.total_paise)
-  });
+  await db.from('rzp_orders').update({ status: 'paid', payment_id: paymentId, paid_at: now }).eq('id', ord.id);
+  await db.from('partner_passes').insert({ driver_id: user.id, kind: ord.kind, starts_at: now, ends_at: endsAt });
+  await db.from('drivers').update({ plan_mode: 'pass' }).eq('id', user.id);
 
-  if (error || !res?.ok) return json({ error: 'Could not activate pass.' }, 500);
-  const { data: order } = await db.from('rzp_orders').select('*').eq('rzp_order_id', b.razorpay_order_id).single();
-  return json({ ok: true, order });
+  return json({ ok: true, order: { ...ord, result: `pass_${ord.kind}`, ends_at: endsAt } });
 }
