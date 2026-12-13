@@ -31,13 +31,13 @@ async function loadOlaStyle(role) {
 function pinEl(bg, label) {
   const el = document.createElement('div');
   el.style.cssText = 'display:flex;flex-direction:column;align-items:center;pointer-events:none';
-  el.innerHTML = `<div style="background:${bg};color:#fff;font:800 11px system-ui,sans-serif;padding:4px 8px;border-radius:999px;border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);white-space:nowrap">${label}</div><div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:7px solid ${bg};margin-top:-1px"></div>`;
+  el.innerHTML = `<div style="background:${bg};color:#fff;font:800 11px system-ui,sans-serif;padding:5px 10px;border-radius:999px;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.35);white-space:nowrap">${label}</div><div style="width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid ${bg};margin-top:-1px"></div>`;
   return el;
 }
 
 function carEl(vehicle) {
   const el = document.createElement('div');
-  el.style.cssText = 'width:38px;height:38px;border-radius:999px;background:#fff;border:3px solid #2563eb;box-shadow:0 4px 12px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:20px;pointer-events:none';
+  el.style.cssText = 'width:40px;height:40px;border-radius:999px;background:#fff;border:3px solid #2563eb;box-shadow:0 4px 12px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:21px;pointer-events:none';
   el.textContent = VEHICLE_ICON[vehicle] || '🏍️';
   return el;
 }
@@ -75,7 +75,7 @@ export default function LiveMap({ role = 'rider', pickup, drop, driver, routeCoo
     function ensureRoute() {
       if (!map || map.getSource('route')) return;
       map.addSource('route', { type: 'geojson', data: { ...EMPTY_LINE, geometry: { type: 'LineString', coordinates: routeRef.current } } });
-      map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 8 } });
+      map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 9 } });
       map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2563eb', 'line-width': 5 } });
     }
 
@@ -103,7 +103,8 @@ export default function LiveMap({ role = 'rider', pickup, drop, driver, routeCoo
         const style = ola || FALLBACK_STYLE;
         kindRef.current = ola ? 'ola' : 'fallback';
 
-        map = new gl.Map({ container: boxRef.current, style, center: INDIA, zoom: 14, attributionControl: false, dragRotate: false, pitchWithRotate: false });
+        map = new gl.Map({ container: boxRef.current, style, center: INDIA, zoom: 15, attributionControl: false, dragRotate: false, pitchWithRotate: false });
+        map.addControl(new gl.AttributionControl({ compact: true }), 'bottom-left');
         map.on('click', (e) => tapRef.current?.({ lat: e.lngLat.lat, lng: e.lngLat.lng, lon: e.lngLat.lng }));
         map.on('style.load', () => {
           if (cancelled) return;
@@ -165,13 +166,13 @@ export default function LiveMap({ role = 'rider', pickup, drop, driver, routeCoo
   const refit = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
-    const padding = { top: 50 + topInset, bottom: 40 + bottomInset, left: 36, right: 36 };
+    const padding = { top: 64 + topInset, bottom: 44 + bottomInset, left: 40, right: 40 };
     const pts = [...routeRef.current];
     if (hasP) pts.push(new Array(pLng, pLat));
     if (hasD) pts.push(new Array(dLng, dLat));
     if (hasV) pts.push(new Array(vLng, vLat));
     if (pts.length === 0) return;
-    if (pts.length === 1) return map.easeTo({ center: pts[0], zoom: 15, padding, duration: 400 });
+    if (pts.length === 1) return map.easeTo({ center: pts[0], zoom: 15.5, padding, duration: 400 });
     let w = 180, s = 90, e = -180, n = -90;
     pts.forEach(([x, y]) => { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); });
     map.fitBounds(new Array(new Array(w, s), new Array(e, n)), { padding, maxZoom: 16, duration: 500 });
@@ -186,8 +187,11 @@ export default function LiveMap({ role = 'rider', pickup, drop, driver, routeCoo
   }, [ready, hasP, hasD, pLat, pLng, dLat, dLng, routeKey, refit]);
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: 240, borderRadius: 16, overflow: 'hidden', border: '1.5px solid #CBD5E1', background: '#EAF1E6' }}>
+    <div style={{ position: 'relative', width: '100%', height: '100%', minHeight: 330, borderRadius: 18, overflow: 'hidden', border: '1.5px solid #CBD5E1', background: '#EAF1E6' }}>
       <div ref={boxRef} style={{ position: 'absolute', inset: 0 }} />
+      {ready && (hasP || hasD) && (
+        <button type="button" onClick={refit} aria-label="Recenter map" style={{ position: 'absolute', zIndex: 5, right: 12, bottom: 16 + bottomInset, width: 42, height: 42, borderRadius: 999, border: 0, background: '#fff', boxShadow: '0 2px 10px rgba(0,0,0,.25)', fontSize: 18, fontWeight: 900, cursor: 'pointer' }}>◎</button>
+      )}
     </div>
   );
 }
