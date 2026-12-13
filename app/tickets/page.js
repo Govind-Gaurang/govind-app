@@ -1,111 +1,206 @@
 'use client';
-import { useState, useEffect } from 'react';
-import { FullBusApp, FullHotelApp } from '../../components/TravelModals';
+
+import { useEffect, useRef, useState } from 'react';
 import TravelStopsSearch from '../../components/TravelStopsSearch';
 
-export default function BookApnaGovindPage() {
+const todayIST = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+const isIso = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+const toIndian = (iso) => {
+  if (!isIso(iso)) return '';
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+};
+const addDays = (iso, n) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+};
+const weekday = (iso) => {
+  if (!isIso(iso)) return '';
+  const [y, m, d] = iso.split('-').map(Number);
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+};
+const durationText = (min) => (min ? `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m` : '');
+const cityOf = (item) => {
+  if (!item) return '';
+  if (item.kind === 'bus' && /bus|stand|stop|depot|terminal|station/i.test(item.title)) return (item.subtitle || '').split(',')[0].trim() || item.title;
+  return item.title;
+};
+
+const TABS = [['FLIGHT', '✈️ Flight'], ['BUS', '🚌 Bus'], ['HOTEL', '🏨 Hotel']];
+const box = { border: '1.5px solid #CBD5E1', borderRadius: 12, padding: '14px 12px', fontSize: 16, background: '#fff', position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', color: '#0F172A' };
+const label = { display: 'block', fontSize: 13, color: '#475569', marginBottom: 4 };
+const primary = { display: 'block', width: '100%', boxSizing: 'border-box', textAlign: 'center', textDecoration: 'none', padding: '14px 16px', borderRadius: 12, border: 0, background: '#0F172A', color: '#fff', fontSize: 16, fontWeight: 800, cursor: 'pointer' };
+const secondary = { ...primary, background: '#FFC400', color: '#0F172A' };
+
+function DateField({ title, value, min, onChange }) {
+  const ref = useRef(null);
+  return (
+    <div>
+      <span style={label}>{title}</span>
+      <div style={box} onClick={() => { try { ref.current?.showPicker?.(); } catch {} }}>
+        <b>{value ? toIndian(value) : 'DD/MM/YYYY'}</b>
+        <span style={{ fontSize: 12, color: '#64748B' }}>{weekday(value)}</span>
+        <input ref={ref} type="date" value={value} min={min} onChange={(e) => onChange(e.target.value)} aria-label={`${title} (DD/MM/YYYY)`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }} />
+      </div>
+    </div>
+  );
+}
+
+function Stepper({ title, value, onChange, max = 9 }) {
+  return (
+    <div>
+      <span style={label}>{title}</span>
+      <div style={{ ...box, cursor: 'default' }}>
+        <button type="button" onClick={() => onChange(Math.max(1, value - 1))} aria-label="Less" style={{ border: 0, background: '#F1F5F9', borderRadius: 8, width: 36, height: 36, fontSize: 20 }}>−</button>
+        <b>{value}</b>
+        <button type="button" onClick={() => onChange(Math.min(max, value + 1))} aria-label="More" style={{ border: 0, background: '#F1F5F9', borderRadius: 8, width: 36, height: 36, fontSize: 20 }}>+</button>
+      </div>
+    </div>
+  );
+}
+export default function TicketsPage() {
   const [mode, setMode] = useState('FLIGHT');
-  const [modalApp, setModalApp] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [date, setDate] = useState(() => new Date(Date.now() + 86400000).toISOString().slice(0, 10));
-  const [pax, setPax] = useState('1');
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [tickets, setTickets] = useState([]);
+  const [from, setFrom] = useState(null);
+  const [to, setTo] = useState(null);
+  const [date, setDate] = useState('');
+  const [checkIn, setCheckIn] = useState('');
+  const [checkOut, setCheckOut] = useState('');
+  const [pax, setPax] = useState(1);
+  const [guests, setGuests] = useState(2);
+  const [min, setMin] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState(null);
 
   useEffect(() => {
-    try { setTickets(JSON.parse(localStorage.getItem('govind_booked_tickets') || '[]')); } catch {}
-    searchNow('FLIGHT');
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const t = todayIST();
+    setMin(t);
+    setDate(addDays(t, 1));
+    setCheckIn(addDays(t, 1));
+    setCheckOut(addDays(t, 2));
+  }, []);
 
-  async function searchNow(m) {
-    const activeMode = m || mode;
-    setLoading(true);
-    try {
-      const res = await (await fetch('/api/book', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'search', mode: activeMode, from: from || 'Mumbai (BOM)', to: to || 'Ahmedabad (AMD)', date, pax })
-      })).json();
-      if (res.ok) setResults(res.results || []);
-    } finally {
-      setLoading(false);
+  function switchMode(m) {
+    setMode(m);
+    setFrom(null);
+    setTo(null);
+    setResult(null);
+    setError('');
+  }
+
+  function swap() {
+    setFrom(to);
+    setTo(from);
+  }
+
+  async function search() {
+    setError('');
+    setResult(null);
+    let payload;
+    if (mode === 'FLIGHT') {
+      if (!from?.code || !to?.code) return setError('Choose both airports from the list.');
+      payload = { mode, origin: from.code, destination: to.code, date, pax };
+    } else if (mode === 'BUS') {
+      if (!from || !to) return setError('Choose both places from the list.');
+      payload = { mode, from: cityOf(from), to: cityOf(to), date };
+    } else {
+      if (!from) return setError('Choose a city from the list.');
+      payload = { mode, city: from.title, checkIn, checkOut, guests };
     }
-  }
-
-  function openPartnerCheckout(item) {
-    const refId = 'APNA-' + Date.now().toString().slice(-6);
-    const rec = { pnr: refId, title: item.title, route: item.route, date: item.date, total: item.total || 'Live' };
-    const next = [rec, ...tickets].slice(0, 10);
-    setTickets(next);
-    try { localStorage.setItem('govind_booked_tickets', JSON.stringify(next)); } catch {}
-    const targetUrl = item.bookUrl || ('https:' + 'https://aviasales.com');
-    window.open(targetUrl, '_blank');
-  }
-
-  function addToPhoneHome() {
+    setBusy(true);
     try {
-      const pinned = JSON.parse(localStorage.getItem('govind_pinned_apps') || '[]');
-      if (!pinned.includes('book_apna_govind')) {
-        pinned.push('book_apna_govind');
-        localStorage.setItem('govind_pinned_apps', JSON.stringify(pinned));
-      }
-    } catch {}
-    alert('📲 "Book Apna Govind" pinned! Tap Chrome Menu (⋮) → "Add to Home screen".');
+      const res = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) setError(d.error || 'Search failed. Please try again.');
+      else setResult(d);
+    } catch {
+      setError('Network problem. Please try again.');
+    }
+    setBusy(false);
   }
-
-  if (modalApp === 'BUS') return <FullBusApp onBack={() => setModalApp('')} />;
-  if (modalApp === 'HOTEL') return <FullHotelApp onBack={() => setModalApp('')} />;
-  const inp = { width: '100%', padding: 9, marginBottom: 7, borderRadius: 9, border: '1px solid #CBD5E1', fontSize: 12, boxSizing: 'border-box' };
 
   return (
-    <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#F8FAFC', color: '#0F172A', fontFamily: 'sans-serif', paddingBottom: 25 }}>
-      <div style={{ background: 'linear-gradient(135deg,#0F172A,#1E3A8A)', color: '#fff', padding: '11px 12px 14px', borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <a href="/rider" style={{ fontSize: 11.5, fontWeight: 'bold', color: '#FACC15', textDecoration: 'none' }}>← Back to Govind</a>
-          <button onClick={addToPhoneHome} style={{ background: '#FACC15', color: '#111', padding: '4px 10px', borderRadius: 12, fontSize: 10.5, fontWeight: 'bold', border: 'none' }}>➕ Add to Home Screen</button>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <div style={{ width: 38, height: 38, borderRadius: 10, background: '#FACC15', color: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '900', fontSize: 20 }}>G</div>
-          <div><b style={{ fontSize: 15, color: '#FACC15' }}>✈️ BOOK APNA GOVIND</b><br /><small style={{ fontSize: 10.5, color: '#CBD5E1' }}>Official Partner ID 817703 • Live Airlines &amp; Hotels</small></div>
-        </div>
+    <main style={{ maxWidth: 480, margin: '0 auto', padding: 16, fontFamily: 'system-ui, -apple-system, sans-serif', color: '#0F172A' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+        <a href="/rider" style={{ fontSize: 13, fontWeight: 700, color: '#2563EB', textDecoration: 'none' }}>← Back to Govind</a>
+        <span style={{ fontSize: 11, color: '#64748B', fontWeight: 700 }}>Partner ID 817703</span>
+      </div>
+      <h1 style={{ fontSize: 24, margin: '6px 0 12px' }}>Travel tickets</h1>
+
+      <div role="tablist" style={{ display: 'flex', gap: 6, background: '#F1F5F9', borderRadius: 14, padding: 4, marginBottom: 14 }}>
+        {TABS.map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => switchMode(k)} style={{ flex: 1, padding: '10px 4px', border: 0, borderRadius: 10, fontWeight: 800, fontSize: 14, background: mode === k ? '#fff' : 'transparent', boxShadow: mode === k ? '0 1px 4px rgba(15,23,42,.15)' : 'none', color: '#0F172A' }}>{l}</button>
+        ))}
       </div>
 
-      <div style={{ padding: 11 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginBottom: 9 }}>
-          {[['FLIGHT', '✈️ Flight'], ['BUS', '🚌 Bus'], ['HOTEL', '🏨 Hotel']].map(([k, lbl]) => (
-            <button key={k} onClick={() => { setMode(k); searchNow(k); }} style={{ padding: 9, borderRadius: 9, border: 'none', fontWeight: 'bold', fontSize: 12, background: mode === k ? '#2563EB' : '#E2E8F0', color: mode === k ? '#fff' : '#0F172A' }}>{lbl}</button>
+      <div style={{ display: 'grid', gap: 12 }}>
+        {mode === 'FLIGHT' && (
+          <>
+            <TravelStopsSearch key="f-from" mode="FLIGHT" label="From (airport)" placeholder="City or airport, e.g. Ahmedabad or AMD" value={from} onChange={setFrom} />
+            <div style={{ textAlign: 'center', margin: '-4px 0' }}><button type="button" onClick={swap} aria-label="Swap airports" style={{ border: '1px solid #CBD5E1', background: '#fff', borderRadius: 99, width: 36, height: 36, fontSize: 16 }}>⇅</button></div>
+            <TravelStopsSearch key="f-to" mode="FLIGHT" label="To (airport)" placeholder="City or airport, e.g. Mumbai or BOM" value={to} onChange={setTo} />
+            <DateField title="Departure date" value={date} min={min} onChange={setDate} />
+            <Stepper title="Passengers" value={pax} onChange={setPax} />
+          </>
+        )}
+        {mode === 'BUS' && (
+          <>
+            <TravelStopsSearch key="b-from" mode="BUS" label="From (bus stop or city)" placeholder="e.g. Bhavnagar" value={from} onChange={setFrom} />
+            <TravelStopsSearch key="b-to" mode="BUS" label="To (bus stop or city)" placeholder="e.g. Ahmedabad" value={to} onChange={setTo} />
+            <DateField title="Travel date" value={date} min={min} onChange={setDate} />
+          </>
+        )}
+        {mode === 'HOTEL' && (
+          <>
+            <TravelStopsSearch key="h-city" mode="HOTEL" label="City" placeholder="e.g. Goa" value={from} onChange={setFrom} />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <DateField title="Check-in" value={checkIn} min={min} onChange={(v) => { setCheckIn(v); if (isIso(v) && isIso(checkOut) && checkOut <= v) setCheckOut(addDays(v, 1)); }} />
+              <DateField title="Check-out" value={checkOut} min={isIso(checkIn) ? addDays(checkIn, 1) : min} onChange={setCheckOut} />
+            </div>
+            <Stepper title="Guests" value={guests} onChange={setGuests} />
+          </>
+        )}
+        {error && <p role="alert" style={{ color: '#B91C1C', fontSize: 14, margin: 0 }}>{error}</p>}
+        <button type="button" onClick={search} disabled={busy} style={{ ...secondary, opacity: busy ? 0.6 : 1 }}>{busy ? 'Searching…' : mode === 'FLIGHT' ? 'Search flights' : mode === 'BUS' ? 'Search buses' : 'Search hotels'}</button>
+      </div>
+
+      {result && result.mode === 'FLIGHT' && (
+        <section style={{ marginTop: 18 }} aria-live="polite">
+          <h2 style={{ fontSize: 17, margin: '0 0 8px' }}>{result.origin} → {result.destination} · {toIndian(result.date)}</h2>
+          {result.status === 'ok' && result.offers.map((o, i) => (
+            <a key={i} href={o.link} target="_blank" rel="sponsored noopener noreferrer" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, border: '1px solid #E2E8F0', borderRadius: 12, padding: 12, marginBottom: 8, textDecoration: 'none', color: '#0F172A' }}>
+              <span>
+                <b>{o.airline || 'Airline'}</b> {o.flightNumber && <span style={{ color: '#64748B', fontSize: 12 }}>{o.flightNumber}</span>}
+                <span style={{ display: 'block', fontSize: 13, color: '#475569' }}>{o.departTime} · {o.transfers === 0 ? 'Non-stop' : `${o.transfers} stop${o.transfers > 1 ? 's' : ''}`}{o.durationMin ? ` · ${durationText(o.durationMin)}` : ''}</span>
+              </span>
+              <b style={{ fontSize: 18 }}>{o.currency === 'INR' ? '₹' : `${o.currency} `}{o.price.toLocaleString('en-IN')}</b>
+            </a>
           ))}
-        </div>
+          {result.status === 'none' && (
+            <div style={{ background: '#FEF3C7', border: '1px solid #F59E0B', borderRadius: 12, padding: 14, marginBottom: 10 }}>
+              <b>{result.message}</b>
+              <p style={{ margin: '6px 0 0', fontSize: 13 }}>{result.detail}</p>
+            </div>
+          )}
+          {result.status === 'unavailable' && <p style={{ fontSize: 14, color: '#92400E' }}>{result.message}</p>}
+          {result.status === 'ok' && <p style={{ fontSize: 12, color: '#64748B' }}>{result.message}</p>}
+          <a href={result.searchUrl} target="_blank" rel="sponsored noopener noreferrer" style={primary}>Check live airlines on Aviasales</a>
+        </section>
+      )}
 
-        <div style={{ background: '#fff', borderRadius: 12, padding: 11, border: '1px solid #CBD5E1', marginBottom: 9 }}>
-          <TravelStopsSearch mode={mode} from={from} setFrom={setFrom} to={to} setTo={setTo} />
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 6 }}>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={inp} />
-            <input type="number" min="1" max="9" placeholder="Guests" value={pax} onChange={(e) => setPax(e.target.value)} style={inp} />
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: mode === 'FLIGHT' ? '1fr' : '2fr 1fr', gap: 6 }}>
-            <button onClick={() => searchNow(mode)} style={{ padding: 10, background: '#111', color: '#FACC15', border: 'none', borderRadius: 9, fontWeight: 'bold' }}>{loading ? 'Searching Live…' : `🔍 Search Live ${mode} →`}</button>
-            {mode !== 'FLIGHT' && <button onClick={() => setModalApp(mode)} style={{ padding: 10, background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #93C5FD', borderRadius: 9, fontWeight: 'bold', fontSize: 11 }}>🪑 Seat / Room Map</button>}
-          </div>
-        </div>
+      {result && (result.mode === 'BUS' || result.mode === 'HOTEL') && (
+        <section style={{ marginTop: 18, display: 'grid', gap: 10 }} aria-live="polite">
+          <h2 style={{ fontSize: 17, margin: 0 }}>
+            {result.mode === 'BUS' ? `${result.from} → ${result.to} · ${toIndian(result.date)}` : `${result.city} · ${toIndian(result.checkIn)} to ${toIndian(result.checkOut)} · ${result.nights} night${result.nights > 1 ? 's' : ''}`}
+          </h2>
+          {result.links.map((l) => (
+            <a key={l.url} href={l.url} target="_blank" rel="sponsored noopener noreferrer" style={primary}>{l.label}</a>
+          ))}
+          <p style={{ fontSize: 12, color: '#64748B', margin: 0 }}>{result.note}</p>
+        </section>
+      )}
 
-        {results.map((r) => (
-          <div key={r.id} style={{ background: '#fff', borderRadius: 11, padding: 10, marginBottom: 7, border: '1px solid #CBD5E1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <div><b style={{ fontSize: 12.5 }}>{r.title}</b><br /><small style={{ color: '#475569', fontSize: 10.5 }}>{r.route} • {r.time}</small></div>
-            <button onClick={() => openPartnerCheckout(r)} style={{ padding: '8px 11px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 11.5, whiteSpace: 'nowrap' }}>
-              {r.total ? `₹${r.total.toLocaleString('en-IN')} Book →` : r.cta || 'Check Live →'}
-            </button>
-          </div>
-        ))}
-
-        {tickets.map((t) => (
-          <div key={t.pnr} style={{ background: '#fff', borderRadius: 10, padding: 9, marginBottom: 6, border: '1px solid #CBD5E1', fontSize: 11 }}>
-            <b>🎟️ Ref: {t.pnr}</b> • {t.title}<br /><small style={{ color: '#16A34A' }}>{t.route} • {t.date} • Tracked via ID 817703</small>
-          </div>
-        ))}
-      </div>
+      <p style={{ fontSize: 11, color: '#94A3B8', marginTop: 20 }}>Some links are affiliate links. We may earn a commission at no extra cost to you. Fares are indicative and are confirmed on the partner site.</p>
     </main>
   );
 }
