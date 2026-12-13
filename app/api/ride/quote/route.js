@@ -1,5 +1,5 @@
-import { MAX_KM, VEHICLE_IDS, computeFare, signQuote } from '../../../../lib/ride/quote';
-import { OSRM_BASE } from '../../../../lib/geo/endpoints';
+import { MAX_KM, GOODS_MAX_KM, VEHICLE_IDS, maxKmFor, computeFare, signQuote } from '../../../../lib/ride/quote';
+import { OSRM_URL } from '../../../../lib/geo/endpoints';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +20,7 @@ export async function POST(request) {
 
   let r;
   try {
-    const url = `${OSRM_BASE}/route/v1/driving/${pickup.lon},${pickup.lat};${drop.lon},${drop.lat}?overview=simplified&geometries=geojson`;
+    const url = `${OSRM_URL}/${pickup.lon},${pickup.lat};${drop.lon},${drop.lat}?overview=full&geometries=geojson`;
     const res = await fetch(url, { headers: { 'User-Agent': UA }, cache: 'no-store' });
     const d = await res.json().catch(() => null);
     if (!d) return fail(`Routing service error (HTTP ${res.status}).`, 502);
@@ -34,12 +34,15 @@ export async function POST(request) {
 
   const km = Math.max(1, Math.round(r.distance / 100) / 10);
   const minutes = Math.max(2, Math.round(r.duration / 60));
-  if (km > MAX_KM) return fail(`Distance is ${km} km. The maximum is ${MAX_KM} km.`, 422, { tooFar: true, km });
+  const mode = String(b?.mode || 'ride');
+  const limit = mode === 'truck' ? GOODS_MAX_KM : MAX_KM;
+  if (km > limit) return fail(`Distance is ${km} km. The maximum is ${limit} km.`, 422, { tooFar: true, km });
 
   const stop = b.stop === true;
+  const helper = b.helper === true;
   const exp = Date.now() + 5 * 60 * 1000;
-  const options = VEHICLE_IDS.map((vehicle) => {
-    const f = computeFare(vehicle, km, stop);
+  const options = VEHICLE_IDS.filter((v) => km <= maxKmFor(v)).map((vehicle) => {
+    const f = computeFare(vehicle, km, stop, undefined, helper && ['EECO', 'CHHOTA_HATHI', 'BOLERO', 'TRUCK'].includes(vehicle));
     return { vehicle, fare: f.total, breakdown: f.breakdown, quoteId: signQuote({ vehicle, km, fare: f.total, pickup, drop, stop, exp }) };
   });
   return Response.json({ km, minutes, options, expiresAt: exp, coords: r.geometry.coordinates.map(([lng, lat]) => new Array(lat, lng)) });
