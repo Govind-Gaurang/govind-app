@@ -1,5 +1,5 @@
 import { MAX_KM, GOODS_MAX_KM, VEHICLE_IDS, maxKmFor, computeFare, signQuote } from '../../../../lib/ride/quote';
-import { OSRM_URL } from '../../../../lib/geo/endpoints';
+import { OSRM_BASE } from '../../../../lib/geo/endpoints';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +20,7 @@ export async function POST(request) {
 
   let r;
   try {
-    const url = `${OSRM_URL}/${pickup.lon},${pickup.lat};${drop.lon},${drop.lat}?overview=full&geometries=geojson`;
+    const url = `${OSRM_BASE}/route/v1/driving/${pickup.lon},${pickup.lat};${drop.lon},${drop.lat}?overview=full&geometries=geojson`;
     const res = await fetch(url, { headers: { 'User-Agent': UA }, cache: 'no-store' });
     const d = await res.json().catch(() => null);
     if (!d) return fail(`Routing service error (HTTP ${res.status}).`, 502);
