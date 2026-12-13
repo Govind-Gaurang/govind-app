@@ -35,20 +35,22 @@ function pinEl(bg, label) {
   return el;
 }
 
-function carEl(vehicle) {
+function carEl(vehicle, small = false) {
   const el = document.createElement('div');
-  el.style.cssText = 'width:40px;height:40px;border-radius:999px;background:#fff;border:3px solid #2563eb;box-shadow:0 4px 12px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:21px;pointer-events:none';
+  const sz = small ? 32 : 40;
+  el.style.cssText = `width:${sz}px;height:${sz}px;border-radius:999px;background:#fff;border:2.5px solid #0F172A;box-shadow:0 4px 12px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:${small ? 17 : 21}px;pointer-events:none`;
   el.textContent = VEHICLE_ICON[vehicle] || '🏍️';
   return el;
 }
 
-export default function LiveMap({ role = 'rider', pickup, drop, driver, routeCoords, onMapTap, bottomInset = 0, topInset = 0 }) {
+export default function LiveMap({ role = 'rider', pickup, drop, driver, nearbyDrivers = [], routeCoords, onMapTap, bottomInset = 0, topInset = 0 }) {
   const boxRef = useRef(null);
   const mapRef = useRef(null);
   const glRef = useRef(null);
   const kindRef = useRef('ola');
   const routeRef = useRef([]);
   const markers = useRef({ pickup: null, drop: null, driver: null });
+  const fleetRef = useRef([]);
   const tapRef = useRef(onMapTap);
   const fitKey = useRef('');
   const [ready, setReady] = useState(false);
@@ -60,8 +62,10 @@ export default function LiveMap({ role = 'rider', pickup, drop, driver, routeCoo
   const hasD = isNum(dLat) && isNum(dLng);
   const hasV = isNum(vLat) && isNum(vLng);
   const hasRoute = Array.isArray(routeCoords) && routeCoords.length > 1;
-  const routeKey = hasRoute ? `${routeCoords.length}:${routeCoords[0]}:${routeCoords[routeCoords.length - 1]}` : '';
-  routeRef.current = hasRoute ? routeCoords.map(([la, ln]) => new Array(ln, la)) : [];
+  const fallbackPts = hasP && hasD ? new Array(new Array(pLng, pLat), new Array(dLng, dLat)) : [];
+  const lineCoords = hasRoute ? routeCoords.map(([la, ln]) => new Array(ln, la)) : fallbackPts;
+  const routeKey = lineCoords.length > 1 ? `${lineCoords.length}:${lineCoords[0]}:${lineCoords[lineCoords.length - 1]}` : '';
+  routeRef.current = lineCoords;
 
   useEffect(() => { tapRef.current = onMapTap; });
 
@@ -76,7 +80,7 @@ export default function LiveMap({ role = 'rider', pickup, drop, driver, routeCoo
       if (!map || map.getSource('route')) return;
       map.addSource('route', { type: 'geojson', data: { ...EMPTY_LINE, geometry: { type: 'LineString', coordinates: routeRef.current } } });
       map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 9 } });
-      map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2563eb', 'line-width': 5 } });
+      map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0F172A', 'line-width': 5 } });
     }
 
     function downgrade() {
@@ -135,6 +139,8 @@ export default function LiveMap({ role = 'rider', pickup, drop, driver, routeCoo
       ro?.disconnect();
       Object.values(markers.current).forEach((m) => m?.remove());
       markers.current = { pickup: null, drop: null, driver: null };
+      fleetRef.current.forEach((m) => m?.remove());
+      fleetRef.current = [];
       if (map) map.remove();
       mapRef.current = null;
       fitKey.current = '';
@@ -154,7 +160,15 @@ export default function LiveMap({ role = 'rider', pickup, drop, driver, routeCoo
     sync('pickup', hasP, pLat, pLng, () => pinEl('#16a34a', 'PICKUP'));
     sync('drop', hasD, dLat, dLng, () => pinEl('#dc2626', 'DROP'));
     sync('driver', hasV, vLat, vLng, () => carEl(driver?.vehicle));
-  }, [ready, hasP, hasD, hasV, pLat, pLng, dLat, dLng, vLat, vLng, driver?.vehicle]);
+
+    fleetRef.current.forEach((m) => m?.remove());
+    fleetRef.current = (Array.isArray(nearbyDrivers) ? nearbyDrivers : [])
+      .filter((d) => isNum(Number(d.lat)) && isNum(Number(d.lon ?? d.lng)))
+      .slice(0, 12)
+      .map((d) => new gl.Marker({ element: carEl(d.vehicle_type || d.vehicle, true), anchor: 'center' })
+        .setLngLat(new Array(Number(d.lon ?? d.lng), Number(d.lat)))
+        .addTo(map));
+  }, [ready, hasP, hasD, hasV, pLat, pLng, dLat, dLng, vLat, vLng, driver?.vehicle, nearbyDrivers]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -166,7 +180,7 @@ export default function LiveMap({ role = 'rider', pickup, drop, driver, routeCoo
   const refit = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
-    const padding = { top: 64 + topInset, bottom: 44 + bottomInset, left: 40, right: 40 };
+    const padding = { top: 88 + topInset, bottom: 44 + bottomInset, left: 40, right: 40 };
     const pts = [...routeRef.current];
     if (hasP) pts.push(new Array(pLng, pLat));
     if (hasD) pts.push(new Array(dLng, dLat));
