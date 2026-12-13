@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const DEFAULT_PICKUP = {
   lat: 21.7565,
@@ -146,4 +146,38 @@ export function useSavedPlaces() {
   }, []);
 
   return { saved, toggle };
+}
+
+export function useVoice(onText) {
+  const [listening, setListening] = useState(false);
+  const recRef = useRef(null);
+  const supported = typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+
+  const toggle = useCallback(() => {
+    if (!supported) return;
+    if (listening) {
+      try { recRef.current?.stop(); } catch {}
+      setListening(false);
+      return;
+    }
+    try {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const rec = new SR();
+      rec.lang = 'en-IN';
+      rec.interimResults = false;
+      rec.onresult = (e) => {
+        const txt = e?.results?.[0]?.[0]?.transcript || '';
+        if (txt && onText) onText(txt);
+      };
+      rec.onend = () => setListening(false);
+      rec.onerror = () => setListening(false);
+      recRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      setListening(false);
+    }
+  }, [listening, onText, supported]);
+
+  return { listening, supported, toggle };
 }
