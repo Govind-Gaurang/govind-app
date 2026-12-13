@@ -8,42 +8,50 @@ export default function BookApnaGovindPage() {
   const [modalApp, setModalApp] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [date, setDate] = useState('2026-12-07');
+  const [date, setDate] = useState(() => new Date(Date.now() + 86400000).toISOString().slice(0, 10));
   const [pax, setPax] = useState('1');
   const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(false);
   const [tickets, setTickets] = useState([]);
 
   useEffect(() => {
     try { setTickets(JSON.parse(localStorage.getItem('govind_booked_tickets') || '[]')); } catch {}
     searchNow('FLIGHT');
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function searchNow(m) {
     const activeMode = m || mode;
-    const res = await (await fetch('/api/book', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'search', mode: activeMode, from: from || 'Mumbai (BOM)', to: to || 'Ahmedabad (AMD)', date, pax })
-    })).json();
-    if (res.ok) setResults(res.results);
+    setLoading(true);
+    try {
+      const res = await (await fetch('/api/book', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'search', mode: activeMode, from: from || 'Mumbai (BOM)', to: to || 'Ahmedabad (AMD)', date, pax })
+      })).json();
+      if (res.ok) setResults(res.results || []);
+    } finally {
+      setLoading(false);
+    }
   }
 
   function openPartnerCheckout(item) {
     const refId = 'APNA-' + Date.now().toString().slice(-6);
-    const rec = { pnr: refId, title: item.title, route: item.route, date: item.date, total: item.total };
-    const next = [rec, ...tickets];
+    const rec = { pnr: refId, title: item.title, route: item.route, date: item.date, total: item.total || 'Live' };
+    const next = [rec, ...tickets].slice(0, 10);
     setTickets(next);
-    localStorage.setItem('govind_booked_tickets', JSON.stringify(next));
-    const targetUrl = item.bookUrl || ('https://aviasales.com');
+    try { localStorage.setItem('govind_booked_tickets', JSON.stringify(next)); } catch {}
+    const targetUrl = item.bookUrl || ('https:' + 'https://aviasales.com');
     window.open(targetUrl, '_blank');
   }
 
   function addToPhoneHome() {
-    const pinned = JSON.parse(localStorage.getItem('govind_pinned_apps') || '[]');
-    if (!pinned.includes('book_apna_govind')) {
-      pinned.push('book_apna_govind');
-      localStorage.setItem('govind_pinned_apps', JSON.stringify(pinned));
-    }
+    try {
+      const pinned = JSON.parse(localStorage.getItem('govind_pinned_apps') || '[]');
+      if (!pinned.includes('book_apna_govind')) {
+        pinned.push('book_apna_govind');
+        localStorage.setItem('govind_pinned_apps', JSON.stringify(pinned));
+      }
+    } catch {}
     alert('📲 "Book Apna Govind" pinned! Tap Chrome Menu (⋮) → "Add to Home screen".');
   }
 
@@ -55,7 +63,7 @@ export default function BookApnaGovindPage() {
     <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#F8FAFC', color: '#0F172A', fontFamily: 'sans-serif', paddingBottom: 25 }}>
       <div style={{ background: 'linear-gradient(135deg,#0F172A,#1E3A8A)', color: '#fff', padding: '11px 12px 14px', borderBottomLeftRadius: 18, borderBottomRightRadius: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <a href="/" style={{ fontSize: 11.5, fontWeight: 'bold', color: '#FACC15', textDecoration: 'none' }}>← Back to Govind</a>
+          <a href="/rider" style={{ fontSize: 11.5, fontWeight: 'bold', color: '#FACC15', textDecoration: 'none' }}>← Back to Govind</a>
           <button onClick={addToPhoneHome} style={{ background: '#FACC15', color: '#111', padding: '4px 10px', borderRadius: 12, fontSize: 10.5, fontWeight: 'bold', border: 'none' }}>➕ Add to Home Screen</button>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
@@ -78,15 +86,17 @@ export default function BookApnaGovindPage() {
             <input type="number" min="1" max="9" placeholder="Guests" value={pax} onChange={(e) => setPax(e.target.value)} style={inp} />
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: mode === 'FLIGHT' ? '1fr' : '2fr 1fr', gap: 6 }}>
-            <button onClick={() => searchNow(mode)} style={{ padding: 10, background: '#111', color: '#FACC15', border: 'none', borderRadius: 9, fontWeight: 'bold' }}>🔍 Search Live {mode} →</button>
+            <button onClick={() => searchNow(mode)} style={{ padding: 10, background: '#111', color: '#FACC15', border: 'none', borderRadius: 9, fontWeight: 'bold' }}>{loading ? 'Searching Live…' : `🔍 Search Live ${mode} →`}</button>
             {mode !== 'FLIGHT' && <button onClick={() => setModalApp(mode)} style={{ padding: 10, background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #93C5FD', borderRadius: 9, fontWeight: 'bold', fontSize: 11 }}>🪑 Seat / Room Map</button>}
           </div>
         </div>
 
         {results.map((r) => (
-          <div key={r.id} style={{ background: '#fff', borderRadius: 11, padding: 10, marginBottom: 7, border: '1px solid #CBD5E1', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div key={r.id} style={{ background: '#fff', borderRadius: 11, padding: 10, marginBottom: 7, border: '1px solid #CBD5E1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <div><b style={{ fontSize: 12.5 }}>{r.title}</b><br /><small style={{ color: '#475569', fontSize: 10.5 }}>{r.route} • {r.time}</small></div>
-            <button onClick={() => openPartnerCheckout(r)} style={{ padding: '7px 10px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 11.5 }}>₹{r.total} Book →</button>
+            <button onClick={() => openPartnerCheckout(r)} style={{ padding: '8px 11px', background: '#16A34A', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 11.5, whiteSpace: 'nowrap' }}>
+              {r.total ? `₹${r.total.toLocaleString('en-IN')} Book →` : r.cta || 'Check Live →'}
+            </button>
           </div>
         ))}
 
