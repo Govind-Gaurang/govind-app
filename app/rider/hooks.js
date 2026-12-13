@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+
+const DEFAULT_PICKUP = {
+  lat: 21.7565,
+  lon: 72.1445,
+  lng: 72.1445,
+  label: 'Sardar Nagar, Bhavnagar (Tap GPS to update)'
+};
 
 export function useCustomer() {
   const [id, setId] = useState('');
@@ -15,6 +22,35 @@ export function useCustomer() {
     } catch {}
   }, []);
   return id;
+}
+
+export function usePickup() {
+  const [pickup, setPickup] = useState(DEFAULT_PICKUP);
+
+  const locate = useCallback(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        let label = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+        try {
+          const r = await fetch(`/api/geo/reverse?lat=${lat}&lon=${lon}`, { cache: 'no-store' });
+          const d = await r.json();
+          if (d?.label) label = d.label;
+        } catch {}
+        setPickup({ lat, lon, lng: lon, label });
+      },
+      () => {},
+      { enableHighAccuracy: true, timeout: 7000 }
+    );
+  }, []);
+
+  useEffect(() => {
+    locate();
+  }, [locate]);
+
+  return { pickup, setPickup, locate };
 }
 
 export function usePlaceSearch(q, bias) {
