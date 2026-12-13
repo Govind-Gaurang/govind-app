@@ -1,3 +1,6 @@
+import { BUS_OPERATORS, REDBUS_IDS, AGODA_CITY_IDS } from '../../../lib/travel/data';
+import { abhiCities, redbusIds } from '../../../lib/travel/bus';
+
 export const dynamic = 'force-dynamic';
 
 const SCHEME = 'https:' + '//';
@@ -6,6 +9,11 @@ const CUELINKS_CID = process.env.CUELINKS_CID || '340629';
 const PRICES_API = SCHEME + 'api.' + 'travelpayouts.com' + '/aviasales/v3/prices_for_dates';
 const AVIASALES = SCHEME + 'www.' + 'aviasales.com';
 const CUELINKS = SCHEME + 'linksredirect.' + 'com';
+const ABHIBUS = SCHEME + 'www.' + 'abhibus.com';
+const REDBUS = SCHEME + 'www.' + 'redbus.in';
+const BOOKING = SCHEME + 'www.' + 'booking.com';
+const AGODA = SCHEME + 'www.' + 'agoda.com';
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const hits = new Map();
 
 const AIRLINES = { '6E': 'IndiGo', AI: 'Air India', IX: 'Air India Express', SG: 'SpiceJet', QP: 'Akasa Air', UK: 'Vistara', EK: 'Emirates', BA: 'British Airways', EY: 'Etihad', QR: 'Qatar Airways', SQ: 'Singapore Airlines' };
@@ -37,6 +45,11 @@ function daysBetween(a, b) {
 
 const cleanPlace = (s) => String(s || '').replace(/[^\p{L}\p{N}\s.\-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
 const slug = (s) => cleanPlace(s).toLowerCase().replace(/\s+/g, '-');
+const ddmmyyyy = (iso) => iso.split('-').reverse().join('-');
+const ddMonyyyy = (iso) => {
+  const [y, m, d] = iso.split('-');
+  return `${d}-${MONTHS[Number(m) - 1]}-${y}`;
+};
 
 function cuelinks(target) {
   const u = new URL(CUELINKS);
@@ -126,30 +139,51 @@ async function flights(b) {
   }
   return reply({ ...base, status: 'ok', offers, message: `${offers.length} fares found from recent searches. Final price and seats are confirmed on Aviasales.` });
 }
+async function verifiedCity(p) {
+  const id = String(p?.id ?? p?.abhiId ?? '');
+  const city = cleanPlace(p?.city);
+  if (!/^\d{1,7}$/.test(id) || city.length < 2) return null;
+  const rows = await abhiCities(city).catch(() => []);
+  return rows.find((r) => r.id === id) || null;
+}
 
-function bus(b) {
-  const from = cleanPlace(b.from);
-  const to = cleanPlace(b.to);
+async function bus(b) {
   const date = String(b.date || '');
-  if (from.length < 2 || to.length < 2) return reply({ error: 'Choose both places.' }, 422);
-  if (slug(from) === slug(to)) return reply({ error: 'From and To must be different.' }, 422);
   if (!validDate(date) || date < todayIST()) return reply({ error: 'Choose a valid date.' }, 422);
+  const [from, to] = await Promise.all([verifiedCity(b.from), verifiedCity(b.to)]);
+  if (!from || !to) return reply({ error: 'Choose both places from the list.' }, 422);
+  if (from.id === to.id) return reply({ error: 'From and To must be different.' }, 422);
 
-  const [y, m, d] = date.split('-');
-  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m) - 1];
-  const redbus = new URL(`/bus-tickets/${slug(from)}-to-${slug(to)}`, SCHEME + 'www.' + 'redbus.in');
-  redbus.searchParams.set('fromCityName', from);
-  redbus.searchParams.set('toCityName', to);
-  redbus.searchParams.set('onward', `${d}-${mon}-${y}`);
-  const abhibus = new URL('/', SCHEME + 'www.' + 'abhibus.com');
+  const abhi = new URL(`/bus_search/${encodeURIComponent(from.city)}/${from.id}/${encodeURIComponent(to.city)}/${to.id}/${ddmmyyyy(date)}/O`, ABHIBUS);
 
+  const fs = slug(from.city);
+  const ts = slug(to.city);
+  const ids = REDBUS_IDS[fs] && REDBUS_IDS[ts] ? { fromId: REDBUS_IDS[fs], toId: REDBUS_IDS[ts] } : await redbusIds(fs, ts);
+  const red = new URL(`/bus-tickets/${fs}-to-${ts}`, REDBUS);
+  if (ids) {
+    red.searchParams.set('fromCityId', ids.fromId);
+    red.searchParams.set('toCityId', ids.toId);
+  }
+  red.searchParams.set('fromCityName', from.city);
+  red.searchParams.set('toCityName', to.city);
+  red.searchParams.set('onward', ddMonyyyy(date));
+  red.searchParams.set('srcCountry', 'IND');
+  red.searchParams.set('destCountry', 'India');
+
+  const operators = BUS_OPERATORS.map((o) => ({ key: o.key, name: o.name, url: o.affiliate ? cuelinks(o.url) : o.url }));
   return reply({
-    mode: 'BUS', from, to, date,
+    mode: 'BUS',
+    from: from.city,
+    to: to.city,
+    date,
     links: [
-      { label: 'Search on RedBus', url: cuelinks(redbus.toString()) },
-      { label: 'Search on AbhiBus', url: cuelinks(abhibus.toString()) }
+      { label: 'Search buses on AbhiBus', url: cuelinks(abhi.toString()), prefilled: true },
+      { label: 'Search buses on RedBus', url: cuelinks(red.toString()), prefilled: !!ids }
     ],
-    note: 'The operator site opens in a new tab. The date is passed to RedBus; on AbhiBus pick the route and date again.'
+    operators,
+    note: ids
+      ? 'AbhiBus and RedBus open with the route and date filled in. Operator buttons open the operator\'s own site, where you pick the route and date again.'
+      : 'AbhiBus opens with the route and date filled in. RedBus opens the route page; check the date there. Operator buttons open the operator\'s own site.'
   });
 }
 
@@ -157,24 +191,40 @@ function hotel(b) {
   const city = cleanPlace(b.city);
   const checkIn = String(b.checkIn || '');
   const checkOut = String(b.checkOut || '');
-  const guests = Math.min(9, Math.max(1, Math.floor(Number(b.guests) || 1)));
+  const adults = Math.min(12, Math.max(1, Math.floor(Number(b.guests) || 1)));
+  const rooms = Math.min(5, Math.max(1, Math.floor(Number(b.rooms) || 1)));
   if (city.length < 2) return reply({ error: 'Choose a city.' }, 422);
   if (!validDate(checkIn) || !validDate(checkOut)) return reply({ error: 'Choose valid dates.' }, 422);
   if (checkIn < todayIST()) return reply({ error: 'Check-in date is in the past.' }, 422);
   const nights = daysBetween(checkIn, checkOut);
   if (nights < 1 || nights > 30) return reply({ error: 'Check-out must be 1 to 30 nights after check-in.' }, 422);
+  if (adults < rooms) return reply({ error: 'Rooms cannot be more than guests.' }, 422);
 
-  const target = new URL('/searchresults.html', SCHEME + 'www.' + 'booking.com');
-  target.searchParams.set('ss', city);
-  target.searchParams.set('checkin', checkIn);
-  target.searchParams.set('checkout', checkOut);
-  target.searchParams.set('group_adults', String(guests));
-  target.searchParams.set('no_rooms', '1');
-  target.searchParams.set('selected_currency', 'INR');
+  const booking = new URL('/searchresults.html', BOOKING);
+  booking.searchParams.set('ss', city);
+  booking.searchParams.set('checkin', checkIn);
+  booking.searchParams.set('checkout', checkOut);
+  booking.searchParams.set('group_adults', String(adults));
+  booking.searchParams.set('group_children', '0');
+  booking.searchParams.set('no_rooms', String(rooms));
+  booking.searchParams.set('selected_currency', 'INR');
 
   const template = process.env.HOTEL_REDIRECT_TEMPLATE;
-  const url = template && template.includes('{url}') ? template.replace('{url}', encodeURIComponent(target.toString())) : cuelinks(target.toString());
-  return reply({ mode: 'HOTEL', city, checkIn, checkOut, guests, nights, links: [{ label: 'See hotels in ' + city, url }], note: 'Hotels open on Booking.com in a new tab.' });
+  const bookingLink = template && template.includes('{url}') ? template.replace('{url}', encodeURIComponent(booking.toString())) : cuelinks(booking.toString());
+  const links = [{ label: 'See hotels on Booking.com', url: bookingLink }];
+
+  const agodaId = AGODA_CITY_IDS[city.toLowerCase()];
+  if (agodaId && /^\d{1,8}$/.test(String(agodaId))) {
+    const agoda = new URL('/search', AGODA);
+    agoda.searchParams.set('city', String(agodaId));
+    agoda.searchParams.set('checkIn', checkIn);
+    agoda.searchParams.set('los', String(nights));
+    agoda.searchParams.set('rooms', String(rooms));
+    agoda.searchParams.set('adults', String(adults));
+    agoda.searchParams.set('currencyCode', 'INR');
+    links.push({ label: 'See hotels on Agoda', url: cuelinks(agoda.toString()) });
+  }
+  return reply({ mode: 'HOTEL', city, checkIn, checkOut, guests: adults, rooms, nights, links, note: 'Live room prices for your dates are shown on the hotel site in rupees. Prices and availability can change until you book.' });
 }
 
 export async function POST(request) {
