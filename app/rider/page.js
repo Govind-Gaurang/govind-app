@@ -177,12 +177,12 @@ export default function RiderGovindPage() {
   const mapDriver = step === 'ride' && ride?.driver && Number.isFinite(ride.driver.lat) ? { lat: ride.driver.lat, lng: ride.driver.lon ?? ride.driver.lng } : null;
   const inset = step === 'fare' ? Math.round(vh * 0.48) : step === 'ride' ? Math.round(vh * 0.42) : 0;
   const topButtons = (
-    <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 10, display: 'flex', gap: 8 }}>
-      <button type="button" onClick={() => setHelpOpen(true)} style={{ padding: '9px 14px', borderRadius: 999, border: 0, background: '#fff', fontWeight: 800, fontSize: 12, boxShadow: '0 2px 8px rgba(0,0,0,.25)' }}>Support</button>
-      <a href="tel:112" style={{ padding: '9px 14px', borderRadius: 999, background: '#DC2626', color: '#fff', fontWeight: 800, fontSize: 12, textDecoration: 'none' }}>SOS 112</a>
+    <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 10, display: 'flex', gap: 6 }}>
+      <button type="button" onClick={() => setHelpOpen(true)} style={{ padding: '7px 12px', borderRadius: 999, border: 0, background: '#fff', fontWeight: 800, fontSize: 11, boxShadow: '0 2px 8px rgba(0,0,0,.25)' }}>Support</button>
+      <a href="tel:112" style={{ padding: '7px 12px', borderRadius: 999, background: '#DC2626', color: '#fff', fontWeight: 800, fontSize: 11, textDecoration: 'none' }}>SOS 112</a>
     </div>
   );
-  const backBtn = (to) => <button type="button" aria-label="Back" onClick={() => setStep(to)} style={{ ...roundBtn, position: 'absolute', top: 10, left: 10, zIndex: 10 }}>←</button>;
+  const backBtn = (to) => <button type="button" aria-label="Back" onClick={() => setStep(to)} style={{ ...roundBtn, width: 34, height: 34, fontSize: 16, position: 'absolute', top: 10, left: 10, zIndex: 10 }}>←</button>;
 
   const showHeader = step === 'home' || tab === 'parcel' || tab === 'truck' || tab === 'profile';
 
@@ -227,14 +227,14 @@ export default function RiderGovindPage() {
 
           {step === 'fare' && (
             <>
-              <div style={{ position: 'absolute', top: 58, left: 12, right: 12, zIndex: 10, display: 'flex', flexDirection: 'column', gap: 6, pointerEvents: 'none' }}>
-                <div style={{ background: '#fff', borderRadius: 12, padding: '8px 12px', boxShadow: '0 3px 12px rgba(0,0,0,.18)', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
-                  <span style={{ width: 9, height: 9, borderRadius: 99, background: '#16A34A', flexShrink: 0 }} />
-                  <b style={{ color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pickup.text || PICKUP_MSG[pickup.state]}</b>
+              <div style={{ position: 'absolute', top: 48, left: 10, right: 10, zIndex: 10, display: 'flex', flexDirection: 'column', gap: 4, pointerEvents: 'none' }}>
+                <div style={{ background: 'rgba(255,255,255,0.95)', borderRadius: 8, padding: '5px 9px', boxShadow: '0 2px 6px rgba(0,0,0,.12)', display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5 }}>
+                  <span style={{ width: 7, height: 7, borderRadius: 99, background: '#16A34A', flexShrink: 0 }} />
+                  <span style={{ color: '#0F172A', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pickup.text || PICKUP_MSG[pickup.state]}</span>
                 </div>
-                <div style={{ background: '#fff', borderRadius: 12, padding: '8px 12px', boxShadow: '0 3px 12px rgba(0,0,0,.18)', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
-                  <span style={{ width: 9, height: 9, borderRadius: 99, background: '#DC2626', flexShrink: 0 }} />
-                  <b style={{ color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{dropText}</b>
+                <div style={{ background: 'rgba(255,255,255,0.95)', borderRadius: 8, padding: '5px 9px', boxShadow: '0 2px 6px rgba(0,0,0,.12)', display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5 }}>
+                  <span style={{ width: 7, height: 7, borderRadius: 99, background: '#DC2626', flexShrink: 0 }} />
+                  <span style={{ color: '#0F172A', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{dropText}</span>
                 </div>
               </div>
               <div style={sheet}>
