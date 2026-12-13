@@ -11,30 +11,30 @@ const fmtDate = (d) => new Intl.DateTimeFormat('en-IN', { day: '2-digit', month:
 const DASH_TXT = {
   gu: {
     congrats: '🎫 અભિનંદન!',
-    dayTicket: (dt) => `આજની તારીખ (${dt}) રાત્રે 12:00 વાગ્યા સુધી તમારી 0% કમિશન સેવા શરૂ થઈ ગઈ છે!`,
-    monthTicket: '30 દિવસ સુધી તમારી 0% કમિશન સેવા શરૂ થઈ ગઈ છે!',
-    walletTicket: (amt) => `₹${amt} તમારા વૉલેટમાં જમા થઈ ગયા છે (7% કમિશન).`,
-    topupHint: 'વૉલેટમાં ₹100 જમા કરાવો — દરેક રાઇડ પૂરી થતા 7% કમિશન ઑટોમેટિક આમાંથી કપાતું જશે, અને ગ્રાહક પાસેથી મળતા પૂરા પૈસા તમારા!',
-    dayHint: (dt) => `આજની તારીખ (${dt}) રાત્રે 12:00 વાગ્યા સુધી 0% કમિશન સેવા.`,
-    monthHint: 'આજથી 30 દિવસ સુધી 0% કમિશન સેવા.'
+    shiftTicket: 'તમારો Part-Time Shift SaaS Platform Access પાસ શરૂ થઈ ગયો છે (0% રાઇડ કમિશન)!',
+    dayTicket: (dt) => `આજની તારીખ (${dt}) રાત્રે 12:00 વાગ્યા સુધી તમારો SaaS Platform Access પાસ શરૂ થઈ ગઈ છે (0% કમિશન)!`,
+    monthTicket: '30 દિવસ સુધી તમારો SaaS Platform Access પાસ શરૂ થઈ ગયો છે (0% કમિશન)!',
+    shiftHint: 'પાર્ટ-ટાઇમ શિફ્ટ (8–12, 12–4, 4–7, 7–11) માટે SaaS Platform Access રિચાર્જ — 0% રાઇડ કમિશન, ગ્રાહક પાસેથી મળતા પૂરા પૈસા તમારા!',
+    dayHint: (dt) => `આજની તારીખ (${dt}) રાત્રે 12:00 વાગ્યા સુધી SaaS Platform Access રિચાર્જ (0% કમિશન).`,
+    monthHint: 'આજથી 30 દિવસ સુધી SaaS Platform Access રિચાર્જ (0% કમિશન).'
   },
   hi: {
     congrats: '🎫 बधाई हो!',
-    dayTicket: (dt) => `आज की तारीख (${dt}) रात 12:00 बजे तक आपकी 0% कमीशन सेवा शुरू हो गई है!`,
-    monthTicket: '30 दिनों तक आपकी 0% कमीशन सेवा शुरू हो गई है!',
-    walletTicket: (amt) => `₹${amt} आपके वॉलेट में जमा हो गए हैं (7% कमीशन)।`,
-    topupHint: 'वॉलेट में ₹100 जमा करें — हर राइड पूरी होने पर 7% कमीशन अपने आप कटता जाएगा, और ग्राहक से मिलने वाले पूरे पैसे आपके!',
-    dayHint: (dt) => `आज की तारीख (${dt}) रात 12:00 बजे तक 0% कमीशन सेवा।`,
-    monthHint: 'आज से 30 दिनों तक 0% कमीशन सेवा।'
+    shiftTicket: 'आपका Part-Time Shift SaaS Platform Access पास शुरू हो गया है (0% राइड कमीशन)!',
+    dayTicket: (dt) => `आज की तारीख (${dt}) रात 12:00 बजे तक आपका SaaS Platform Access पास शुरू हो गया है (0% कमीशन)!`,
+    monthTicket: '30 दिनों तक आपका SaaS Platform Access पास शुरू हो गया है (0% कमीशन)!',
+    shiftHint: 'पार्ट-टाइम शिफ्ट (8–12, 12–4, 4–7, 7–11) के लिए SaaS Platform Access रिचार्ज — 0% राइड कमीशन, ग्राहक से मिलने वाले पूरे पैसे आपके!',
+    dayHint: (dt) => `आज की तारीख (${dt}) रात 12:00 बजे तक SaaS Platform Access रिचार्ज (0% कमीशन)।`,
+    monthHint: 'आज से 30 दिनों तक SaaS Platform Access रिचार्ज (0% कमीशन)।'
   },
   en: {
     congrats: '🎫 Congratulations!',
-    dayTicket: (dt) => `Your 0% Commission Pass is active until 12:00 Midnight today (${dt})!`,
-    monthTicket: 'Your 0% Commission Pass is active for 30 days!',
-    walletTicket: (amt) => `₹${amt} added to your wallet (7% commission mode).`,
-    topupHint: 'Add ₹100 to Wallet — 7% commission is auto-deducted after each ride, and 100% of customer fare stays with you!',
-    dayHint: (dt) => `0% Commission Pass valid until 12:00 Midnight today (${dt}).`,
-    monthHint: '0% Commission Pass valid for 30 days from today.'
+    shiftTicket: 'Your Part-Time Shift SaaS Platform Access Pass is active (0% Ride Commission)!',
+    dayTicket: (dt) => `Your Full Day SaaS Platform Access Pass is active until 12:00 Midnight today (${dt})!`,
+    monthTicket: 'Your 30-Day SaaS Platform Access Pass is active (0% Ride Commission)!',
+    shiftHint: 'Part-Time Shift (8–12, 12–4, 4–7, 7–11) SaaS Platform Software Recharge — 0% Ride Commission, 100% of customer fare stays with you!',
+    dayHint: (dt) => `Full Day SaaS Platform Software Recharge valid until 12:00 Midnight today (${dt}) — 0% Ride Commission.`,
+    monthHint: '30-Day SaaS Platform Software Recharge valid for 30 days — 0% Ride Commission.'
   }
 };
 
@@ -50,7 +50,7 @@ function CaptainQr({ upi, name, amount }) {
 export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }) {
   const [tab, setTab] = useState('home');
   const [planData, setPlanData] = useState(null);
-  const [selectedKind, setSelectedKind] = useState('topup');
+  const [selectedKind, setSelectedKind] = useState('shift');
   const [ticket, setTicket] = useState(null);
   const [active, setActive] = useState(null);
   const [offers, setOffers] = useState([]);
@@ -107,8 +107,8 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
           key: o.keyId,
           amount: o.amount,
           currency: 'INR',
-          name: 'Govind Captain',
-          description: `${kind.toUpperCase()} (Incl. 2.4% Gateway Fee)`,
+          name: 'Govind Captain SaaS',
+          description: `${kind.toUpperCase()} Platform Access Recharge`,
           order_id: o.orderId,
           handler: async (resp) => {
             const v = await capApi('/api/partner/wallet/verify', { method: 'POST', body: JSON.stringify(resp) });
@@ -122,7 +122,6 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
       }
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
-
   async function rideAction(action, rideId, extra = {}) {
     setBusy(true); setErr('');
     try {
@@ -131,15 +130,17 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
       if (action === 'complete') { setShowQr(false); setPinInput(''); await onRefresh(); }
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
+
   const veh = driver?.vehicle_type || 'bike';
   const fallbackPlans = [
+    { kind: 'shift', baseInr: veh === 'cab' ? 39 : veh === 'auto' ? 22 : 15, feeInr: veh === 'cab' ? 0.94 : veh === 'auto' ? 0.53 : 0.36, totalInr: veh === 'cab' ? 39.94 : veh === 'auto' ? 22.53 : 15.36, locked: false },
     { kind: 'day', baseInr: veh === 'cab' ? 69 : veh === 'auto' ? 39 : 25, feeInr: veh === 'cab' ? 1.66 : veh === 'auto' ? 0.94 : 0.60, totalInr: veh === 'cab' ? 70.66 : veh === 'auto' ? 39.94 : 25.60, locked: false },
-    { kind: 'month', baseInr: veh === 'cab' ? 1199 : veh === 'auto' ? 799 : 499, feeInr: veh === 'cab' ? 28.78 : veh === 'auto' ? 19.18 : 11.98, totalInr: veh === 'cab' ? 1227.78 : veh === 'auto' ? 818.18 : 510.98, locked: false },
-    { kind: 'topup', baseInr: 100, feeInr: 2.40, totalInr: 102.40, locked: false }
+    { kind: 'month', baseInr: veh === 'cab' ? 1199 : veh === 'auto' ? 799 : 499, feeInr: veh === 'cab' ? 28.78 : veh === 'auto' ? 19.18 : 11.98, totalInr: veh === 'cab' ? 1227.78 : veh === 'auto' ? 818.18 : 510.98, locked: false }
   ];
-  const plans = planData?.plans || fallbackPlans;
+  const plans = (planData?.plans || fallbackPlans).filter((p) => p.kind !== 'topup');
   const currentPass = planData?.current || null;
-  const chosen = plans.find((p) => p.kind === selectedKind) || plans[2];
+  const shiftInfo = planData?.shift || { label: '8 AM–12 PM, 12–4, 4–7, 7–11 PM' };
+  const chosen = plans.find((p) => p.kind === selectedKind && !p.locked) || plans.find((p) => !p.locked) || plans[0];
   const walletInr = planData?.walletInr ?? Math.round((Number(driver?.wallet_paise) || 0) / 100);
   const activeFare = active ? Math.round((Number(active.fare_paise) + Number(active.tip_paise || 0)) / 100) : 0;
   const activeTip = active ? Math.round(Number(active.tip_paise || 0) / 100) : 0;
@@ -153,7 +154,7 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
 
       <div style={{ ...box, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px' }}>
         <div>
-          <small style={{ color: '#64748B', fontWeight: 700 }}>Today&apos;s Earnings</small>
+          <small style={{ color: '#64748B', fontWeight: 700 }}>Bonus &amp; Credits</small>
           <div style={{ fontSize: 20, fontWeight: 900, color: '#0F172A' }}>₹{walletInr}</div>
         </div>
         <button type="button" disabled={busy} onClick={toggleOnline} style={{ padding: '10px 18px', borderRadius: 999, border: '2px solid ' + (driver.online ? '#16A34A' : '#CBD5E1'), background: driver.online ? '#16A34A' : '#F1F5F9', color: driver.online ? '#fff' : '#475569', fontWeight: 900, fontSize: 13, cursor: 'pointer' }}>
@@ -165,16 +166,15 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
         <div style={{ ...box, border: '2px solid #16A34A', background: '#F0FDF4' }}>
           <b style={{ fontSize: 16, color: '#15803D' }}>{L.congrats}</b>
           <p style={{ fontSize: 13, margin: '6px 0', color: '#0F172A' }}>
-            {ticket.result === 'pass_day'
+            {ticket.result === 'pass_shift'
+              ? L.shiftTicket
+              : ticket.result === 'pass_day'
               ? L.dayTicket(fmtDate(new Date()))
-              : ticket.result === 'pass_month'
-              ? L.monthTicket
-              : L.walletTicket(Math.round(Number(ticket.base_paise) / 100))}
+              : L.monthTicket}
           </p>
           <button type="button" onClick={() => setTicket(null)} style={{ ...btn('#16A34A', '#fff'), padding: 8, fontSize: 12 }}>OK</button>
         </div>
       )}
-
       {tab === 'home' && (
         <>
           {active ? (
@@ -186,7 +186,7 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
               {['accepted', 'arrived'].includes(active.status) && (
                 <div style={{ marginTop: 10 }}>
                   <input value={pinInput} onChange={(e) => setPinInput(e.target.value)} placeholder="Ask Customer 4-Digit PIN" inputMode="numeric" maxLength={4} style={{ width: '100%', boxSizing: 'border-box', padding: 12, borderRadius: 10, border: '1.5px solid #0F172A', fontSize: 18, fontWeight: 800, textAlign: 'center', letterSpacing: 6 }} />
-                  <button type="button" disabled={busy} onClick={() => rideAction('start', active.id, { pin: pinInput })} style={btn('#16A34A', '#fff')}>Verify PIN & Start Ride</button>
+                  <button type="button" disabled={busy} onClick={() => rideAction('start', active.id, { pin: pinInput })} style={btn('#16A34A', '#fff')}>Verify PIN &amp; Start Ride</button>
                 </div>
               )}
               {active.status === 'started' && (
@@ -211,7 +211,7 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
                     <span style={{ background: '#F1F5F9', padding: '4px 10px', borderRadius: 99, fontSize: 12, fontWeight: 800 }}>🏍️ {veh.toUpperCase()}</span>
                     {tipAmt > 0 && <span style={{ background: '#16A34A', color: '#fff', padding: '3px 8px', borderRadius: 99, fontSize: 11, fontWeight: 800 }}>🎁 +₹{tipAmt} Tip</span>}
                   </div>
-                  <div style={{ fontSize: 28, fontWeight: 900, margin: '6px 0' }}>₹{earn} <small style={{ fontSize: 14, color: '#64748B', fontWeight: 600 }}>(Cash / UPI)</small></div>
+                  <div style={{ fontSize: 28, fontWeight: 900, margin: '6px 0' }}>₹{earn} <small style={{ fontSize: 14, color: '#64748B', fontWeight: 600 }}>(100% Direct Cash / UPI)</small></div>
                   <div style={{ fontSize: 13.5, margin: '6px 0', lineHeight: 1.4 }}>
                     <div><b>● {pickKm}</b> — <span style={{ color: '#475569' }}>{o.pickup_text}</span></div>
                     <div style={{ marginTop: 6 }}><b>▼ {o.km} km</b> — <span style={{ color: '#475569' }}>{o.drop_text}</span></div>
@@ -225,7 +225,7 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
             })
           )}
           <div style={{ position: 'relative', marginBottom: 12 }}>
-            <LiveMap pickup={{ lat: gps.lat || 21.7565, lon: gps.lon || 72.1445 }} drop={active ? { lat: active.drop_lat, lon: active.drop_lon } : null} driver={driver.online ? { lat: gps.lat || 21.7565, lon: gps.lon || 72.1445 } : null} />
+            <LiveMap role="captain" pickup={{ lat: gps.lat || 21.7565, lon: gps.lon || 72.1445 }} drop={active ? { lat: active.drop_lat, lon: active.drop_lon } : null} driver={driver.online ? { lat: gps.lat || 21.7565, lon: gps.lon || 72.1445 } : null} />
             <button type="button" onClick={() => setGoToOpen((v) => !v)} style={{ position: 'absolute', bottom: 12, left: '50%', transform: 'translateX(-50%)', zIndex: 10, padding: '9px 18px', borderRadius: 999, border: 0, background: goToActive ? '#16A34A' : '#1D4ED8', color: '#fff', fontWeight: 800, fontSize: 13, boxShadow: '0 4px 12px rgba(0,0,0,0.25)' }}>
               📍 {goToActive ? `Go to: ${goToArea}` : 'Go to Area'}
             </button>
@@ -245,12 +245,16 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
 
       {tab === 'money' && (
         <div style={box}>
-          <b>Active Plan: {currentPass ? `0% ${currentPass.kind.toUpperCase()} Pass` : '7% Commission Wallet'}</b>
+          <b>SaaS Platform Access Recharge (0% Ride Commission)</b>
+          <div style={{ fontSize: 12.5, color: currentPass ? '#15803D' : '#64748B', fontWeight: 700, marginTop: 4 }}>
+            {currentPass ? `✅ Active ${currentPass.kind.toUpperCase()} Platform Pass` : 'Select a Software Access Recharge below to go ON DUTY:'}
+          </div>
+          <div style={{ fontSize: 11.5, color: '#475569', marginTop: 4 }}>⏰ Part-Time Shifts: <b>{shiftInfo.label}</b></div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginTop: 10 }}>
             {plans.map((p) => {
-              const label = p.kind === 'day' ? `₹${p.baseInr} / Day` : p.kind === 'month' ? `₹${p.baseInr} / Mo` : '+₹100';
-              const sub = p.kind === 'topup' ? '7% Wallet' : '0% Pass';
-              const isSel = selectedKind === p.kind && !p.locked;
+              const label = p.kind === 'shift' ? `₹${p.baseInr} / Shift` : p.kind === 'day' ? `₹${p.baseInr} / Day` : `₹${p.baseInr} / Mo`;
+              const sub = p.kind === 'shift' ? 'Part-Time' : p.kind === 'day' ? 'Full Day' : '30 Days';
+              const isSel = chosen?.kind === p.kind && !p.locked;
               return (
                 <button key={p.kind} type="button" disabled={p.locked || busy} onClick={() => setSelectedKind(p.kind)} style={{ padding: 10, borderRadius: 10, border: isSel ? '2px solid #0F172A' : '1.5px solid #CBD5E1', background: p.locked ? '#F1F5F9' : isSel ? '#FEFCE8' : '#fff', opacity: p.locked ? 0.45 : 1, fontWeight: 800, fontSize: 12 }}>
                   {p.locked ? '🔒 ' : ''}{label}<br /><small>{sub}</small>
@@ -262,10 +266,10 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
           {chosen && !chosen.locked && (
             <div style={{ marginTop: 10, padding: 10, borderRadius: 10, background: '#F8FAFC', border: '1px solid #E2E8F0', fontSize: 12.5 }}>
               <p style={{ margin: '0 0 6px', color: '#334155' }}>
-                {chosen.kind === 'topup' ? L.topupHint : chosen.kind === 'day' ? L.dayHint(fmtDate(new Date())) : L.monthHint}
+                {chosen.kind === 'shift' ? L.shiftHint : chosen.kind === 'day' ? L.dayHint(fmtDate(new Date())) : L.monthHint}
               </p>
-              <div style={{ color: '#64748B', fontSize: 11.5 }}>Plan: ₹{chosen.baseInr} + Gateway Fee (2.4%): ₹{chosen.feeInr} = <b>Total ₹{chosen.totalInr}</b></div>
-              <button type="button" disabled={busy} onClick={() => paySelectedPlan(chosen.kind)} style={btn('#16A34A', '#fff')}>Pay ₹{chosen.totalInr} & Activate →</button>
+              <div style={{ color: '#64748B', fontSize: 11.5 }}>Software Access Fee: ₹{chosen.baseInr} + Payment Gateway (2.4%): ₹{chosen.feeInr} = <b>Total ₹{chosen.totalInr}</b></div>
+              <button type="button" disabled={busy} onClick={() => paySelectedPlan(chosen.kind)} style={btn('#16A34A', '#fff')}>Recharge ₹{chosen.totalInr} &amp; Activate →</button>
             </div>
           )}
           <button type="button" onClick={onEditSetup} style={{ marginTop: 10, border: 0, background: 'none', color: '#2563EB', fontSize: 12.5, fontWeight: 700 }}>Edit UPI / Documents →</button>
@@ -274,13 +278,13 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
 
       {tab === 'refer' && (
         <div style={box}>
-          <b>🎁 Refer & Earn ₹49 Bonus</b>
+          <b>🎁 Refer &amp; Earn ₹49 Bonus</b>
           <p style={{ fontSize: 13.5, color: '#475569' }}>Share your referral code <b>{driver.referral_code}</b> with fellow captains across India. Earn ₹49 when they complete 100 rides!</p>
         </div>
       )}
 
       <nav style={{ position: 'fixed', bottom: 0, left: '50%', transform: 'translateX(-50%)', width: '100%', maxWidth: 480, background: '#fff', borderTop: '1px solid #E2E8F0', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', padding: '8px 4px', zIndex: 40 }}>
-        {[['home', '🏠', 'Home'], ['money', '💰', 'Pass/Wallet'], ['refer', '🎁', 'Referral'], ['home', '📋', `Orders (${offers.length})`]].map(([id, ic, lb], i) => (
+        {[['home', '🏠', 'Home'], ['money', '💰', 'Platform Pass'], ['refer', '🎁', 'Referral'], ['home', '📋', `Orders (${offers.length})`]].map(([id, ic, lb], i) => (
           <button key={i} type="button" onClick={() => setTab(id)} style={{ border: 0, background: 'none', fontWeight: tab === id && i !== 3 ? 900 : 600, fontSize: 11.5, color: tab === id && i !== 3 ? '#0F172A' : '#64748B' }}>
             <div style={{ fontSize: 18 }}>{ic}</div>{lb}
           </button>
