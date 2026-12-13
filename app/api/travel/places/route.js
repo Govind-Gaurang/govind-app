@@ -1,11 +1,10 @@
-import { TOP_AIRPORTS, TOP_BUS_CITIES, TOP_HOTEL_CITIES } from '../../../../lib/travel/data';
-import { GET as geoSearch } from '../../geo/search/route';
+import { TOP_AIRPORTS, TOP_BUS_CITIES, TOP_HOTEL_CITIES, BUS_STANDS } from '../../../../lib/travel/data';
+import { abhiCities, resolveAbhiCity } from '../../../../lib/travel/bus';
 
 export const dynamic = 'force-dynamic';
 
 const SCHEME = 'https:' + '//';
-const AUTOCOMPLETE = SCHEME + 'https://travelpayouts.com' + '/places2';
-const BUS_WORDS = /bus|stand|stop|depot|terminal|station|stn|nagar/i;
+const AUTOCOMPLETE = SCHEME + 'autocomplete.' + 'travelpayouts.com' + '/places2';
 const hits = new Map();
 
 function throttled(ip) {
@@ -29,6 +28,7 @@ async function tpPlaces(term, type) {
 }
 
 const airportItem = (a) => ({ id: `ap-${a.code}`, kind: 'airport', code: a.code, title: `${a.city || a.city_name || a.name} (${a.code})`, subtitle: `${a.name}${a.country || a.country_name ? `, ${a.country || a.country_name}` : ''}` });
+const busItem = (r, title) => ({ id: `bs-${r.id}`, kind: 'bus', title: title || r.city, subtitle: r.state, city: r.city, state: r.state, abhiId: r.id });
 
 export async function GET(request) {
   const ip = (request.headers.get('x-forwarded-for') || 'unknown').split(',')[0].trim();
@@ -57,24 +57,28 @@ export async function GET(request) {
       if (term.length < 2) return Response.json({ items: TOP_HOTEL_CITIES.map((c) => ({ id: `ct-${c}`, kind: 'city', title: c, subtitle: '' })) });
       const rows = await tpPlaces(term, 'city');
       const seen = new Set();
-      const items = rows.filter((r) => r.type === 'city' && r.name && !seen.has(r.code) && seen.add(r.code))
-        .slice(0, 8).map((r) => ({ id: `ct-${r.code}`, kind: 'city', title: r.name, subtitle: r.country_name || '' }));
+      const items = rows
+        .filter((r) => r.type === 'city' && r.name && !seen.has(r.code) && seen.add(r.code))
+        .sort((a, b) => Number(b.country_code === 'IN') - Number(a.country_code === 'IN'))
+        .slice(0, 8)
+        .map((r) => ({ id: `ct-${r.code}`, kind: 'city', title: r.name, subtitle: r.country_name || '' }));
       return Response.json({ items });
     }
 
-    if (term.length < 2) return Response.json({ items: TOP_BUS_CITIES.map((c) => ({ id: `bs-${c}`, kind: 'bus', title: c, subtitle: 'City' })) });
-    const inner = new URL('/api/geo/search', request.url);
-    inner.searchParams.set('q', term);
-    inner.searchParams.set('app', 'rider');
-    for (const k of ['lat', 'lon']) if (sp.get(k)) inner.searchParams.set(k, sp.get(k));
-    const r = await geoSearch(new Request(inner, { headers: request.headers }));
-    const d = await r.json().catch(() => ({ results: [] }));
-    const rows = Array.isArray(d.results) ? d.results : [];
-    const items = rows
-      .map((p) => ({ id: `bs-${p.placeId || `${p.lat},${p.lon}`}`, kind: 'bus', title: p.name, subtitle: p.area || '', isStop: BUS_WORDS.test(p.name || '') }))
-      .sort((a, b) => Number(b.isStop) - Number(a.isStop))
-      .slice(0, 8)
-      .map(({ isStop, ...rest }) => rest);
+    if (term.length < 2) {
+      const settled = await Promise.allSettled(TOP_BUS_CITIES.map((c) => resolveAbhiCity(c.city, c.state)));
+      const items = settled.filter((s) => s.status === 'fulfilled' && s.value).map((s) => busItem(s.value));
+      return Response.json({ items });
+    }
+    const q = term.toLowerCase();
+    const standHits = BUS_STANDS.filter((s) => s.name.toLowerCase().includes(q) || s.keywords.some((k) => k.startsWith(q) || q.startsWith(k)));
+    const standItems = (await Promise.all(standHits.map(async (s) => {
+      const r = await resolveAbhiCity(s.city, s.state).catch(() => null);
+      return r ? busItem(r, `${s.name}, ${s.city}`) : null;
+    }))).filter(Boolean);
+    const cities = await abhiCities(term).catch(() => []);
+    const seen = new Set(standItems.map((i) => i.id));
+    const items = [...standItems, ...cities.filter((r) => !seen.has(`bs-${r.id}`) && seen.add(`bs-${r.id}`)).map((r) => busItem(r))].slice(0, 8);
     return Response.json({ items });
   } catch {
     return Response.json({ items: [], error: 'Search is unavailable right now.' }, { status: 502 });
