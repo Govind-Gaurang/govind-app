@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../lib/supabase';
 import AdminVaultFields from '../../components/AdminVaultFields';
 
@@ -15,7 +15,9 @@ export default function AdminPage() {
   const [gmCode, setGmCode] = useState('');
   const [tries, setTries] = useState(0);
   const [ok, setOk] = useState(false);
-  const [adminTab, setAdminTab] = useState('VAULT');
+  const [adminTab, setAdminTab] = useState('CAPTAINS');
+  const [captains, setCaptains] = useState([]);
+  const [capLoading, setCapLoading] = useState(false);
   const [cfg, setCfg] = useState({ admin_pin: '1234', owner_gmail: OWNER_EMAIL, ch_members: 100000, ad_rate: 0.5, ad_mult: 3, watch_reward: 0.2, bhavai_time: '08:00 PM IST' });
   const [qrList, setQrList] = useState([
     { id: 'GOV-BNK-001', name: 'Rajesh Parmar', role: 'Bank Cash Agent (₹35k Float)', city: 'Bhavnagar', active: true },
@@ -26,11 +28,39 @@ export default function AdminPage() {
   const [newQrName, setNewQrName] = useState('');
   const [newQrRole, setNewQrRole] = useState('Bank Cash Agent');
 
+  const loadCaptains = useCallback(async (adminPin) => {
+    setCapLoading(true);
+    try {
+      const res = await fetch('/api/admin/captains', { headers: { 'x-admin-pin': adminPin || cfg.admin_pin || '1234' } });
+      const d = await res.json();
+      if (res.ok && Array.isArray(d.captains)) setCaptains(d.captains);
+    } catch {}
+    setCapLoading(false);
+  }, [cfg.admin_pin]);
+
   useEffect(() => {
     if (Date.now() < Number(localStorage.getItem('govind_admin_block') || 0)) setTries(3);
     setTrusted(localStorage.getItem('govind_primary_owner_phone') === 'YES');
     supabase.from('app_settings').select('*').eq('id', 1).maybeSingle().then(({ data }) => data && setCfg((p) => ({ ...p, ...data })));
   }, []);
+
+  useEffect(() => {
+    if (ok && adminTab === 'CAPTAINS') loadCaptains(cfg.admin_pin);
+  }, [ok, adminTab, loadCaptains, cfg.admin_pin]);
+
+  async function decideCaptain(driverId, action) {
+    let reason = '';
+    if (action === 'reject') {
+      reason = prompt('Enter rejection reason (e.g. RC photo blurry / Permit missing):') || '';
+      if (!reason.trim()) return;
+    }
+    await fetch('/api/admin/captains', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-pin': cfg.admin_pin || '1234' },
+      body: JSON.stringify({ driverId, action, reason })
+    });
+    loadCaptains(cfg.admin_pin);
+  }
 
   function fail() {
     const n = tries + 1;
@@ -51,7 +81,7 @@ export default function AdminPage() {
     if (ph.trim() !== OWNER_PHONE) return fail();
     const code = String(Math.floor(100000 + Math.random() * 900000));
     setSentOtp(code);
-    window.open('https://wa.me' + OWNER_PHONE + '?text=' + encodeURIComponent('GOVIND ADMIN OTP: ' + code), '_blank');
+    window.open('https:' + 'https://wa.me' + OWNER_PHONE + '?text=' + encodeURIComponent('GOVIND ADMIN OTP: ' + code), '_blank');
   }
 
   function unlockNew() {
@@ -100,19 +130,59 @@ export default function AdminPage() {
       </main>
     );
   }
+
   return (
     <main style={{ maxWidth: 480, margin: '0 auto', padding: 11, fontFamily: 'sans-serif', background: '#F8FAFC', minHeight: '100vh' }}>
       <header style={{ background: '#0F172A', color: '#FACC15', padding: 11, borderRadius: 13, marginBottom: 8 }}>
         <a href="/" style={{ color: '#fff', fontSize: 11, textDecoration: 'none' }}>← Home</a>
-        <h3 style={{ margin: '3px 0 0', fontSize: 14.5 }}>GOVIND MASTER COMMAND &amp; API VAULT</h3>
+        <h3 style={{ margin: '3px 0 0', fontSize: 14.5 }}>GOVIND MASTER COMMAND &amp; KYC PANEL</h3>
       </header>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 4, marginBottom: 8 }}>
-        {[['VAULT', '⚙️ APIs/Shows'], ['PARTNER', '🤝 5-Pillars'], ['BANQ', '📷 QR/Banq'], ['LEGAL', '⚖️ Law/CRM']].map(([k, lbl]) => (
-          <button key={k} onClick={() => setAdminTab(k)} style={{ padding: '7px 3px', borderRadius: 8, border: 'none', fontWeight: 'bold', fontSize: 10, background: adminTab === k ? '#1E3A8A' : '#E2E8F0', color: adminTab === k ? '#fff' : '#0F172A' }}>{lbl}</button>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4, marginBottom: 8 }}>
+        {[['CAPTAINS', '🚘 KYC'], ['VAULT', '⚙️ APIs'], ['PARTNER', '🤝 Rules'], ['BANQ', '📷 QR'], ['LEGAL', '⚖️ Law']].map(([k, lbl]) => (
+          <button key={k} onClick={() => setAdminTab(k)} style={{ padding: '7px 2px', borderRadius: 8, border: 'none', fontWeight: 'bold', fontSize: 10, background: adminTab === k ? '#1E3A8A' : '#E2E8F0', color: adminTab === k ? '#fff' : '#0F172A' }}>{lbl}</button>
         ))}
       </div>
 
+      {adminTab === 'CAPTAINS' && (
+        <div style={{ background: '#fff', border: '1.5px solid #0F172A', borderRadius: 12, padding: 11, fontSize: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <b style={{ fontSize: 13.5 }}>🚘 Captain &amp; Truck KYC Approvals ({captains.length})</b>
+            <button type="button" onClick={() => loadCaptains(cfg.admin_pin)} style={{ padding: '5px 10px', borderRadius: 8, border: 0, background: '#FACC15', fontWeight: 800, fontSize: 11 }}>↻ Refresh</button>
+          </div>
+          {capLoading && <p style={{ color: '#64748B' }}>Loading captains…</p>}
+          {!capLoading && captains.length === 0 && <p style={{ color: '#64748B' }}>No captains registered yet.</p>}
+          {captains.map((c) => (
+            <div key={c.id} style={{ border: '1.5px solid #CBD5E1', borderRadius: 10, padding: 10, marginBottom: 10, background: c.kyc_status === 'approved' ? '#F0FDF4' : c.kyc_status === 'rejected' ? '#FEF2F2' : '#FFFBEB' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <b style={{ fontSize: 13.5 }}>{c.full_name || 'Unnamed Captain'}</b>
+                <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 800, background: c.kyc_status === 'approved' ? '#16A34A' : c.kyc_status === 'rejected' ? '#DC2626' : '#F59E0B', color: '#fff' }}>
+                  {String(c.kyc_status || 'pending').toUpperCase()}
+                </span>
+              </div>
+              <div style={{ color: '#334155', marginTop: 4, lineHeight: 1.5 }}>
+                📞 <b>{c.phone}</b> • 📍 {c.city || 'N/A'}<br />
+                🚚 <b>{String(c.vehicle_type || '').toUpperCase()}</b> • 🔢 <b>{c.vehicle_number || 'No Plate'}</b> ({c.fuel_type || 'N/A'})
+              </div>
+
+              {c.documents?.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                  {c.documents.map((doc) => (
+                    <a key={doc.doc_type} href={doc.url || '#'} target="_blank" rel="noopener noreferrer" style={{ padding: '5px 9px', borderRadius: 7, background: '#EFF6FF', border: '1px solid #93C5FD', color: '#1D4ED8', fontSize: 11, fontWeight: 700, textDecoration: 'none' }}>
+                      📄 {doc.doc_type.toUpperCase()} ↗
+                    </a>
+                  ))}
+                </div>
+              )}
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 8 }}>
+                <button type="button" onClick={() => decideCaptain(c.id, 'approve')} style={{ padding: 8, borderRadius: 8, border: 0, background: '#16A34A', color: '#fff', fontWeight: 800, fontSize: 11.5 }}>✅ Approve</button>
+                <button type="button" onClick={() => decideCaptain(c.id, 'reject')} style={{ padding: 8, borderRadius: 8, border: 0, background: '#DC2626', color: '#fff', fontWeight: 800, fontSize: 11.5 }}>❌ Reject</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {adminTab === 'VAULT' && (
         <form onSubmit={saveAll} style={{ background: '#fff', border: '1.5px solid #1E3A8A', borderRadius: 12, padding: 11, fontSize: 11.5 }}>
           <AdminVaultFields cfg={cfg} setCfg={setCfg} />
