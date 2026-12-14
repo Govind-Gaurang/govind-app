@@ -21,7 +21,7 @@ const sheet = { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, 
 const roundBtn = { width: 40, height: 40, borderRadius: 999, border: 0, background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,.25)', fontSize: 18 };
 
 export default function RiderGovindPage() {
-  const { pickup, locate } = usePickup();
+  const { pickup, locate, setManual } = usePickup();
   const search = usePlaceSearch(pickup.lat, pickup.lon);
   const nearby = useNearby(pickup.lat, pickup.lon);
   const [tab, setTab] = useState('ride');
@@ -252,7 +252,7 @@ export default function RiderGovindPage() {
       )}
 
       {step === 'search' && tab === 'ride' && (
-        <SearchStep pickup={pickup} onClose={() => setStep('home')} search={search} onPick={chooseDrop}
+        <SearchStep pickup={pickup} onLocate={locate} onSetManual={setManual} onClose={() => setStep('home')} search={search} onPick={chooseDrop}
           showStop={stopOn} onToggleStop={() => setStopOn((v) => !v)} stopText={stopText} onStopText={setStopText} voice={voice} recents={recents} nearby={nearby} onFav={favToggle} />
       )}
 
