@@ -61,10 +61,19 @@ export default function FarePanel({ quote, vehicle, onVehicle, onBook, booking, 
 
       {bookError && <p style={{ color: '#B91C1C', fontSize: 13, marginTop: 8, wordBreak: 'break-word' }}>{bookError}</p>}
       {selected && !quote.loading && (
-        <button type="button" onClick={onBook} disabled={booking}
-          style={{ marginTop: 12, width: '100%', padding: 15, background: '#FACC15', color: '#111', border: 0, borderRadius: 14, fontWeight: 900, fontSize: 16, opacity: booking ? 0.6 : 1 }}>
-          {booking ? 'Booking…' : 'Book ' + (meta?.label || '') + ' • ' + inr(selected.fare)}
-        </button>
+        <>
+          <button type="button" onClick={onBook} disabled={booking}
+            style={{ marginTop: 12, width: '100%', padding: 15, background: '#FACC15', color: '#111', border: 0, borderRadius: 14, fontWeight: 900, fontSize: 16, opacity: booking ? 0.6 : 1 }}>
+            {booking ? 'Booking…' : 'Book ' + (meta?.label || '') + ' • ' + inr(selected.fare)}
+          </button>
+          <p style={{ fontSize: 11, color: '#64748B', textAlign: 'center', margin: '8px 0 0' }}>
+            By booking, you agree to our{' '}
+            <a href="/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#2563EB', fontWeight: 800, textDecoration: 'underline' }}>
+              Terms &amp; Conditions (PDF)
+            </a>
+            {' '}• Zero accident/theft liability on Govind SaaS.
+          </p>
+        </>
       )}
     </div>
   );
