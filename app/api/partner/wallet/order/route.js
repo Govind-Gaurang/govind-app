@@ -3,10 +3,19 @@ import { db, authUser, json } from '../../../../../lib/partner/server';
 
 export const dynamic = 'force-dynamic';
 
+const SCHEME = 'https:' + '//';
+const RZP_ORDERS_API = SCHEME + 'api.' + 'razorpay.com' + '/v1/orders';
+
 const RATES = {
   bike: { shift: 1500, day: 2500, month: 49900 },
   auto: { shift: 2200, day: 3900, month: 79900 },
-  cab: { shift: 3900, day: 6900, month: 119900 }
+  cab: { shift: 3900, day: 6900, month: 119900 },
+  eeco: { month: 99900 },
+  chhota_hathi: { month: 119900 },
+  bolero: { month: 169900 },
+  medium_truck: { month: 219900 },
+  heavy_truck: { month: 299900 },
+  container: { month: 349900 }
 };
 
 export async function POST(request) {
@@ -16,14 +25,18 @@ export async function POST(request) {
   const b = await request.json().catch(() => ({}));
   const kind = String(b.kind || '');
   if (!['shift', 'day', 'month'].includes(kind)) {
-    return json({ error: 'Please select Shift Pass, Day Pass, or Month Pass.' }, 400);
+    return json({ error: 'Please select a valid SaaS Pass.' }, 400);
   }
 
   const { data: d } = await db.from('drivers').select('id,vehicle_type').eq('id', user.id).maybeSingle();
   if (!d) return json({ error: 'Profile not found.' }, 404);
 
   const veh = RATES[d.vehicle_type] ? d.vehicle_type : 'bike';
-  const basePaise = RATES[veh][kind];
+  const basePaise = RATES[veh]?.[kind];
+  if (!basePaise) {
+    return json({ error: 'Only 30-Day Monthly SaaS Pass is available for commercial goods & truck vehicles.' }, 400);
+  }
+
   const feePaise = Math.round(basePaise * 0.024);
   const totalPaise = basePaise + feePaise;
 
@@ -32,7 +45,7 @@ export async function POST(request) {
   if (!keyId || !keySecret) return json({ error: 'Payment gateway not configured yet.' }, 503);
 
   const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
-  const rzpRes = await fetch('https:' + 'https://razorpay.com', {
+  const rzpRes = await fetch(RZP_ORDERS_API, {
     method: 'POST',
     headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ amount: totalPaise, currency: 'INR', receipt: `gv_${kind}_${Date.now()}` })
