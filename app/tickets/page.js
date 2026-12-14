@@ -52,6 +52,7 @@ function Stepper({ title, value, onChange, max = 9 }) {
     </div>
   );
 }
+
 export default function TicketsPage() {
   const [mode, setMode] = useState('FLIGHT');
   const [from, setFrom] = useState(null);
@@ -215,7 +216,14 @@ export default function TicketsPage() {
         </section>
       )}
 
-      <p style={{ fontSize: 11, color: '#94A3B8', marginTop: 20 }}>Some links are affiliate links. We may earn a commission at no extra cost to you. Fares are indicative and are confirmed on the partner site.</p>
+      <div style={{ marginTop: 22, padding: 12, borderRadius: 12, background: '#F8FAFC', border: '1px solid #E2E8F0', fontSize: 11.5, color: '#475569', lineHeight: 1.55 }}>
+        <b style={{ color: '#0F172A', display: 'block', marginBottom: 4 }}>🤝 Govind Co-Partners (Official Travel Network)</b>
+        <div><b>✈️ Flights:</b> Aviasales • Air India • Akasa Air • IndiGo • Cleartrip</div>
+        <div><b>🚌 Buses:</b> AbhiBus • GSRTC • IntrCity SmartBus • NueGo</div>
+        <div><b>🏨 Hotels:</b> MakeMyTrip • Cleartrip Hotels</div>
+      </div>
+
+      <p style={{ fontSize: 11, color: '#94A3B8', marginTop: 12 }}>Some links are affiliate links. We may earn a commission at no extra cost to you. Fares are indicative and are confirmed on the partner site.</p>
     </main>
   );
 }
