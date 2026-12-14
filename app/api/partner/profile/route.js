@@ -4,7 +4,7 @@ import { RX, norm } from '../../../../lib/partner/validators';
 export const dynamic = 'force-dynamic';
 
 const LANGS = new Array('gu', 'hi', 'en', 'mr', 'ml', 'kn', 'te', 'bn', 'ta', 'pa');
-const VEH = new Array('bike', 'auto', 'cab');
+const VEH = new Array('bike', 'auto', 'cab', 'eeco', 'chhota_hathi', 'bolero', 'medium_truck', 'heavy_truck', 'container');
 const FUEL = new Array('petrol', 'diesel', 'cng', 'electric');
 const TEST_OWNER = '8401426326';
 
