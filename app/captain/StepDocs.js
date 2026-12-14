@@ -77,7 +77,7 @@ export function DocsStep({ t, driver, docs, reload, onSubmit, isTestOwner, onTes
   const allDone = active === -1;
   const showSkip = isTestOwner || String(driver?.phone || '').endsWith(TEST_OWNER);
 
-  const pickWithOcr = (type, expectedNum, label) => async (f) => {
+  const pickFile = (type, expectedNum, label) => async (f) => {
     setErr('');
     if (expectedNum !== null) {
       const clean = norm(expectedNum);
@@ -125,7 +125,7 @@ export function DocsStep({ t, driver, docs, reload, onSubmit, isTestOwner, onTes
 
         <Card i={1} done={done} active={active} unlockAll={showSkip} title={isLogistics ? 'Heavy / Commercial Driving Licence (HMV)' : t('d2')}>
           <input value={dl} onChange={(e) => { setDl(e.target.value.toUpperCase().slice(0, 20)); setVerifiedMap((v) => ({ ...v, dl: false })); }} placeholder="GJ0520110012345" aria-label={t('dl')} style={inputStyle} />
-          <div style={{ display: 'flex', marginTop: 10 }}><UploadBox label={isLogistics ? 'HMV / Transport Licence' : t('d2')} upLabel={t('up')} doneLabel="OCR Number Matched ✓" done={!!verifiedMap.dl} busy={scanning === 'dl'} preview={previews.dl} onFile={pickWithOcr('dl', dl, 'Driving Licence')} /></div>
+          <div style={{ display: 'flex', marginTop: 10 }}><UploadBox label={isLogistics ? 'HMV / Transport Licence' : t('d2')} upLabel={t('up')} doneLabel="OCR Number Matched ✓" done={!!verifiedMap.dl} busy={scanning === 'dl'} preview={previews.dl} onFile={pickFile('dl', dl, 'Driving Licence')} /></div>
           {rejected('dl')}
           <button type="button" disabled={!dlOk || busy} onClick={() => run(() => uploadDoc('dl', files.dl, { number: dl }))} style={{ ...btn(!!dlOk && !busy), marginTop: 10 }}>{busy ? 'Saving…' : t('save')}</button>
         </Card>
@@ -135,7 +135,7 @@ export function DocsStep({ t, driver, docs, reload, onSubmit, isTestOwner, onTes
           {isLogistics && (
             <input value={callPhone} onChange={(e) => setCallPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} inputMode="tel" maxLength={10} placeholder="10-Digit Direct Call Mobile Number *" style={{ ...inputStyle, marginTop: 10 }} />
           )}
-          <div style={{ display: 'flex', marginTop: 10 }}><UploadBox label={t('selfie')} upLabel={t('up')} doneLabel="Selfie Ready ✓" done={!!verifiedMap.selfie} preview={previews.selfie} onFile={pickWithOcr('selfie', null, 'Selfie')} /></div>
+          <div style={{ display: 'flex', marginTop: 10 }}><UploadBox label={t('selfie')} upLabel={t('up')} doneLabel="Selfie Ready ✓" done={!!verifiedMap.selfie} preview={previews.selfie} onFile={pickFile('selfie', null, 'Selfie')} /></div>
           {rejected('selfie')}
           <button type="button" disabled={!nameOk || busy} onClick={() => run(async () => {
             await api('/api/partner/profile', { full_name: name, ...(isLogistics ? { phone: '+91' + cleanCallPhone } : {}) });
@@ -151,9 +151,9 @@ export function DocsStep({ t, driver, docs, reload, onSubmit, isTestOwner, onTes
           </div>
           <input value={idNum} onChange={(e) => { setIdNum(idKind === 'pan' ? e.target.value.toUpperCase().slice(0, 10) : e.target.value.replace(/\D/g, '').slice(0, 4)); setVerifiedMap((v) => ({ ...v, id_proof: false })); }} inputMode={idKind === 'pan' ? 'text' : 'numeric'} placeholder={idKind === 'pan' ? 'ABCDE1234F' : t('aad4')} style={inputStyle} />
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <UploadBox label={idKind === 'pan' ? 'PAN Card' : t('masked')} upLabel={t('up')} doneLabel="Matched ✓" done={!!verifiedMap.id_proof} busy={scanning === 'id_proof'} preview={previews.id_proof} onFile={pickWithOcr('id_proof', idNum, idKind === 'pan' ? 'PAN Card' : 'Aadhaar')} />
+            <UploadBox label={idKind === 'pan' ? 'PAN Card' : t('masked')} upLabel={t('up')} doneLabel="Matched ✓" done={!!verifiedMap.id_proof} busy={scanning === 'id_proof'} preview={previews.id_proof} onFile={pickFile('id_proof', idNum, idKind === 'pan' ? 'PAN Card' : 'Aadhaar')} />
             {isLogistics && (
-              <UploadBox label="Goods Permit / Insurance" upLabel={t('up')} doneLabel="Uploaded ✓" done={!!files.permit || okDoc(docs.permit)} preview={previews.permit} onFile={pickWithOcr('permit', null, 'Goods Permit')} />
+              <UploadBox label="Goods Permit / Insurance" upLabel={t('up')} doneLabel="Uploaded ✓" done={!!files.permit || okDoc(docs.permit)} preview={previews.permit} onFile={pickFile('permit', null, 'Goods Permit')} />
             )}
           </div>
           {rejected('id_proof')}
