@@ -25,8 +25,10 @@ export async function POST(request) {
     const exp = Date.now() + 10 * 60 * 1000;
     const token = signOtp(phone, code, exp);
     const waText = `GOVIND CAPTAIN OTP: ${code} (Valid 10 mins). Send this message to verify +91${phone}.`;
-    const waUrl = 'https:' + `https://wa.me{phone}?text=${encodeURIComponent(waText)}`;
-    return json({ ok: true, token, waUrl, phone: `+91${phone}` });
+    const u = new URL(`https://whatsapp.com`);
+    u.searchParams.set('phone', `91${phone}`);
+    u.searchParams.set('text', waText);
+    return json({ ok: true, token, waUrl: u.toString(), phone: `+91${phone}` });
   }
 
   if (action === 'verify') {
