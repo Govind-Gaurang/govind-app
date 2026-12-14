@@ -13,7 +13,7 @@ export default function TermsPdfPage() {
       </div>
 
       <div style={{ background: '#0F172A', color: '#fff', borderRadius: 16, padding: 18, marginBottom: 14 }}>
-        <div style={{ fontSize: 11, color: '#FACC15', fontWeight: 800, letterSpacing: 1 }}>LEGAL TERMS, SAFETY &amp; LIABILITY AGREEMENT</div>
+        <div style={{ fontSize: 11, color: '#FACC15', fontWeight: 800, letterSpacing: 1 }}>LEGAL TERMS, PRIVACY &amp; REFUND POLICY</div>
         <h1 style={{ fontSize: 22, margin: '6px 0 4px' }}>GOVIND SUPER APP (govind.shop)</h1>
         <p style={{ fontSize: 12.5, color: '#CBD5E1', margin: 0 }}>Applicable to All Customers (Riders / Shippers) &amp; Independent Captains (Vehicle Owners / Drivers) across India</p>
       </div>
@@ -37,30 +37,36 @@ export default function TermsPdfPage() {
           <b>અકસ્માત અને માલ ચોરી અંગે કાયદાકીય શરત:</b> મુસાફરી કે માલ પરિવહન દરમિયાન કોઈ અકસ્માત થાય, માલસામાન/પાર્સલ ચોરાય, તૂટે કે નુકસાન થાય, તો તેની સંપૂર્ણ જવાબદારી સ્વતંત્ર વાહન માલિક/ડ્રાઇવર અને ગ્રાહકની રહેશે. ગોવિંદ કંપની પર કોઈ પણ પ્રકારનો કેસ કે વળતર દાવો કરી શકાશે નહીં.
         </p>
       </div>
-
       <div style={sec}>
-        <h2 style={{ fontSize: 16, margin: '0 0 6px', color: '#15803D' }}>3. Passenger Safety Rules (Bike • Auto • Cab)</h2>
+        <h2 style={{ fontSize: 16, margin: '0 0 6px', color: '#15803D' }}>3. Passenger &amp; Goods Transport Safety Rules</h2>
         <ul style={{ fontSize: 13.5, lineHeight: 1.6, margin: 0, paddingLeft: 18 }}>
-          <li>Wearing a BIS-certified helmet (on Bike Taxi) and seatbelt (in Cab) is mandatory for both Rider and Captain.</li>
-          <li>Passengers must verify the 4-digit OTP and vehicle registration number before starting the ride.</li>
-          <li>In an emergency, immediately dial national helpline <b>112</b>.</li>
-        </ul>
-      </div>
-
-      <div style={sec}>
-        <h2 style={{ fontSize: 16, margin: '0 0 6px', color: '#1D4ED8' }}>4. Parcel, Truck &amp; Export Container Rules</h2>
-        <ul style={{ fontSize: 13.5, lineHeight: 1.6, margin: 0, paddingLeft: 18 }}>
+          <li>Helmet (Bike) and Seatbelt (Cab) are mandatory. Verify the 4-digit OTP and vehicle plate before boarding.</li>
           <li><b>No Prohibited Items:</b> Cash, gold/jewelry, narcotics, alcohol, weapons, explosives, or illegal goods are strictly banned.</li>
-          <li><b>No Passengers in Goods Vehicles:</b> Riding inside Chhota Hathi, Bolero Pickup, Medium/Heavy Trucks, or Containers is strictly prohibited under the Motor Vehicles Act.</li>
-          <li><b>Documents &amp; Insurance:</b> Customers sending commercial/industrial loads (Morbi tiles, pallets, machinery, export containers) must carry a valid GST Invoice &amp; E-Way Bill and arrange their own transit insurance.</li>
-          <li><b>Heavy Truck Call &amp; Deal:</b> Rates for 16–42 Ton / Export Containers are finalized directly between Shipper and Truck Owner within the 15-minute lock window.</li>
+          <li><b>No Passengers in Goods Vehicles:</b> Riding inside Chhota Hathi, Bolero Pickup, Medium/Heavy Trucks, or Containers is prohibited under the Motor Vehicles Act.</li>
+          <li><b>Commercial Documents:</b> Shippers sending industrial/export loads must carry valid GST Invoice &amp; E-Way Bill and arrange their own transit insurance.</li>
+        </ul>
+      </div>
+
+      <div id="privacy" style={sec}>
+        <h2 style={{ fontSize: 16, margin: '0 0 6px', color: '#1D4ED8' }}>4. Privacy Policy</h2>
+        <p style={{ fontSize: 13.5, lineHeight: 1.55, margin: 0 }}>
+          We collect only essential details (Name, Phone Number, Live GPS Location during active trips, and Captain KYC documents) solely to provide software matchmaking, safety verification, and regulatory compliance. We never sell user data to third parties.
+        </p>
+      </div>
+
+      <div id="refund" style={sec}>
+        <h2 style={{ fontSize: 16, margin: '0 0 6px', color: '#B45309' }}>5. Refund &amp; Cancellation Policy</h2>
+        <ul style={{ fontSize: 13.5, lineHeight: 1.6, margin: 0, paddingLeft: 18 }}>
+          <li><b>Captain SaaS Platform Pass:</b> Software access passes (Shift / Day / Monthly) are digital services activated immediately upon payment and are non-refundable once activated. If payment is debited but the pass is not activated due to a technical error, a full refund is processed within 5–7 business days to the original payment source.</li>
+          <li><b>Customer Rides &amp; Loads:</b> Customers pay drivers directly via Cash/UPI upon service completion; rides can be cancelled free of charge before Captain arrival.</li>
+          <li><b>Support Contact:</b> support@govind.shop • Bhavnagar, Gujarat, India.</li>
         </ul>
       </div>
 
       <div style={sec}>
-        <h2 style={{ fontSize: 16, margin: '0 0 6px' }}>5. Jurisdiction &amp; Acceptance</h2>
+        <h2 style={{ fontSize: 16, margin: '0 0 6px' }}>6. Governing Law &amp; Jurisdiction</h2>
         <p style={{ fontSize: 13, lineHeight: 1.55, margin: 0, color: '#475569' }}>
-          By clicking &ldquo;Book&rdquo;, &ldquo;Request Call &amp; Deal&rdquo;, or registering as a Captain, you digitally accept this binding agreement. All disputes are subject to the exclusive jurisdiction of courts in <b>Bhavnagar, Gujarat, India</b>.
+          All disputes are governed by Indian law and are subject to the exclusive jurisdiction of courts in <b>Bhavnagar, Gujarat, India</b>.
         </p>
       </div>
     </main>
