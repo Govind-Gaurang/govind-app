@@ -278,17 +278,25 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
       {err && <p style={{ color: '#B91C1C', fontSize: 13 }}>{err}</p>}
 
       {drop && (
-        <button type="button" disabled={busy || quote.loading || !opt} onClick={submitBooking} style={{ width: '100%', padding: 15, borderRadius: 14, border: 0, background: '#FACC15', color: '#0F172A', fontWeight: 900, fontSize: 15.5, opacity: busy || quote.loading || !opt ? 0.6 : 1, cursor: 'pointer' }}>
-          {quote.loading
-            ? 'Calculating Route & Estimate…'
-            : busy
-            ? 'Connecting…'
-            : opt
-            ? isHeavy
-              ? `Request Call & Deal (${selectedGoods.label}) • Est. ${inr(opt.fare)} (${quote.data.km} km)`
-              : `Book ${mode === 'parcel' ? '2-Wheeler Parcel' : selectedGoods.label} • ${inr(opt.fare)} (${quote.data.km} km)`
-            : 'Select Destination'}
-        </button>
+        <>
+          <button type="button" disabled={busy || quote.loading || !opt} onClick={submitBooking} style={{ width: '100%', padding: 15, borderRadius: 14, border: 0, background: '#FACC15', color: '#0F172A', fontWeight: 900, fontSize: 15.5, opacity: busy || quote.loading || !opt ? 0.6 : 1, cursor: 'pointer' }}>
+            {quote.loading
+              ? 'Calculating Route & Estimate…'
+              : busy
+              ? 'Connecting…'
+              : opt
+              ? isHeavy
+                ? `Request Call & Deal (${selectedGoods.label}) • Est. ${inr(opt.fare)} (${quote.data.km} km)`
+                : `Book ${mode === 'parcel' ? '2-Wheeler Parcel' : selectedGoods.label} • ${inr(opt.fare)} (${quote.data.km} km)`
+              : 'Select Destination'}
+          </button>
+          <p style={{ fontSize: 11.5, color: '#64748B', textAlign: 'center', margin: '8px 0 0' }}>
+            Read full safety &amp; zero-liability rules:{' '}
+            <a href="/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#2563EB', fontWeight: 800, textDecoration: 'underline' }}>
+              Terms &amp; Conditions (PDF)
+            </a>
+          </p>
+        </>
       )}
     </div>
   );
