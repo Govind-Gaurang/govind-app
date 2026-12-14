@@ -8,6 +8,15 @@ export async function GET(request) {
   if (auth.res) return auth.res;
   const d = auth.driver;
 
+  const u = new URL(request.url);
+  const qLat = Number(u.searchParams.get('lat'));
+  const qLon = Number(u.searchParams.get('lon'));
+  const hasLiveGps = Number.isFinite(qLat) && Number.isFinite(qLon) && Math.abs(qLat) > 0.1;
+
+  if (hasLiveGps) {
+    await db.from('drivers').update({ lat: qLat, lon: qLon, last_seen: new Date().toISOString() }).eq('id', d.id);
+  }
+
   const { data: active } = await db
     .from('rides')
     .select('*')
@@ -18,10 +27,12 @@ export async function GET(request) {
     .maybeSingle();
 
   if (active) return json({ active, offers: [] });
-  if (!d.online || d.lat == null || d.lon == null) return json({ active: null, offers: [] });
+  const curLat = hasLiveGps ? qLat : d.lat;
+  const curLon = hasLiveGps ? qLon : d.lon;
+  if (!d.online || curLat == null || curLon == null) return json({ active: null, offers: [] });
 
   await db.from('drivers').update({ last_seen: new Date().toISOString() }).eq('id', d.id);
-  const { data: offers } = await db.rpc('nearby_rides', { p_driver: d.id, p_lat: d.lat, p_lon: d.lon, p_km: 8 });
+  const { data: offers } = await db.rpc('nearby_rides', { p_driver: d.id, p_lat: curLat, p_lon: curLon, p_km: 8 });
   return json({ active: null, offers: offers || [] });
 }
 
