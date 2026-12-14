@@ -16,6 +16,8 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
   const [searching, setSearching] = useState(false);
 
   const [house, setHouse] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [tonWeight, setTonWeight] = useState('');
   const [receiverName, setReceiverName] = useState('');
   const [receiverPhone, setReceiverPhone] = useState('');
   const [parcelType, setParcelType] = useState(PARCEL_TYPES[0]);
@@ -28,6 +30,9 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
+  const selectedGoods = GOODS_VEHICLES.find((x) => x.id === goodsVeh) || GOODS_VEHICLES[1];
+  const isHeavy = mode === 'truck' && selectedGoods.heavy;
+
   useEffect(() => {
     if (!drop || pickup.lat == null) return;
     const c = new AbortController();
@@ -35,13 +40,13 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
     apiJson('/api/ride/quote', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pickup: { lat: pickup.lat, lon: pickup.lon }, drop, mode, helper: mode === 'truck' && helper }),
+      body: JSON.stringify({ pickup: { lat: pickup.lat, lon: pickup.lon }, drop, mode, helper: mode === 'truck' && !isHeavy && helper }),
       signal: c.signal
     }, 15000)
       .then((d) => setQuote({ data: d, loading: false, error: '' }))
       .catch((e) => { if (!e.aborted) setQuote({ data: null, loading: false, error: e.message }); });
     return () => c.abort();
-  }, [drop, pickup.lat, pickup.lon, mode, helper]);
+  }, [drop, pickup.lat, pickup.lon, mode, helper, isHeavy]);
 
   function pickPlace(p) {
     const label = p.area ? `${p.name}, ${p.area}` : p.name;
@@ -56,6 +61,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
       const saved = JSON.parse(localStorage.getItem('govind_rider_contact') || '{}');
       if (saved.name) setReceiverName(saved.name);
       if (saved.phone) setReceiverPhone(saved.phone);
+      if (saved.company) setCompanyName(saved.company);
     } catch {}
   }
 
@@ -66,7 +72,10 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
     if (!opt || busy) return;
     const cleanPhone = receiverPhone.replace(/\D/g, '').slice(-10);
     if (!receiverName.trim() || cleanPhone.length !== 10) {
-      return setErr('Please enter valid Receiver Name and 10-digit Phone Number.');
+      return setErr('Please enter valid Contact Name and 10-digit Mobile Number.');
+    }
+    if (isHeavy && (!companyName.trim() || !tonWeight.trim())) {
+      return setErr('For Heavy Truck / Export Container, Factory/Company Name and Load Weight (Ton) are required.');
     }
     if (!agreed) {
       return setErr('Please tick the Legal & Safety Declaration checkbox first.');
@@ -74,10 +83,15 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
     setBusy(true);
     setErr('');
     try {
-      try { localStorage.setItem('govind_rider_contact', JSON.stringify({ name: receiverName.trim(), phone: cleanPhone })); } catch {}
+      try {
+        localStorage.setItem('govind_rider_contact', JSON.stringify({ name: receiverName.trim(), phone: cleanPhone, company: companyName.trim() }));
+      } catch {}
+
       const info = mode === 'parcel'
         ? `[PARCEL: ${parcelType}] To: ${receiverName.trim()} (${cleanPhone})${house ? ' • ' + house.trim() : ''}`
-        : `[GOODS: ${goodsNote.trim() || 'Commercial/Household Load'}${helper ? ' + 1 Helper' : ''}] Contact: ${receiverName.trim()} (${cleanPhone})${house ? ' • ' + house.trim() : ''}`;
+        : isHeavy
+        ? `[HEAVY CALL & DEAL • 15-MIN LOCK] Factory/Firm: ${companyName.trim()} | Weight: ${tonWeight.trim()} Ton | Load: ${goodsNote.trim() || 'Industrial/Export'} | Contact: ${receiverName.trim()} (${cleanPhone})`
+        : `[GOODS: ${goodsNote.trim() || 'Local Load'}${helper ? ' + 1 Helper' : ''}] Contact: ${receiverName.trim()} (${cleanPhone})${house ? ' • ' + house.trim() : ''}`;
 
       const d = await apiJson('/api/ride/book', {
         method: 'POST',
@@ -100,7 +114,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
   }
   return (
     <div style={{ paddingBottom: 24 }}>
-      <div style={{ height: 210, borderRadius: 16, overflow: 'hidden', border: '1.5px solid #CBD5E1', marginBottom: 12 }}>
+      <div style={{ height: 200, borderRadius: 16, overflow: 'hidden', border: '1.5px solid #CBD5E1', marginBottom: 12 }}>
         <LiveMap
           role="rider"
           pickup={pickup.lat != null ? { lat: pickup.lat, lng: pickup.lon } : null}
@@ -110,26 +124,28 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
       </div>
 
       <div style={{ ...box, background: mode === 'parcel' ? '#FEFCE8' : '#EFF6FF', borderColor: mode === 'parcel' ? '#FDE047' : '#BFDBFE' }}>
-        <b style={{ fontSize: 16 }}>{mode === 'parcel' ? '📦 Send Local Parcel (2-Wheeler)' : '🚚 Book Eeco / Chhota Hathi / Truck'}</b>
+        <b style={{ fontSize: 16 }}>{mode === 'parcel' ? '📦 Send Local Parcel (2-Wheeler)' : '🚚 Mini Goods, Heavy Truck & Export Container'}</b>
         <div style={{ fontSize: 12.5, color: '#475569', marginTop: 3 }}>
-          {mode === 'parcel' ? 'Fast doorstep pickup & delivery up to 60 km • Direct Cash/UPI to Captain' : 'Local (0–50 km) & All-India Intercity (up to 1,000 km) • 0% Commission'}
+          {mode === 'parcel'
+            ? 'Doorstep pickup & delivery up to 60 km • 0% Commission'
+            : 'Local Mini Vehicles (Instant Fare) + Heavy 16–42 Ton / Export Container (Direct Call & 15-Min Deal Lock)'}
         </div>
       </div>
 
       <div style={box}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <small style={{ fontWeight: 800, color: '#16A34A' }}>● PICKUP LOCATION</small>
+          <small style={{ fontWeight: 800, color: '#16A34A' }}>● PICKUP / LOADING POINT</small>
           <button type="button" onClick={onLocate} style={{ border: 0, background: 'none', color: '#2563EB', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>◎ Use GPS</button>
         </div>
         <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 4 }}>{pickup.text || 'Detecting location…'}</div>
 
         <hr style={{ border: 0, borderTop: '1px solid #E2E8F0', margin: '10px 0' }} />
-        <small style={{ fontWeight: 800, color: '#DC2626' }}>▼ DROP / DESTINATION LOCATION</small>
+        <small style={{ fontWeight: 800, color: '#DC2626' }}>▼ DROP / UNLOADING DESTINATION</small>
         <input
           value={searching ? search.text : dropText}
           onFocus={() => { setSearching(true); search.setText(dropText); }}
           onChange={(e) => { setSearching(true); search.setText(e.target.value); }}
-          placeholder={mode === 'parcel' ? 'Search receiver address or landmark…' : 'Search destination city, GIDC, or address…'}
+          placeholder={mode === 'parcel' ? 'Search receiver address or landmark…' : 'Search Morbi GIDC, Mundra Port, city, or address…'}
           style={inp}
         />
 
@@ -148,7 +164,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
 
       {mode === 'truck' && (
         <div style={box}>
-          <b style={{ fontSize: 14 }}>Select Goods / Group Vehicle</b>
+          <b style={{ fontSize: 14 }}>Select Vehicle / Truck Size</b>
           <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
             {GOODS_VEHICLES.map((v) => {
               const vOpt = quote.data?.options?.find((o) => o.vehicle === v.id);
@@ -158,30 +174,49 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <span style={{ fontSize: 24 }}>{v.icon}</span>
                     <div>
-                      <b style={{ fontSize: 14 }}>{v.label}</b> <span style={{ fontSize: 10, background: '#DCFCE7', color: '#15803D', padding: '2px 6px', borderRadius: 6, fontWeight: 800 }}>{v.badge}</span>
-                      <div style={{ fontSize: 12, color: '#64748B' }}>{v.cap}</div>
+                      <b style={{ fontSize: 13.5 }}>{v.label}</b>{' '}
+                      <span style={{ fontSize: 9.5, background: v.heavy ? '#DBEAFE' : '#DCFCE7', color: v.heavy ? '#1E40AF' : '#15803D', padding: '2px 6px', borderRadius: 6, fontWeight: 800 }}>{v.badge}</span>
+                      <div style={{ fontSize: 11.5, color: '#64748B', marginTop: 2 }}>{v.cap}</div>
                     </div>
                   </div>
-                  <b style={{ fontSize: 17 }}>{vOpt ? inr(vOpt.fare) : '—'}</b>
+                  <div style={{ textAlign: 'right' }}>
+                    <b style={{ fontSize: 16 }}>{vOpt ? inr(vOpt.fare) : '—'}</b>
+                    {v.heavy && <div style={{ fontSize: 10, color: '#2563EB', fontWeight: 700 }}>Est. • Call &amp; Deal</div>}
+                  </div>
                 </button>
               );
             })}
           </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-            <input type="checkbox" checked={helper} onChange={(e) => setHelper(e.target.checked)} />
-            💪 Add 1 Loading / Unloading Helper (+₹200)
-          </label>
+
+          {!isHeavy ? (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+              <input type="checkbox" checked={helper} onChange={(e) => setHelper(e.target.checked)} />
+              💪 Add 1 Loading / Unloading Helper (+₹200)
+            </label>
+          ) : (
+            <div style={{ marginTop: 10, padding: 10, borderRadius: 10, background: '#EFF6FF', border: '1px solid #BFDBFE', fontSize: 12, color: '#1E3A8A' }}>
+              <b>🔒 Strict Heavy Load Process:</b> Verified Monthly-Pass Truck Owner will accept &amp; call you directly. Finalize rate on phone within <b>15 minutes</b> (otherwise order releases to next truck).
+            </div>
+          )}
         </div>
       )}
 
       <div style={box}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <b style={{ fontSize: 14 }}>{mode === 'parcel' ? 'Receiver Contact Details' : 'Receiver / Site Contact Details'}</b>
+          <b style={{ fontSize: 14 }}>{isHeavy ? 'Factory / Shipper Verification Details' : 'Receiver Contact Details'}</b>
           <button type="button" onClick={fillMyContact} style={{ border: 0, background: 'none', color: '#2563EB', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>✓ Use my contact</button>
         </div>
-        <input value={house} onChange={(e) => setHouse(e.target.value)} placeholder="House / Shop / Factory No. (optional)" style={inp} />
-        <input value={receiverName} onChange={(e) => setReceiverName(e.target.value)} placeholder="Receiver Name *" style={inp} />
-        <input value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} placeholder="Receiver 10-Digit Mobile Number *" inputMode="tel" maxLength={10} style={inp} />
+
+        {isHeavy && (
+          <>
+            <input value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Factory / Company / Trader Name *" style={inp} />
+            <input value={tonWeight} onChange={(e) => setTonWeight(e.target.value)} placeholder="Exact Load Weight in Tons (e.g. 26 or 28) *" inputMode="decimal" style={inp} />
+          </>
+        )}
+
+        <input value={house} onChange={(e) => setHouse(e.target.value)} placeholder="Plot / Gate / Shop No. (optional)" style={inp} />
+        <input value={receiverName} onChange={(e) => setReceiverName(e.target.value)} placeholder="Contact Person Name *" style={inp} />
+        <input value={receiverPhone} onChange={(e) => setReceiverPhone(e.target.value)} placeholder="10-Digit Mobile Number *" inputMode="tel" maxLength={10} style={inp} />
 
         {mode === 'parcel' ? (
           <div style={{ marginTop: 10 }}>
@@ -193,7 +228,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
             </div>
           </div>
         ) : (
-          <input value={goodsNote} onChange={(e) => setGoodsNote(e.target.value)} placeholder="Goods details (e.g., 20 Cartons, Furniture, School Trip) *" style={inp} />
+          <input value={goodsNote} onChange={(e) => setGoodsNote(e.target.value)} placeholder="Material details (e.g., Ceramic Tiles, Pallets, Machinery) *" style={inp} />
         )}
       </div>
 
@@ -203,7 +238,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
           <span>
             {mode === 'parcel'
               ? 'I confirm this parcel contains NO illegal, flammable, cash, jewelry, or prohibited items. Govind is only a SaaS software platform connecting independent captains.'
-              : 'I confirm NO illegal/hazardous goods are loaded, and passengers will NOT travel inside goods carriers (Chhota Hathi/Bolero/Truck). Owner/Captain is solely responsible for transit & road safety.'}
+              : 'I confirm NO illegal/overloaded/hazardous goods are shipped, E-Way Bill/GST invoice is valid, and NO passengers will travel in goods vehicles. Owner/Captain is solely responsible for transit & road safety.'}
           </span>
         </label>
       </div>
@@ -212,8 +247,16 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
       {err && <p style={{ color: '#B91C1C', fontSize: 13 }}>{err}</p>}
 
       {drop && (
-        <button type="button" disabled={busy || quote.loading || !opt} onClick={submitBooking} style={{ width: '100%', padding: 15, borderRadius: 14, border: 0, background: '#FACC15', color: '#0F172A', fontWeight: 900, fontSize: 16, opacity: busy || quote.loading || !opt ? 0.6 : 1, cursor: 'pointer' }}>
-          {quote.loading ? 'Calculating Route & Fare…' : busy ? 'Booking…' : opt ? `Book ${mode === 'parcel' ? '2-Wheeler Parcel' : GOODS_VEHICLES.find((x) => x.id === goodsVeh)?.label} • ${inr(opt.fare)} (${quote.data.km} km)` : 'Select Destination'}
+        <button type="button" disabled={busy || quote.loading || !opt} onClick={submitBooking} style={{ width: '100%', padding: 15, borderRadius: 14, border: 0, background: '#FACC15', color: '#0F172A', fontWeight: 900, fontSize: 15.5, opacity: busy || quote.loading || !opt ? 0.6 : 1, cursor: 'pointer' }}>
+          {quote.loading
+            ? 'Calculating Route & Estimate…'
+            : busy
+            ? 'Connecting…'
+            : opt
+            ? isHeavy
+              ? `Request Call & Deal (${selectedGoods.label}) • Est. ${inr(opt.fare)} (${quote.data.km} km)`
+              : `Book ${mode === 'parcel' ? '2-Wheeler Parcel' : selectedGoods.label} • ${inr(opt.fare)} (${quote.data.km} km)`
+            : 'Select Destination'}
         </button>
       )}
     </div>
