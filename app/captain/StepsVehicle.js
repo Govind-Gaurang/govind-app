@@ -58,10 +58,16 @@ export function CityStep({ t, city, setCity, onNext, busy, err, onSkip }) {
 }
 
 export function VehicleStep({ t, value, onPick, busy, err, onSkip }) {
-  const items = new Array(
+  const isLogisticsInit = ['eeco', 'chhota_hathi', 'bolero', 'medium_truck', 'heavy_truck', 'container'].includes(value);
+  const [cat, setCat] = useState(isLogisticsInit ? 'logistics' : 'ride');
+
+  const rideItems = new Array(
     { id: 'bike', icon: '🏍️', label: t('bike') + ' (Ride & Parcel)', sub: '₹15/shift • ₹25/day • ₹499/mo (0% Commission)' },
     { id: 'auto', icon: '🛺', label: t('auto'), sub: '₹22/shift • ₹39/day • ₹799/mo (0% Commission)' },
-    { id: 'cab', icon: '🚕', label: t('cab'), sub: '₹39/shift • ₹69/day • ₹1,199/mo (0% Commission)' },
+    { id: 'cab', icon: '🚕', label: t('cab'), sub: '₹39/shift • ₹69/day • ₹1,199/mo (0% Commission)' }
+  );
+
+  const logisticsItems = new Array(
     { id: 'eeco', icon: '🚐', label: 'Maruti Eeco (500 kg / 5 Seats)', sub: 'Only Monthly Pass: ₹999/mo (0% Commission)' },
     { id: 'chhota_hathi', icon: '🛻', label: 'Chhota Hathi / Tata Ace (750 kg–1T)', sub: 'Only Monthly Pass: ₹1,199/mo (0% Commission)' },
     { id: 'bolero', icon: '🚚', label: 'Bolero Pickup (1.5–2 Ton)', sub: 'Only Monthly Pass: ₹1,699/mo (0% Commission)' },
@@ -69,11 +75,23 @@ export function VehicleStep({ t, value, onPick, busy, err, onSkip }) {
     { id: 'heavy_truck', icon: '🚛', label: 'Heavy Truck (10–16 Chakka • 16–42T)', sub: 'Only Monthly Pass: ₹2,999/mo (0% Commission)' },
     { id: 'container', icon: '🚢', label: 'Export Container (20ft/40ft • 26–28T)', sub: 'Only Monthly Pass: ₹3,499/mo (0% Commission)' }
   );
+
+  const list = cat === 'ride' ? rideItems : logisticsItems;
+
   return (
     <>
       <H1>{t('veh_t')}</H1>
-      <div style={{ display: 'grid', gap: 10, marginTop: 8 }}>
-        {items.map((v) => (
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, background: '#F1F5F9', padding: 5, borderRadius: 14, marginTop: 8 }}>
+        <button type="button" onClick={() => setCat('ride')} style={{ padding: '11px 6px', borderRadius: 10, border: 0, fontWeight: 800, fontSize: 13.5, background: cat === 'ride' ? '#0F172A' : 'transparent', color: cat === 'ride' ? Y : INK }}>
+          🏍️ Passenger Ride
+        </button>
+        <button type="button" onClick={() => setCat('logistics')} style={{ padding: '11px 6px', borderRadius: 10, border: 0, fontWeight: 800, fontSize: 13.5, background: cat === 'logistics' ? '#0F172A' : 'transparent', color: cat === 'logistics' ? Y : INK }}>
+          🚚 Logistics &amp; Truck
+        </button>
+      </div>
+
+      <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
+        {list.map((v) => (
           <button key={v.id} type="button" disabled={busy} onClick={() => onPick(v.id)} aria-pressed={value === v.id} style={{ ...cardStyle, display: 'flex', alignItems: 'center', gap: 14, padding: 13, cursor: 'pointer', borderColor: value === v.id ? INK : '#E5E7EB', background: value === v.id ? '#FFF8DB' : '#fff', color: INK, textAlign: 'left' }}>
             <span style={{ fontSize: 34 }}>{v.icon}</span>
             <div>
