@@ -5,7 +5,13 @@ export const dynamic = 'force-dynamic';
 const RATES = {
   bike: { shift: 15, day: 25, month: 499 },
   auto: { shift: 22, day: 39, month: 799 },
-  cab: { shift: 39, day: 69, month: 1199 }
+  cab: { shift: 39, day: 69, month: 1199 },
+  eeco: { month: 999 },
+  chhota_hathi: { month: 1199 },
+  bolero: { month: 1699 },
+  medium_truck: { month: 2199 },
+  heavy_truck: { month: 2999 },
+  container: { month: 3499 }
 };
 
 function activeShiftWindow() {
@@ -43,15 +49,16 @@ export async function GET(request) {
     return { kind, baseInr, feeInr, totalInr: Number((baseInr + feeInr).toFixed(2)), locked };
   };
 
+  const plans = [];
+  if (r.shift) plans.push(mk('shift', r.shift, hasPass || !shift.open));
+  if (r.day) plans.push(mk('day', r.day, hasPass));
+  if (r.month) plans.push(mk('month', r.month, hasPass));
+
   return json({
     vehicle: veh,
     walletInr: Math.round((Number(d.wallet_paise) || 0) / 100),
     current: cur || null,
     shift,
-    plans: [
-      mk('shift', r.shift, hasPass || !shift.open),
-      mk('day', r.day, hasPass),
-      mk('month', r.month, hasPass)
-    ]
+    plans
   });
 }
