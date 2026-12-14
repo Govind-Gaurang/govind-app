@@ -8,7 +8,11 @@ const FALLBACK_STYLE_URL = SCHEME + 'tiles.openfreemap.org' + '/styles/liberty';
 const STYLE_PATH = (name) => `/tiles/vector/v1/styles/${name}/style.json`;
 const OFFLINE_STYLE = { version: 8, sources: {}, layers: [{ id: 'offline-bg', type: 'background', paint: { 'background-color': '#FFFFFF' } }] };
 const INDIA = new Array(78.6569, 22.9734);
-const VEHICLE_ICON = { bike: '🏍️', auto: '🛺', cab: '🚕' };
+const VEHICLE_ICON = {
+  bike: '🏍️', parcel: '📦', auto: '🛺', cab: '🚕',
+  eeco: '🚐', chhota_hathi: '🛻', bolero: '🚚',
+  medium_truck: '🚛', heavy_truck: '🚛', container: '🚢', truck: '🚛'
+};
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const lonOf = (o) => (o ? Number(o.lng ?? o.lon) : NaN);
 
@@ -121,7 +125,7 @@ function pinEl(bg, label) {
 }
 
 function vehicleEl(vehicle, big) {
-  const size = big ? 40 : 30;
+  const size = big ? 42 : 30;
   const el = document.createElement('div');
   el.style.cssText = `width:${size}px;height:${size}px;border-radius:999px;background:#fff;border:${big ? 3 : 2}px solid ${big ? '#0F172A' : '#CBD5E1'};box-shadow:0 3px 10px rgba(15,23,42,.3);display:flex;align-items:center;justify-content:center;font-size:${big ? 22 : 16}px;pointer-events:none`;
   el.textContent = VEHICLE_ICON[String(vehicle || '').toLowerCase()] || '🏍️';
@@ -130,7 +134,6 @@ function vehicleEl(vehicle, big) {
 
 const asLine = (coords) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } });
 const asLinks = (lines) => ({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } });
-
 export default function LiveMap({
   role = 'rider', styleName = 'default-light-standard', minimal = true, showPois = false,
   pickup, drop, driver, routeCoords, nearby, nearbyDrivers, showNearby = true,
@@ -189,7 +192,7 @@ export default function LiveMap({
     const c = new AbortController();
     const t = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/geo/route?slat=${pLat}&slon=${pLng}&dlat=${dLat}&dlon=${dLonSafe(dLng)}`, { signal: c.signal });
+        const res = await fetch(`/api/geo/route?slat=${pLat.toFixed(4)}&slon=${pLng.toFixed(4)}&dlat=${dLat.toFixed(4)}&dlon=${Number(dLng).toFixed(4)}`, { signal: c.signal });
         const d = await res.json().catch(() => ({}));
         const r = res.ok ? normalizeRoute(d.coords) : [];
         if (r.length > 1) setFetched(r);
@@ -197,7 +200,7 @@ export default function LiveMap({
       } catch (e) {
         if (e.name !== 'AbortError') setRouteFailed(true);
       }
-    }, 600);
+    }, 500);
     return () => { clearTimeout(t); c.abort(); };
   }, [hasP, hasD, propOk, pLat, pLng, dLat, dLng]);
 
@@ -237,10 +240,10 @@ export default function LiveMap({
       map.addSource('route-links', { type: 'geojson', data: asLinks(linksRef.current) });
       map.addLayer({ id: 'route-links', type: 'line', source: 'route-links', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#64748B', 'line-width': 2, 'line-dasharray': new Array(1.5, 2) } }, before);
       map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#FFFFFF', 'line-width': new Array('interpolate', new Array('linear'), new Array('zoom'), 8, 6, 14, 9, 18, 12) } }, before);
-      map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0F172A', 'line-width': new Array('interpolate', new Array('linear'), new Array('zoom'), 8, 3, 14, 5, 18, 7) } }, before);
+      map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0F172A', 'line-width': new Array('interpolate', new Array('linear'), new Array('zoom'), 8, 3.5, 14, 5.5, 18, 7.5) } }, before);
     }
 
-    function downgrade(reason) {
+    function downgrade() {
       if (!map || cancelled) return;
       tileErrors = 0;
       if (kindRef.current === 'ola') {
@@ -284,26 +287,23 @@ export default function LiveMap({
           mapRef.current = map;
           setReady(true);
           setError('');
-          if (/[?&]mapdebug=1/.test(window.location.search)) {
-            console.table((map.getStyle().layers || []).map((l) => ({ id: l.id, type: l.type, sourceLayer: l['source-layer'] || '', font: JSON.stringify(l.layout?.['text-font'] || '') })));
-          }
         });
         map.on('error', (e) => {
           const status = e?.error?.status;
-          if (!map.isStyleLoaded() && !e.tile && !e.sourceId) { downgrade(e?.error?.message || 'style error'); return; }
+          if (!map.isStyleLoaded() && !e.tile && !e.sourceId) { downgrade(); return; }
           if (e.tile || e.sourceId) {
             tileErrors += 1;
-            if (tileErrors >= 4 && (status === undefined || status === 401 || status === 403 || status >= 500)) downgrade(`tile errors (${status ?? 'network'})`);
+            if (tileErrors >= 4 && (status === undefined || status === 401 || status === 403 || status >= 500)) downgrade();
           }
         });
         watchdog = setTimeout(() => {
-          if (!cancelled && map && kindRef.current === 'ola' && !map.areTilesLoaded()) downgrade('tiles not loaded in time');
+          if (!cancelled && map && kindRef.current === 'ola' && !map.areTilesLoaded()) downgrade();
         }, 9000);
 
         ro = new ResizeObserver(() => map.resize());
         ro.observe(boxRef.current);
       } catch (e) {
-        if (!cancelled) setError(`Map could not be started: ${e?.message || 'WebGL may be unavailable on this device'}`);
+        if (!cancelled) setError(`Map could not be started: ${e?.message || 'WebGL may be unavailable'}`);
       }
     })();
 
@@ -393,7 +393,7 @@ export default function LiveMap({
 
   useEffect(() => {
     if (!ready) return;
-    const key = [hasP ? `${pLat.toFixed(5)},${pLng.toFixed(5)}` : '', hasD ? `${dLat.toFixed(5)},${dLng.toFixed(5)}` : '', routeKey, bottomInset].join('|');
+    const key = [hasP ? `${pLat.toFixed(4)},${pLng.toFixed(4)}` : '', hasD ? `${dLat.toFixed(4)},${dLng.toFixed(4)}` : '', routeKey, bottomInset].join('|');
     if (key === fitKey.current) return;
     fitKey.current = key;
     refit();
@@ -415,5 +415,3 @@ export default function LiveMap({
     </div>
   );
 }
-
-function dLonSafe(v) { return Number(v); }
