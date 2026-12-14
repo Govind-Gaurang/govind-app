@@ -10,7 +10,14 @@ const box = { background: '#fff', borderRadius: 16, padding: 14, border: '1px so
 const inp = { width: '100%', boxSizing: 'border-box', padding: 11, borderRadius: 10, border: '1.5px solid #CBD5E1', fontSize: 14, marginTop: 6 };
 
 export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBooked }) {
-  const search = usePlaceSearch(pickup.lat, pickup.lon);
+  const [customPickup, setCustomPickup] = useState(null);
+  const activePickup = customPickup || pickup;
+
+  const pickupSearch = usePlaceSearch(activePickup.lat, activePickup.lon);
+  const [pickupEditing, setPickupEditing] = useState(false);
+  const [pickupQuery, setPickupQuery] = useState('');
+
+  const search = usePlaceSearch(activePickup.lat, activePickup.lon);
   const [drop, setDrop] = useState(null);
   const [dropText, setDropText] = useState('');
   const [searching, setSearching] = useState(false);
@@ -34,19 +41,26 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
   const isHeavy = mode === 'truck' && selectedGoods.heavy;
 
   useEffect(() => {
-    if (!drop || pickup.lat == null) return;
+    if (!drop || activePickup.lat == null) return;
     const c = new AbortController();
     setQuote({ data: null, loading: true, error: '' });
     apiJson('/api/ride/quote', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pickup: { lat: pickup.lat, lon: pickup.lon }, drop, mode, helper: mode === 'truck' && !isHeavy && helper }),
+      body: JSON.stringify({ pickup: { lat: activePickup.lat, lon: activePickup.lon }, drop, mode, helper: mode === 'truck' && !isHeavy && helper }),
       signal: c.signal
     }, 15000)
       .then((d) => setQuote({ data: d, loading: false, error: '' }))
       .catch((e) => { if (!e.aborted) setQuote({ data: null, loading: false, error: e.message }); });
     return () => c.abort();
-  }, [drop, pickup.lat, pickup.lon, mode, helper, isHeavy]);
+  }, [drop, activePickup.lat, activePickup.lon, mode, helper, isHeavy]);
+
+  function pickPickupPlace(p) {
+    const label = p.area ? `${p.name}, ${p.area}` : p.name;
+    setCustomPickup({ lat: p.lat, lon: p.lon, text: label });
+    setPickupEditing(false);
+    pickupSearch.reset('');
+  }
 
   function pickPlace(p) {
     const label = p.area ? `${p.name}, ${p.area}` : p.name;
@@ -99,7 +113,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
         body: JSON.stringify({
           quoteId: opt.quoteId,
           payMode: 'UPI',
-          pickupText: pickup.text || 'Current Pickup',
+          pickupText: activePickup.text || 'Current Pickup',
           dropText,
           stopText: info
         })
@@ -117,7 +131,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
       <div style={{ height: 200, borderRadius: 16, overflow: 'hidden', border: '1.5px solid #CBD5E1', marginBottom: 12 }}>
         <LiveMap
           role="rider"
-          pickup={pickup.lat != null ? { lat: pickup.lat, lng: pickup.lon } : null}
+          pickup={activePickup.lat != null ? { lat: activePickup.lat, lng: activePickup.lon } : null}
           drop={drop ? { lat: drop.lat, lng: drop.lon } : null}
           routeCoords={quote.data?.coords || []}
         />
@@ -135,9 +149,27 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
       <div style={box}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <small style={{ fontWeight: 800, color: '#16A34A' }}>● PICKUP / LOADING POINT</small>
-          <button type="button" onClick={onLocate} style={{ border: 0, background: 'none', color: '#2563EB', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>◎ Use GPS</button>
+          <button type="button" onClick={() => { setCustomPickup(null); setPickupEditing(false); onLocate(); }} style={{ border: 0, background: 'none', color: '#2563EB', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>◎ Use GPS</button>
         </div>
-        <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 4 }}>{pickup.text || 'Detecting location…'}</div>
+        <input
+          value={pickupEditing ? pickupQuery : (activePickup.text || 'Detecting location…')}
+          onFocus={() => { setPickupEditing(true); setPickupQuery(activePickup.text || ''); pickupSearch.setText(''); }}
+          onChange={(e) => { setPickupEditing(true); setPickupQuery(e.target.value); pickupSearch.setText(e.target.value); }}
+          placeholder="Type pickup city, GIDC, or landmark…"
+          style={{ ...inp, fontWeight: 700 }}
+        />
+
+        {pickupEditing && (
+          <div style={{ marginTop: 8, maxHeight: 200, overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: 10 }}>
+            {pickupSearch.busy && <div style={{ padding: 10, fontSize: 12.5, color: '#64748B' }}>Searching Ola Maps…</div>}
+            {(pickupSearch.suggestions.length ? pickupSearch.suggestions : QUICK_PLACES).map((p, i) => (
+              <button key={i} type="button" onClick={() => pickPickupPlace(p)} style={{ width: '100%', textAlign: 'left', padding: '9px 12px', border: 0, borderBottom: '1px solid #F1F5F9', background: '#fff', cursor: 'pointer' }}>
+                <b style={{ fontSize: 13.5, display: 'block' }}>{p.name}</b>
+                <small style={{ color: '#64748B' }}>{p.area || p.label}</small>
+              </button>
+            ))}
+          </div>
+        )}
 
         <hr style={{ border: 0, borderTop: '1px solid #E2E8F0', margin: '10px 0' }} />
         <small style={{ fontWeight: 800, color: '#DC2626' }}>▼ DROP / UNLOADING DESTINATION</small>
@@ -161,7 +193,6 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
           </div>
         )}
       </div>
-
       {mode === 'truck' && (
         <div style={box}>
           <b style={{ fontSize: 14 }}>Select Vehicle / Truck Size</b>
