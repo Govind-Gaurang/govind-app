@@ -1,5 +1,5 @@
-import { BUS_OPERATORS, REDBUS_IDS, AGODA_CITY_IDS } from '../../../lib/travel/data';
-import { abhiCities, redbusIds } from '../../../lib/travel/bus';
+import { BUS_OPERATORS } from '../../../lib/travel/data';
+import { abhiCities } from '../../../lib/travel/bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,10 +10,8 @@ const PRICES_API = SCHEME + 'api.' + 'travelpayouts.com' + '/aviasales/v3/prices
 const AVIASALES = SCHEME + 'www.' + 'aviasales.com';
 const CUELINKS = SCHEME + 'linksredirect.' + 'com';
 const ABHIBUS = SCHEME + 'www.' + 'abhibus.com';
-const REDBUS = SCHEME + 'www.' + 'redbus.in';
-const BOOKING = SCHEME + 'www.' + 'booking.com';
-const AGODA = SCHEME + 'www.' + 'agoda.com';
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MMT = SCHEME + 'www.' + 'makemytrip.com';
+const CLEARTRIP = SCHEME + 'www.' + 'cleartrip.com';
 const hits = new Map();
 
 const AIRLINES = { '6E': 'IndiGo', AI: 'Air India', IX: 'Air India Express', SG: 'SpiceJet', QP: 'Akasa Air', UK: 'Vistara', EK: 'Emirates', BA: 'British Airways', EY: 'Etihad', QR: 'Qatar Airways', SQ: 'Singapore Airlines' };
@@ -44,12 +42,7 @@ function daysBetween(a, b) {
 }
 
 const cleanPlace = (s) => String(s || '').replace(/[^\p{L}\p{N}\s.\-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
-const slug = (s) => cleanPlace(s).toLowerCase().replace(/\s+/g, '-');
 const ddmmyyyy = (iso) => iso.split('-').reverse().join('-');
-const ddMonyyyy = (iso) => {
-  const [y, m, d] = iso.split('-');
-  return `${d}-${MONTHS[Number(m) - 1]}-${y}`;
-};
 
 function cuelinks(target) {
   const u = new URL(CUELINKS);
@@ -156,20 +149,6 @@ async function bus(b) {
 
   const abhi = new URL(`/bus_search/${encodeURIComponent(from.city)}/${from.id}/${encodeURIComponent(to.city)}/${to.id}/${ddmmyyyy(date)}/O`, ABHIBUS);
 
-  const fs = slug(from.city);
-  const ts = slug(to.city);
-  const ids = REDBUS_IDS[fs] && REDBUS_IDS[ts] ? { fromId: REDBUS_IDS[fs], toId: REDBUS_IDS[ts] } : await redbusIds(fs, ts);
-  const red = new URL(`/bus-tickets/${fs}-to-${ts}`, REDBUS);
-  if (ids) {
-    red.searchParams.set('fromCityId', ids.fromId);
-    red.searchParams.set('toCityId', ids.toId);
-  }
-  red.searchParams.set('fromCityName', from.city);
-  red.searchParams.set('toCityName', to.city);
-  red.searchParams.set('onward', ddMonyyyy(date));
-  red.searchParams.set('srcCountry', 'IND');
-  red.searchParams.set('destCountry', 'India');
-
   const operators = BUS_OPERATORS.map((o) => ({ key: o.key, name: o.name, url: o.affiliate ? cuelinks(o.url) : o.url }));
   return reply({
     mode: 'BUS',
@@ -177,13 +156,10 @@ async function bus(b) {
     to: to.city,
     date,
     links: [
-      { label: 'Search buses on AbhiBus', url: cuelinks(abhi.toString()), prefilled: true },
-      { label: 'Search buses on RedBus', url: cuelinks(red.toString()), prefilled: !!ids }
+      { label: 'Search buses on AbhiBus (GSRTC & Private)', url: cuelinks(abhi.toString()), prefilled: true }
     ],
     operators,
-    note: ids
-      ? 'AbhiBus and RedBus open with the route and date filled in. Operator buttons open the operator\'s own site, where you pick the route and date again.'
-      : 'AbhiBus opens with the route and date filled in. RedBus opens the route page; check the date there. Operator buttons open the operator\'s own site.'
+    note: 'AbhiBus opens with the route and date filled in (including GSRTC & Private buses). Operator buttons open the operator\'s own site.'
   });
 }
 
@@ -200,31 +176,25 @@ function hotel(b) {
   if (nights < 1 || nights > 30) return reply({ error: 'Check-out must be 1 to 30 nights after check-in.' }, 422);
   if (adults < rooms) return reply({ error: 'Rooms cannot be more than guests.' }, 422);
 
-  const booking = new URL('/searchresults.html', BOOKING);
-  booking.searchParams.set('ss', city);
-  booking.searchParams.set('checkin', checkIn);
-  booking.searchParams.set('checkout', checkOut);
-  booking.searchParams.set('group_adults', String(adults));
-  booking.searchParams.set('group_children', '0');
-  booking.searchParams.set('no_rooms', String(rooms));
-  booking.searchParams.set('selected_currency', 'INR');
+  const mmt = new URL('/hotels/', MMT);
+  const ct = new URL('/hotels', CLEARTRIP);
 
-  const template = process.env.HOTEL_REDIRECT_TEMPLATE;
-  const bookingLink = template && template.includes('{url}') ? template.replace('{url}', encodeURIComponent(booking.toString())) : cuelinks(booking.toString());
-  const links = [{ label: 'See hotels on Booking.com', url: bookingLink }];
+  const links = [
+    { label: `See ${city} hotels on MakeMyTrip`, url: cuelinks(mmt.toString()) },
+    { label: `See ${city} hotels on Cleartrip`, url: cuelinks(ct.toString()) }
+  ];
 
-  const agodaId = AGODA_CITY_IDS[city.toLowerCase()];
-  if (agodaId && /^\d{1,8}$/.test(String(agodaId))) {
-    const agoda = new URL('/search', AGODA);
-    agoda.searchParams.set('city', String(agodaId));
-    agoda.searchParams.set('checkIn', checkIn);
-    agoda.searchParams.set('los', String(nights));
-    agoda.searchParams.set('rooms', String(rooms));
-    agoda.searchParams.set('adults', String(adults));
-    agoda.searchParams.set('currencyCode', 'INR');
-    links.push({ label: 'See hotels on Agoda', url: cuelinks(agoda.toString()) });
-  }
-  return reply({ mode: 'HOTEL', city, checkIn, checkOut, guests: adults, rooms, nights, links, note: 'Live room prices for your dates are shown on the hotel site in rupees. Prices and availability can change until you book.' });
+  return reply({
+    mode: 'HOTEL',
+    city,
+    checkIn,
+    checkOut,
+    guests: adults,
+    rooms,
+    nights,
+    links,
+    note: 'Live room prices in ₹ are shown on MakeMyTrip & Cleartrip. Prices and availability can change until you book.'
+  });
 }
 
 export async function POST(request) {
