@@ -37,6 +37,7 @@ export function DocsStep({ t, driver, docs, reload, onSubmit, isTestOwner, onTes
   const [geo, setGeo] = useState(false);
   const [c1, setC1] = useState(false);
   const [c2, setC2] = useState(false);
+  const [cTerms, setCTerms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -45,6 +46,7 @@ export function DocsStep({ t, driver, docs, reload, onSubmit, isTestOwner, onTes
       const s = JSON.parse(localStorage.getItem('captain_perm') || '{}');
       setC1(!!s.c1);
       setC2(!!s.c2);
+      setCTerms(!!s.cTerms);
     } catch {}
     if (navigator.permissions?.query) {
       navigator.permissions.query({ name: 'geolocation' }).then((p) => {
@@ -55,8 +57,8 @@ export function DocsStep({ t, driver, docs, reload, onSubmit, isTestOwner, onTes
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('captain_perm', JSON.stringify({ c1, c2 }));
-  }, [c1, c2]);
+    localStorage.setItem('captain_perm', JSON.stringify({ c1, c2, cTerms }));
+  }, [c1, c2, cTerms]);
 
   const done = new Array(
     !!driver?.vehicle_number,
@@ -64,7 +66,7 @@ export function DocsStep({ t, driver, docs, reload, onSubmit, isTestOwner, onTes
     !!driver?.full_name && okDoc(docs.selfie),
     okDoc(docs.id_proof),
     !!driver?.upi_verified,
-    geo && c1 && c2
+    geo && c1 && c2 && cTerms
   );
   const active = done.findIndex((d) => !d);
   const allDone = active === -1;
@@ -110,7 +112,6 @@ export function DocsStep({ t, driver, docs, reload, onSubmit, isTestOwner, onTes
   const idOk = (idKind === 'pan' ? RX.pan.test(norm(idNum)) : RX.last4.test(idNum)) && verifiedMap.id_proof;
   const upiOk = RX.upi.test(upi.trim().toLowerCase());
   const rejected = (type) => docs[type]?.status === 'rejected' && <ErrorText>{docs[type].reject_reason || 'Rejected'}</ErrorText>;
-
   return (
     <>
       <H1>{t('dc_t')}</H1>
@@ -156,6 +157,18 @@ export function DocsStep({ t, driver, docs, reload, onSubmit, isTestOwner, onTes
           </div>
           <label style={{ display: 'flex', gap: 10, fontSize: 14, margin: '8px 0' }}><input type="checkbox" checked={c1} onChange={(e) => setC1(e.target.checked)} style={{ width: 20, height: 20 }} />{t('p2')}</label>
           <label style={{ display: 'flex', gap: 10, fontSize: 14, margin: '8px 0' }}><input type="checkbox" checked={c2} onChange={(e) => setC2(e.target.checked)} style={{ width: 20, height: 20 }} />{t('p3')}</label>
+          <div style={{ marginTop: 10, padding: 10, borderRadius: 12, background: '#FEFCE8', border: '1px solid #FDE047' }}>
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, fontWeight: 700, cursor: 'pointer', lineHeight: 1.4 }}>
+              <input type="checkbox" checked={cTerms} onChange={(e) => setCTerms(e.target.checked)} style={{ width: 20, height: 20, marginTop: 2 }} />
+              <span>
+                I accept the{' '}
+                <a href="/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#2563EB', fontWeight: 900, textDecoration: 'underline' }}>
+                  Master Partner Agreement &amp; Terms (PDF)
+                </a>
+                {' '}— Govind is a 0% Commission IT SaaS platform; vehicle safety, cargo &amp; accident liability is 100% mine.
+              </span>
+            </label>
+          </div>
         </Card>
       </div>
       <ErrorText>{err}</ErrorText>
