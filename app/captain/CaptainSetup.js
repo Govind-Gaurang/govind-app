@@ -145,13 +145,10 @@ export default function CaptainSetup() {
       city: city || 'Bhavnagar',
       vehicle_type: d?.vehicle_type || 'bike',
       vehicle_number: d?.vehicle_number || form.number || 'GJ04AB1234',
-      upi_id: d?.upi_id || 'govind@ybl',
-      upi_verified: true,
       kyc_status: 'approved',
-      plan_mode: d?.plan_mode || 'pass',
-      wallet_paise: d?.wallet_paise ?? 10000,
-      online: d?.online || false,
-      referral_code: d?.referral_code || 'GOVIND49'
+      plan_mode: 'pass',
+      wallet_paise: 0,
+      online: d?.online || false
     }));
     setBusy(false);
     setStep(9);
