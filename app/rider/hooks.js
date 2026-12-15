@@ -2,52 +2,59 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiJson } from './geo';
+import { locateAndResolve, explainGeoError, loadLastKnown } from '../../lib/geo/locate';
+import { useVoiceSearch } from '../../components/VoiceMic';
 
 export const PICKUP_MSG = {
-  locating: 'Detecting your location…',
-  denied: 'Sardar Nagar, Bhavnagar (Tap GPS to update)',
-  error: 'Sardar Nagar, Bhavnagar (Tap GPS to update)',
-  unsupported: 'Sardar Nagar, Bhavnagar'
+  locating: 'Detecting your exact GPS location…',
+  denied: 'Location permission is off. Tap GPS or type your village/city.',
+  error: 'Could not read GPS. Tap GPS or type your village/city.',
+  unsupported: 'GPS not supported. Type your village/city.'
 };
 
-const FALLBACK_COORDS = { lat: 21.7565, lon: 72.1445 };
-
 export function usePickup() {
-  const [pickup, setPickup] = useState({ lat: FALLBACK_COORDS.lat, lon: FALLBACK_COORDS.lon, text: '', state: 'locating' });
+  const [pickup, setPickup] = useState({ lat: null, lon: null, text: '', state: 'locating' });
 
   const reverse = useCallback(async (lat, lon) => {
     try {
-      const d = await apiJson(`/api/geo/reverse?lat=${lat}&lon=${lon}`, {}, 8000);
-      return d.name || `Pinned location (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+      const d = await apiJson(`/api/geo/reverse?lat=${lat}&lon=${lon}`, {}, 9000);
+      return d.formatted || d.name || `Pinned location (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
     } catch {
       return `Pinned location (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
     }
   }, []);
 
   const setManual = useCallback(async (lat, lon) => {
-    setPickup({ lat, lon, text: 'Finding address…', state: 'ok' });
+    setPickup({ lat, lon, text: 'Finding exact village/city address…', state: 'ok' });
     const text = await reverse(lat, lon);
     setPickup((p) => (p.lat === lat ? { ...p, text } : p));
   }, [reverse]);
 
   const locate = useCallback(() => {
+    const ctrl = new AbortController();
     setPickup((p) => ({ ...p, state: 'locating' }));
-    if (!navigator.geolocation) {
-      return setPickup({ lat: FALLBACK_COORDS.lat, lon: FALLBACK_COORDS.lon, text: PICKUP_MSG.unsupported, state: 'ok' });
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => setManual(pos.coords.latitude, pos.coords.longitude),
-      (err) => {
-        const msg = err.code === 1 ? PICKUP_MSG.denied : PICKUP_MSG.error;
-        setPickup({ lat: FALLBACK_COORDS.lat, lon: FALLBACK_COORDS.lon, text: msg, state: 'ok' });
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
-    );
-  }, [setManual]);
+    locateAndResolve({
+      signal: ctrl.signal,
+      onFix: (pos) => {
+        setPickup((p) => ({ ...p, lat: pos.lat, lon: pos.lon, text: 'Resolving village & pincode…', state: 'ok' }));
+      }
+    })
+      .then(({ pos, address, addressError }) => {
+        const label = address?.formatted || address?.name || addressError || `GPS (${pos.lat.toFixed(4)}, ${pos.lon.toFixed(4)})`;
+        setPickup({ lat: pos.lat, lon: pos.lon, text: label, state: 'ok' });
+      })
+      .catch((err) => {
+        const last = loadLastKnown();
+        if (last?.pos) {
+          setPickup({ lat: last.pos.lat, lon: last.pos.lon, text: last.address?.formatted || explainGeoError(err), state: 'ok' });
+        } else {
+          setPickup({ lat: null, lon: null, text: explainGeoError(err), state: 'ok' });
+        }
+      });
+    return () => ctrl.abort();
+  }, []);
 
-  useEffect(() => {
-    locate();
-  }, [locate]);
+  useEffect(() => locate(), [locate]);
 
   return { pickup, locate, setManual, reverse };
 }
@@ -61,9 +68,7 @@ export function usePlaceSearch(lat, lon) {
   const ctrl = useRef(null);
   const loc = useRef({ lat, lon });
 
-  useEffect(() => {
-    loc.current = { lat, lon };
-  });
+  useEffect(() => { loc.current = { lat, lon }; });
 
   const setText = useCallback((val) => {
     setTextState(val);
@@ -119,9 +124,7 @@ export function useNearby(lat, lon) {
     setState((s) => ({ ...s, loading: true, error: '' }));
     apiJson(`/api/geo/nearby?lat=${lat}&lon=${lon}`, { signal: c.signal }, 20000)
       .then((d) => setState({ places: Array.isArray(d.places) ? d.places : [], loading: false, error: '' }))
-      .catch((e) => {
-        if (!e.aborted) setState({ places: [], loading: false, error: e.message });
-      });
+      .catch((e) => { if (!e.aborted) setState({ places: [], loading: false, error: e.message }); });
     return () => c.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
@@ -130,33 +133,8 @@ export function useNearby(lat, lon) {
 }
 
 export function useVoice(onText) {
-  const [voiceOk, setOk] = useState(false);
-  const [voiceMsg, setMsg] = useState('');
-  const cb = useRef(onText);
-
-  useEffect(() => {
-    cb.current = onText;
-  });
-  useEffect(() => {
-    setOk(!!(window.SpeechRecognition || window.webkitSpeechRecognition));
-  }, []);
-
-  const startVoice = useCallback(() => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return;
-    const rec = new SR();
-    rec.lang = navigator.language || 'en-IN';
-    rec.onstart = () => setMsg('Listening…');
-    rec.onresult = (e) => {
-      const t = e.results?.[0]?.[0]?.transcript;
-      if (t) cb.current?.(t);
-    };
-    rec.onerror = (e) => setMsg(e.error === 'not-allowed' ? 'Microphone permission denied.' : 'Voice search failed. Please type.');
-    rec.onend = () => setMsg((m) => (m === 'Listening…' ? '' : m));
-    try {
-      rec.start();
-    } catch {}
-  }, []);
-
-  return { voiceOk, voiceMsg, startVoice };
+  const [lang, setLang] = useState('gu-IN');
+  const { supported, state, error, start } = useVoiceSearch({ lang, onResult: onText });
+  const voiceMsg = state === 'listening' ? 'Listening… Speak village, area or city' : state === 'error' ? error : '';
+  return { voiceOk: supported, voiceMsg, startVoice: start, lang, setLang, listening: state === 'listening' };
 }
