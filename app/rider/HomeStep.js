@@ -1,7 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import { PICKUP_MSG } from './hooks';
 import { isFav } from './storage';
+import AddressConfirm from '../../components/AddressConfirm';
 
 function GoogleMicIcon() {
   return (
@@ -39,17 +41,42 @@ export function NearbyList({ nearby, recents, onPick, onFav }) {
 
 const h3 = { fontSize: 13, color: '#475569', margin: '16px 0 4px', fontWeight: 700 };
 
-export default function HomeStep({ pickup, onLocate, onOpenSearch, onMic, voiceOk, recents, nearby, onPick, onFav }) {
+export default function HomeStep({ pickup, onLocate, onManualPickup, onOpenSearch, onMic, voiceOk, recents, nearby, onPick, onFav }) {
+  const [editHouse, setEditHouse] = useState(false);
+
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
         <span style={{ width: 12, height: 12, borderRadius: 99, background: '#16A34A', flex: '0 0 12px' }} />
         <div style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600 }}>
-          <small style={{ color: '#15803D', display: 'block' }}>Your location</small>
+          <small style={{ color: '#15803D', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span>Your pickup location</span>
+            {pickup.pos?.accuracy && <span style={{ background: '#DCFCE7', padding: '1px 6px', borderRadius: 6, fontSize: 10, fontWeight: 800 }}>±{pickup.pos.accuracy}m</span>}
+          </small>
           {pickup.state === 'ok' ? pickup.text : PICKUP_MSG[pickup.state]}
         </div>
-        <button type="button" onClick={onLocate} style={{ padding: '8px 12px', borderRadius: 10, border: 0, background: '#16A34A', color: '#fff', fontWeight: 700, fontSize: 12 }}>GPS</button>
+        <button type="button" onClick={() => setEditHouse((v) => !v)} style={{ padding: '7px 10px', borderRadius: 9, border: '1.5px solid #0F172A', background: '#FEFCE8', color: '#0F172A', fontWeight: 800, fontSize: 11 }}>
+          🏠 {editHouse ? 'Close' : 'House No.'}
+        </button>
+        <button type="button" onClick={onLocate} style={{ padding: '8px 11px', borderRadius: 10, border: 0, background: '#16A34A', color: '#fff', fontWeight: 800, fontSize: 12 }}>GPS</button>
       </div>
+
+      {editHouse && pickup.address && (
+        <div style={{ marginBottom: 12 }}>
+          <AddressConfirm
+            key={pickup.address.formatted || 'addr'}
+            pos={pickup.pos}
+            address={pickup.address}
+            onConfirm={(p) => {
+              if (p.house) {
+                try { localStorage.setItem('govind_saved_house', p.house); } catch {}
+              }
+              onManualPickup?.(p.lat || pickup.lat, p.lon || pickup.lon, p.address);
+              setEditHouse(false);
+            }}
+          />
+        </div>
+      )}
 
       <div style={{ display: 'flex', gap: 8 }}>
         <button type="button" onClick={onOpenSearch} style={{ flex: 1, textAlign: 'left', padding: '15px 14px', borderRadius: 14, border: '1.5px solid #0F172A', background: '#fff', fontSize: 16, fontWeight: 700 }}>🔍 Where are you going?</button>
