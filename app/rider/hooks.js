@@ -6,49 +6,61 @@ import { locateAndResolve, explainGeoError, loadLastKnown } from '../../lib/geo/
 import { useVoiceSearch } from '../../components/VoiceMic';
 
 export const PICKUP_MSG = {
-  locating: 'Detecting your exact GPS location…',
+  locating: 'Locking exact GPS (10–15m)…',
   denied: 'Location permission is off. Tap GPS or type your village/city.',
   error: 'Could not read GPS. Tap GPS or type your village/city.',
   unsupported: 'GPS not supported. Type your village/city.'
 };
 
 export function usePickup() {
-  const [pickup, setPickup] = useState({ lat: null, lon: null, text: '', state: 'locating' });
+  const [pickup, setPickup] = useState({ lat: null, lon: null, text: '', state: 'locating', pos: null, address: null });
 
   const reverse = useCallback(async (lat, lon) => {
     try {
       const d = await apiJson(`/api/geo/reverse?lat=${lat}&lon=${lon}`, {}, 9000);
-      return d.formatted || d.name || `Pinned location (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+      return d;
     } catch {
-      return `Pinned location (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+      return { formatted: `Pinned location (${lat.toFixed(4)}, ${lon.toFixed(4)})` };
     }
   }, []);
 
-  const setManual = useCallback(async (lat, lon) => {
-    setPickup({ lat, lon, text: 'Finding exact village/city address…', state: 'ok' });
-    const text = await reverse(lat, lon);
-    setPickup((p) => (p.lat === lat ? { ...p, text } : p));
+  const setManual = useCallback(async (lat, lon, customText = '') => {
+    if (customText) {
+      setPickup((p) => ({ ...p, lat, lon, text: customText, state: 'ok' }));
+      return;
+    }
+    setPickup((p) => ({ ...p, lat, lon, text: 'Finding exact street & society…', state: 'ok' }));
+    const d = await reverse(lat, lon);
+    const label = d.formatted || d.name || `Pinned location (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+    setPickup((p) => (p.lat === lat ? { ...p, text: label, address: d } : p));
   }, [reverse]);
 
   const locate = useCallback(() => {
     const ctrl = new AbortController();
-    setPickup((p) => ({ ...p, state: 'locating' }));
+    const last = loadLastKnown();
+    if (last?.pos) {
+      setPickup({ lat: last.pos.lat, lon: last.pos.lon, text: last.address?.formatted || 'Refining exact GPS…', state: 'ok', pos: last.pos, address: last.address || null });
+    } else {
+      setPickup((p) => ({ ...p, state: 'locating' }));
+    }
+
     locateAndResolve({
       signal: ctrl.signal,
       onFix: (pos) => {
-        setPickup((p) => ({ ...p, lat: pos.lat, lon: pos.lon, text: 'Resolving village & pincode…', state: 'ok' }));
+        setPickup((p) => ({ ...p, lat: pos.lat, lon: pos.lon, pos, text: p.text || `GPS locked (±${pos.accuracy}m)…`, state: 'ok' }));
       }
     })
       .then(({ pos, address, addressError }) => {
-        const label = address?.formatted || address?.name || addressError || `GPS (${pos.lat.toFixed(4)}, ${pos.lon.toFixed(4)})`;
-        setPickup({ lat: pos.lat, lon: pos.lon, text: label, state: 'ok' });
+        const savedHouse = typeof window !== 'undefined' ? (localStorage.getItem('govind_saved_house') || '') : '';
+        const baseLabel = address?.formatted || address?.name || addressError || `GPS (${pos.lat.toFixed(4)}, ${pos.lon.toFixed(4)})`;
+        const label = savedHouse && !baseLabel.toLowerCase().startsWith(savedHouse.toLowerCase()) ? `${savedHouse}, ${baseLabel}` : baseLabel;
+        setPickup({ lat: pos.lat, lon: pos.lon, text: label, state: 'ok', pos, address });
       })
       .catch((err) => {
-        const last = loadLastKnown();
         if (last?.pos) {
-          setPickup({ lat: last.pos.lat, lon: last.pos.lon, text: last.address?.formatted || explainGeoError(err), state: 'ok' });
+          setPickup({ lat: last.pos.lat, lon: last.pos.lon, text: last.address?.formatted || explainGeoError(err), state: 'ok', pos: last.pos, address: last.address || null });
         } else {
-          setPickup({ lat: null, lon: null, text: explainGeoError(err), state: 'ok' });
+          setPickup({ lat: null, lon: null, text: explainGeoError(err), state: 'ok', pos: null, address: null });
         }
       });
     return () => ctrl.abort();
@@ -85,9 +97,9 @@ export function usePlaceSearch(lat, lon) {
       const c = new AbortController();
       ctrl.current = c;
       const { lat: la, lon: lo } = loc.current;
-      const near = Number.isFinite(la) && Number.isFinite(lo) ? `&lat=${la.toFixed(4)}&lon=${lo.toFixed(4)}` : '';
+      const near = Number.isFinite(la) && Number.isFinite(lo) ? `&lat=${la.toFixed(5)}&lon=${lo.toFixed(5)}` : '';
       try {
-        const d = await apiJson(`/api/geo/search?app=rider&q=${encodeURIComponent(val.trim())}${near}`, { signal: c.signal }, 10000);
+        const d = await apiJson(`/api/geo/search?app=rider&q=${encodeURIComponent(val.trim())}${near}`, { signal: c.signal }, 8000);
         const list = Array.isArray(d.results) ? d.results : Array.isArray(d.items) ? d.items : [];
         setSuggestions(list.slice(0, 8));
         setBusy(false);
@@ -98,7 +110,7 @@ export function usePlaceSearch(lat, lon) {
           setBusy(false);
         }
       }
-    }, 350);
+    }, 180);
   }, []);
 
   const reset = useCallback((val = '') => {
