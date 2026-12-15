@@ -73,6 +73,7 @@ export default function RiderGovindPage() {
     const t = setInterval(poll, 8000);
     return () => { off = true; clearInterval(t); };
   }, [step, pickup.lat, pickup.lon]);
+
   useEffect(() => {
     if (!ride || !ACTIVE.includes(ride.status)) return;
     const t = setInterval(async () => {
@@ -109,7 +110,6 @@ export default function RiderGovindPage() {
     setQuote(EMPTY_QUOTE);
     setStep('fare');
   }, [search]);
-
   async function bookNow() {
     const opt = quote.data?.options?.find((o) => o.vehicle === vehicle);
     if (booking || !opt) return;
@@ -169,6 +169,7 @@ export default function RiderGovindPage() {
     setTab('ride');
     setStep('home');
   }
+
   const favToggle = (p) => setRecents(toggleFav(p));
   const rp = ride?.pickup && Number.isFinite(ride.pickup.lat) ? { lat: ride.pickup.lat, lng: ride.pickup.lon } : null;
   const rd = ride?.drop && Number.isFinite(ride.drop.lat) ? { lat: ride.drop.lat, lng: ride.drop.lon } : null;
@@ -192,7 +193,7 @@ export default function RiderGovindPage() {
         <header style={{ background: '#0F172A', color: '#F8FAFC', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flex: '0 0 auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <a href="/" style={{ color: '#FACC15', textDecoration: 'none', fontWeight: 900, fontSize: 16 }}>←</a>
-            <div><b style={{ fontSize: 15, color: '#FACC15' }}>GOVIND SUPER APP</b><br /><small style={{ fontSize: 10.5, color: '#94A3B8' }}>Ride • Parcel • Truck • Travel</small></div>
+            <div><b style={{ fontSize: 15, color: '#FACC15' }}>RIDER GOVIND</b><br /><small style={{ fontSize: 10.5, color: '#94A3B8' }}>Ride • Parcel • Truck • Travel</small></div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" onClick={() => setHelpOpen(true)} style={{ padding: '7px 11px', borderRadius: 999, border: '1px solid #334155', background: '#1E293B', color: '#fff', fontSize: 11.5, fontWeight: 700 }}>Support</button>
@@ -217,7 +218,7 @@ export default function RiderGovindPage() {
         </section>
       ) : step === 'home' ? (
         <section style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: '#fff', padding: 14 }}>
-          <HomeStep pickup={pickup} onLocate={locate} onOpenSearch={() => setStep('search')} onMic={() => voice.startVoice()} voiceOk={voice.voiceOk} recents={recents} nearby={nearby} onPick={chooseDrop} onFav={favToggle} />
+          <HomeStep pickup={pickup} onLocate={locate} onManualPickup={setManual} onOpenSearch={() => setStep('search')} onMic={() => voice.startVoice()} voiceOk={voice.voiceOk} recents={recents} nearby={nearby} onPick={chooseDrop} onFav={favToggle} />
         </section>
       ) : (
         <div style={{ position: 'absolute', inset: 0 }}>
