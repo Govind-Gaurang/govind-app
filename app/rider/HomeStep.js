@@ -3,6 +3,17 @@
 import { PICKUP_MSG } from './hooks';
 import { isFav } from './storage';
 
+function GoogleMicIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z" />
+      <path fill="#34A853" d="M11 18.92V22h2v-3.08c3.39-.49 6-3.39 6-6.92h-2c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92z" />
+      <path fill="#FBBC05" d="M7 12H5c0 1.76.65 3.37 1.72 4.61l1.42-1.42C7.43 14.34 7 13.22 7 12z" />
+      <path fill="#EA4335" d="M17 12c0 1.22-.43 2.34-1.14 3.19l1.42 1.42C18.35 15.37 19 13.76 19 12h-2z" />
+    </svg>
+  );
+}
+
 export function PlaceRow({ place, sub, onPick, fav, onFav }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid #F1F5F9' }}>
@@ -42,7 +53,11 @@ export default function HomeStep({ pickup, onLocate, onOpenSearch, onMic, voiceO
 
       <div style={{ display: 'flex', gap: 8 }}>
         <button type="button" onClick={onOpenSearch} style={{ flex: 1, textAlign: 'left', padding: '15px 14px', borderRadius: 14, border: '1.5px solid #0F172A', background: '#fff', fontSize: 16, fontWeight: 700 }}>🔍 Where are you going?</button>
-        {voiceOk && <button type="button" onClick={onMic} aria-label="Voice search" style={{ padding: '0 14px', borderRadius: 14, border: '1.5px solid #111', background: '#FACC15', fontWeight: 800, fontSize: 14 }}>🎤 बोलें</button>}
+        {voiceOk && (
+          <button type="button" onClick={onMic} aria-label="Voice search" style={{ width: 52, borderRadius: 14, border: '1.5px solid #CBD5E1', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
+            <GoogleMicIcon />
+          </button>
+        )}
       </div>
 
       {recents.length > 0 && (
