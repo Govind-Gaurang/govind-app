@@ -1,4 +1,5 @@
-import crypto from 'crypto';
+import { randomUUID } from 'crypto';
+import { getSecret } from '../../../../lib/platform/settings';
 import { parseNominatim, parseOla, mergeAddress, isComplete, score, EMPTY_ADDRESS } from '../../../../lib/geo/address';
 
 export const dynamic = 'force-dynamic';
@@ -20,12 +21,12 @@ function remember(key, value) {
 }
 
 async function fromOla(lat, lon) {
-  const key = process.env.OLA_RIDER_API_KEY || process.env.NEXT_PUBLIC_OLA_MAPS_API_KEY || '';
+  const key = (await getSecret('OLA_RIDER_API_KEY').catch(() => null)) || (await getSecret('OLA_CAPTAIN_API_KEY').catch(() => null));
   if (!key) return null;
   const url = new URL('/places/v1/reverse-geocode', OLA);
   url.searchParams.set('latlng', `${lat},${lon}`);
   url.searchParams.set('api_key', key);
-  const res = await fetch(url, { headers: { 'X-Request-Id': crypto.randomUUID(), Accept: 'application/json' }, signal: AbortSignal.timeout(4000), cache: 'no-store' });
+  const res = await fetch(url, { headers: { 'X-Request-Id': randomUUID(), Accept: 'application/json' }, signal: AbortSignal.timeout(5000), cache: 'no-store' });
   if (!res.ok) return null;
   return parseOla(await res.json());
 }
@@ -75,7 +76,7 @@ export async function GET(request) {
   let source = '';
   try {
     addr = await fromOla(lat, lon);
-    if (addr) source = 'ola';
+    if (addr && addr.formatted) source = 'ola';
   } catch {}
   if (!addr || !isComplete(addr)) {
     let osm = null;
@@ -83,7 +84,7 @@ export async function GET(request) {
       osm = await fromNominatim(lat, lon);
     } catch {}
     if (osm) {
-      addr = addr ? mergeAddress(addr, osm) : osm;
+      addr = addr && addr.formatted ? mergeAddress(addr, osm) : osm;
       source = source ? 'ola+nominatim' : 'nominatim';
     }
   }
