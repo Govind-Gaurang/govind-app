@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "shop.govind.app",
+      "sha256_cert_fingerprints": [
+        "FC:93:59:BB:93:F2:72:C1:75:8A:5C:4B:6B:67:A7:7D:AD:3F:54:F1:94:65:C1:A6:DC:81:1E:03:EE:A5:E9:A2"
+      ]
+    }
+  }
+]
