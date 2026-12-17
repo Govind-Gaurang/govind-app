@@ -3,9 +3,26 @@
 import { useEffect, useState } from 'react';
 import { inr } from './geo';
 
-const REASONS = new Array('Driver is taking too long', 'Booked by mistake', 'Changed my plan', 'Driver asked me to cancel', 'Other');
-const ASSIGNED = new Array('ACCEPTED', 'ARRIVING', 'ARRIVED');
-const TEXT = { ACCEPTED: 'Driver accepted your ride', ARRIVING: 'Driver is on the way', ARRIVED: 'Driver has arrived', STARTED: 'Trip in progress', COMPLETED: 'Trip completed', CANCELLED: 'Ride cancelled', NO_DRIVER_FOUND: 'No driver found nearby' };
+const REASONS = [
+  { label: 'Driver asked me to cancel', valid: true },
+  { label: 'Driver is taking too long', valid: true },
+  { label: 'Vehicle or driver does not match', valid: true },
+  { label: 'Safety concern', valid: true },
+  { label: 'Changed my plan', valid: false },
+  { label: 'Booked by mistake', valid: false },
+  { label: 'Other', valid: false }
+];
+
+const ASSIGNED = ['ACCEPTED', 'ARRIVING', 'ARRIVED'];
+const TEXT = {
+  ACCEPTED: 'Driver accepted your ride',
+  ARRIVING: 'Driver is on the way',
+  ARRIVED: 'Driver has arrived',
+  STARTED: 'Trip in progress',
+  COMPLETED: 'Trip completed',
+  CANCELLED: 'Ride cancelled',
+  NO_DRIVER_FOUND: 'No driver found nearby'
+};
 const btn = (bg, color = '#fff') => ({ width: '100%', padding: 13, border: 0, borderRadius: 12, background: bg, color, fontWeight: 800, fontSize: 15 });
 
 function UpiQr({ link }) {
@@ -34,6 +51,9 @@ export default function RideStep({ ride, tipTotal, error, onTip, onCancel, onRat
   const link = upi ? 'upi://pay?pa=' + encodeURIComponent(upi).replace('%40', '@') + '&pn=' + encodeURIComponent(ride.driver?.name || 'Driver') + '&am=' + total.toFixed(2) + '&cu=INR&tn=' + encodeURIComponent('Rider Govind ' + ride.id) : '';
   const showQr = ride.payMode === 'UPI' && (st === 'STARTED' || st === 'COMPLETED');
 
+  const chosen = REASONS.find((r) => r.label === reason);
+  const estFee = st === 'SEARCHING' || !chosen || chosen.valid ? 0 : Math.min(Math.round(total * 0.1), 100);
+
   async function run(fn) {
     setBusy(true);
     try { return await fn(); } finally { setBusy(false); }
@@ -49,7 +69,7 @@ export default function RideStep({ ride, tipTotal, error, onTip, onCancel, onRat
         <div style={{ background: '#FEFCE8', borderRadius: 12, padding: 12, marginBottom: 10 }}>
           <b style={{ fontSize: 13 }}>Add a tip to find a driver faster</b>
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-            {new Array(10, 20, 30).map((a) => (
+            {[10, 20, 30].map((a) => (
               <button key={a} type="button" disabled={busy} onClick={() => run(() => onTip(a))} style={{ flex: 1, padding: 10, borderRadius: 10, border: '1.5px solid #CA8A04', background: '#fff', fontWeight: 800 }}>+₹{a}</button>
             ))}
           </div>
@@ -59,8 +79,10 @@ export default function RideStep({ ride, tipTotal, error, onTip, onCancel, onRat
       {(ASSIGNED.includes(st) || st === 'STARTED') && ride.driver && (
         <div style={{ border: '1px solid #E2E8F0', borderRadius: 12, padding: 12, marginBottom: 10 }}>
           <b style={{ fontSize: 16 }}>{ride.driver.name}</b>
-          <p style={{ margin: '2px 0', fontSize: 13, color: '#475569' }}>{ride.driver.vehicleNo}{ride.driver.rating ? ' • ★ ' + ride.driver.rating : ''}</p>
-          {ride.driver.phone && <a href={'tel:' + ride.driver.phone} style={{ fontSize: 13, fontWeight: 700 }}>Call driver</a>}
+          <p style={{ margin: '2px 0 6px', fontSize: 13, color: '#475569' }}>{ride.driver.vehicleNo}{ride.driver.rating ? ' • ★ ' + ride.driver.rating : ''}</p>
+          {ride.driver.phone && (
+            <a href={'tel:' + ride.driver.phone} style={{ display: 'inline-block', padding: '7px 14px', borderRadius: 8, background: '#16A34A', color: '#fff', fontSize: 13, fontWeight: 800, textDecoration: 'none' }}>📞 Call driver</a>
+          )}
         </div>
       )}
 
@@ -82,7 +104,7 @@ export default function RideStep({ ride, tipTotal, error, onTip, onCancel, onRat
         <div style={{ textAlign: 'center', marginBottom: 10 }}>
           <b>Rate your trip</b>
           <div style={{ fontSize: 34 }}>
-            {new Array(1, 2, 3, 4, 5).map((n) => (
+            {[1, 2, 3, 4, 5].map((n) => (
               <button key={n} type="button" aria-label={n + ' star'} disabled={busy} onClick={() => run(async () => { setStars(n); if (await onRate(n)) setRated(true); })} style={{ border: 0, background: 'none', fontSize: 34, color: n <= stars ? '#F59E0B' : '#CBD5E1' }}>★</button>
             ))}
           </div>
@@ -95,13 +117,16 @@ export default function RideStep({ ride, tipTotal, error, onTip, onCancel, onRat
         <div style={{ border: '1px solid #FECACA', borderRadius: 12, padding: 12 }}>
           <b style={{ fontSize: 14 }}>Why are you cancelling?</b>
           {REASONS.map((r) => (
-            <label key={r} style={{ display: 'flex', gap: 8, padding: '8px 0', fontSize: 14 }}>
-              <input type="radio" name="reason" checked={reason === r} onChange={() => setReason(r)} />{r}
+            <label key={r.label} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', fontSize: 14, borderBottom: '1px solid #F8FAFC' }}>
+              <input type="radio" name="reason" checked={reason === r.label} onChange={() => setReason(r.label)} />
+              <span style={{ flex: 1 }}>{r.label}</span>
+              {r.valid && st !== 'SEARCHING' && <span style={{ fontSize: 11, color: '#15803D', fontWeight: 700 }}>No fee</span>}
             </label>
           ))}
-          <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+          {reason && <p style={{ margin: '8px 0 4px', fontSize: 13, fontWeight: 800 }}>Estimated cancellation fee: ₹{estFee}</p>}
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
             <button type="button" onClick={() => setCancelOpen(false)} style={{ ...btn('#F1F5F9', '#0F172A'), flex: 1 }}>Keep ride</button>
-            <button type="button" disabled={!reason || busy} onClick={() => run(() => onCancel(reason))} style={{ ...btn('#DC2626'), flex: 1, opacity: !reason || busy ? 0.6 : 1 }}>Confirm cancel</button>
+            <button type="button" disabled={!reason || busy} onClick={() => run(() => onCancel(reason))} style={{ ...btn('#DC2626'), flex: 1, opacity: !reason || busy ? 0.6 : 1 }}>{busy ? 'Cancelling…' : 'Confirm cancel'}</button>
           </div>
         </div>
       )}
