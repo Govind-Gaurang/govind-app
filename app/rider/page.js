@@ -258,7 +258,7 @@ export default function RiderGovindPage() {
       )}
 
       {showHeader && <BottomNav tab={tab} onTab={(t) => { setTab(t); if (!ride) setStep('home'); }} />}
-      <SupportSheet open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <SupportSheet open={helpOpen} onClose={() => setHelpOpen(false)} ride={ride} onCancelRide={() => setStep('ride')} />
     </main>
   );
 }
