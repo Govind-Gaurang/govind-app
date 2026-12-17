@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const LANGS = [
-  { code: 'gu-IN', label: 'ગુ', name: 'ગુજરાતી' },
-  { code: 'hi-IN', label: 'हि', name: 'हिन्दी' },
-  { code: 'en-IN', label: 'EN', name: 'English' }
+  { code: 'gu-IN', label: 'ગુ' },
+  { code: 'hi-IN', label: 'हि' },
+  { code: 'en-IN', label: 'EN' }
 ];
 
 const QUICK = {
@@ -52,6 +52,7 @@ export default function SupportSheet({ open, onClose, ride, onCancelRide }) {
     }
     return () => { alive.current = false; };
   }, [open]);
+
   const ask = useCallback(async (inputText, autoListenNext = false) => {
     const text = String(inputText || '').trim();
     if (!text || busy) return;
@@ -79,15 +80,26 @@ export default function SupportSheet({ open, onClose, ride, onCancelRide }) {
     }
 
     const isCancel = ['cancel', 'કેન્સલ', 'રદ', 'कैंसल', 'रद्द'].some((w) => low.includes(w));
-    if (isCancel && ride && ['SEARCHING', 'ACCEPTED', 'ARRIVING', 'ARRIVED'].includes(ride.status)) {
-      const reply = lang === 'gu-IN'
-        ? 'હું રાઈડ કેન્સલ સ્ક્રીન ખોલું છું, ત્યાં કારણ પસંદ કરીને પુષ્ટિ કરો.'
-        : lang === 'hi-IN'
-          ? 'मैं राइड कैंसल स्क्रीन खोल रहा हूँ, वहाँ कारण चुनकर पुष्टि करें।'
-          : 'Opening the ride cancellation options for you now.';
+    if (isCancel) {
+      const canNow = ride && ['SEARCHING', 'ACCEPTED', 'ARRIVING', 'ARRIVED'].includes(ride.status);
+      const reply = canNow
+        ? (lang === 'gu-IN' ? 'હું રાઈડ કેન્સલ સ્ક્રીન ખોલું છું.' : lang === 'hi-IN' ? 'मैं राइड कैंसल स्क्रीन खोल रहा हूँ।' : 'Opening ride cancellation options now.')
+        : (lang === 'gu-IN' ? 'હાલમાં કેન્સલ કરવા માટે કોઈ ચાલુ રાઈડ નથી.' : lang === 'hi-IN' ? 'अभी कैंसल करने के लिए कोई चालू राइड नहीं है।' : 'You do not have an active ride to cancel.');
       setMessages((prev) => [...prev, { role: 'ai', text: reply }]);
       speakText(reply, lang);
-      setTimeout(() => { if (alive.current) { onClose(); onCancelRide?.(); } }, 900);
+      if (canNow) setTimeout(() => { if (alive.current) { onClose(); onCancelRide?.(); } }, 900);
+      return;
+    }
+
+    const isFare = ['fare', 'upi', 'payment', 'ભાડું', 'પેમેન્ટ', 'किराया', 'पेमेंट'].some((w) => low.includes(w));
+    if (isFare) {
+      const reply = lang === 'gu-IN'
+        ? 'Govind 0% કમિશન લે છે. રાઈડ પૂરી થયા પછી તમે સીધા ડ્રાઈવરને UPI QR અથવા Cash થી ભાડું ચૂકવી શકો છો.'
+        : lang === 'hi-IN'
+          ? 'Govind 0% कमीशन लेता है। राइड पूरी होने पर आप सीधे ड्राइवर को UPI QR या Cash से भुगतान कर सकते हैं।'
+          : 'Govind charges 0% commission. You pay the driver directly via UPI QR or Cash after your ride.';
+      setMessages((prev) => [...prev, { role: 'ai', text: reply }]);
+      speakText(reply, lang);
       return;
     }
 
@@ -115,9 +127,7 @@ export default function SupportSheet({ open, onClose, ride, onCancelRide }) {
     }
 
     setBusy(true);
-    const rideSummary = ride
-      ? `Active Ride: status=${ride.status}, vehicle=${ride.vehicle}, fare=Rs.${ride.fare}, driver=${ride.driver?.name || 'not assigned'}, plate=${ride.driver?.vehicleNo || 'N/A'}, otp=${ride.otp || 'N/A'}.`
-      : 'No active ride right now.';
+    const rideSummary = ride ? `Active Ride: status=${ride.status}, vehicle=${ride.vehicle}, fare=Rs.${ride.fare}.` : 'No active ride.';
 
     try {
       const res = await fetch('/api/ai-brain', {
@@ -126,15 +136,19 @@ export default function SupportSheet({ open, onClose, ride, onCancelRide }) {
         body: JSON.stringify({
           mode: 'HELPLINE',
           prompt: text.slice(0, 500),
-          context: `You are Govind Super App voice helpline in Gujarat, India. Reply in 1-2 short spoken sentences ONLY in ${lang === 'gu-IN' ? 'Gujarati' : lang === 'hi-IN' ? 'Hindi' : 'English'}. No markdown, no bullet points, no emojis. ${rideSummary} Govind charges 0% commission; rider pays driver directly via UPI or Cash. For emergencies tell them to call 112.`
+          context: `You are Govind Super App voice helpline in Gujarat, India. Reply in 1-2 short spoken sentences ONLY in ${lang === 'gu-IN' ? 'Gujarati' : lang === 'hi-IN' ? 'Hindi' : 'English'}. No markdown. ${rideSummary} For emergencies call 112.`
         }),
         signal: c.signal
       });
-      if (!res.ok || !res.body) {
-        const raw = await res.text().catch(() => '');
-        let m = '';
-        try { m = JSON.parse(raw).error; } catch {}
-        throw new Error(m || `Support unavailable (HTTP ${res.status}).`);
+      if (!res.ok) throw new Error(`Support unavailable (HTTP ${res.status}).`);
+
+      const ctype = res.headers.get('content-type') || '';
+      if (!ctype.includes('text/event-stream') || !res.body) {
+        const d = await res.json().catch(() => ({}));
+        const reply = d.reply || d.text || d.answer || d.message || 'Please call 112 for emergencies.';
+        setMessages((prev) => [...prev, { role: 'ai', text: reply }]);
+        speakText(reply, lang);
+        return;
       }
 
       const reader = res.body.getReader();
@@ -171,14 +185,16 @@ export default function SupportSheet({ open, onClose, ride, onCancelRide }) {
         lines.forEach(handle);
       }
       if (buf) handle(buf);
-      if (full) {
-        speakText(full, lang);
-        if (autoListenNext && handsFree && alive.current) {
-          setTimeout(() => { if (alive.current) startVoice(); }, 2500);
-        }
+      if (!full) {
+        full = lang === 'gu-IN' ? 'મદદ માટે 112 પર કૉલ કરો અથવા તમારો પ્રશ્ન ફરી પૂછો.' : 'Please ask your question again or call 112 in an emergency.';
+        setMessages((prev) => { const copy = [...prev]; copy[copy.length - 1] = { role: 'ai', text: full }; return copy; });
+      }
+      speakText(full, lang);
+      if (autoListenNext && handsFree && alive.current) {
+        setTimeout(() => { if (alive.current) startVoice(); }, 2500);
       }
     } catch (e) {
-      if (e.name !== 'AbortError') setErr(e.message || 'Support is busy. For emergencies call 112.');
+      if (e.name !== 'AbortError') setErr(e.message || 'Support busy. Call 112 in emergency.');
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -219,16 +235,16 @@ export default function SupportSheet({ open, onClose, ride, onCancelRide }) {
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 900, background: 'rgba(15,23,42,.65)', display: 'flex', alignItems: 'flex-end' }} onClick={onClose}>
-      <div style={{ width: '100%', maxWidth: 480, margin: '0 auto', background: '#fff', borderRadius: '20px 20px 0 0', padding: 14, maxHeight: '85dvh', display: 'flex', flexDirection: 'column' }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, paddingBottom: 10, borderBottom: '1px solid #E2E8F0' }}>
-          <b style={{ flex: 1, fontSize: 16 }}>🎙️ Govind AI Voice Call</b>
+      <div style={{ width: '100%', maxWidth: 480, margin: '0 auto', background: '#fff', borderRadius: '20px 20px 0 0', padding: 14, boxSizing: 'border-box', maxHeight: '85dvh', display: 'flex', flexDirection: 'column' }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, paddingBottom: 10, borderBottom: '1px solid #E2E8F0' }}>
+          <b style={{ flex: 1, fontSize: 15, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>🎙️ Govind AI Call</b>
           {LANGS.map((l) => (
-            <button key={l.code} type="button" onClick={() => setLang(l.code)} style={{ padding: '5px 9px', borderRadius: 99, border: '1.5px solid ' + (lang === l.code ? '#0F172A' : '#CBD5E1'), background: lang === l.code ? '#0F172A' : '#fff', color: lang === l.code ? '#fff' : '#0F172A', fontWeight: 800, fontSize: 12 }}>{l.label}</button>
+            <button key={l.code} type="button" onClick={() => setLang(l.code)} style={{ flexShrink: 0, padding: '4px 8px', borderRadius: 99, border: '1.5px solid ' + (lang === l.code ? '#0F172A' : '#CBD5E1'), background: lang === l.code ? '#0F172A' : '#fff', color: lang === l.code ? '#fff' : '#0F172A', fontWeight: 800, fontSize: 11.5 }}>{l.label}</button>
           ))}
-          <button type="button" onClick={onClose} aria-label="Close support" style={{ border: 0, background: 'none', fontSize: 20, padding: '0 4px' }}>✕</button>
+          <button type="button" onClick={onClose} aria-label="Close support" style={{ flexShrink: 0, width: 30, height: 30, borderRadius: 99, border: 0, background: '#F1F5F9', fontSize: 16, fontWeight: 800 }}>✕</button>
         </div>
 
-        <div style={{ flex: 1, overflowY: 'auto', padding: '10px 2px', minHeight: 140, maxHeight: 280 }}>
+        <div style={{ flex: 1, overflowY: 'auto', padding: '10px 2px', minHeight: 130, maxHeight: 260 }}>
           {messages.length === 0 && (
             <p style={{ color: '#64748B', fontSize: 13.5, margin: 0 }}>નીચેના બ્લુ માઇક પર ટચ કરીને ગુજરાતી, હિન્દી કે અંગ્રેજીમાં બોલો (જેમ કે: <b>“મારો ડ્રાઈવર ક્યાં છે?”</b>).</p>
           )}
@@ -256,11 +272,11 @@ export default function SupportSheet({ open, onClose, ride, onCancelRide }) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ask(q, false)} placeholder="Type or tap mic to speak…" style={{ flex: 1, padding: 12, fontSize: 15, borderRadius: 12, border: '1.5px solid #CBD5E1' }} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ask(q, false)} placeholder="Type or tap mic to speak…" style={{ flex: 1, minWidth: 0, padding: 12, fontSize: 15, borderRadius: 12, border: '1.5px solid #CBD5E1' }} />
           {q.trim() ? (
-            <button type="button" disabled={busy} onClick={() => ask(q, false)} style={{ padding: '12px 16px', borderRadius: 12, border: 0, background: '#0F172A', color: '#fff', fontWeight: 800, fontSize: 14 }}>Send</button>
+            <button type="button" disabled={busy} onClick={() => ask(q, false)} style={{ flexShrink: 0, padding: '12px 14px', borderRadius: 12, border: 0, background: '#0F172A', color: '#fff', fontWeight: 800, fontSize: 14 }}>Send</button>
           ) : (
-            <button type="button" disabled={busy} onClick={startVoice} aria-label="Voice call mic" style={{ width: 50, height: 50, borderRadius: 999, border: 0, background: listening ? '#DC2626' : '#2563EB', color: '#fff', fontSize: 22, fontWeight: 800, flexShrink: 0 }}>
+            <button type="button" disabled={busy} onClick={startVoice} aria-label="Voice call mic" style={{ width: 48, height: 48, borderRadius: 999, border: 0, background: listening ? '#DC2626' : '#2563EB', color: '#fff', fontSize: 20, fontWeight: 800, flexShrink: 0 }}>
               {listening ? '⏹' : '🎙️'}
             </button>
           )}
@@ -274,3 +290,4 @@ export default function SupportSheet({ open, onClose, ride, onCancelRide }) {
     </div>
   );
 }
+
