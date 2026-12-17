@@ -1,51 +1,148 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-export default function SupportSheet({ open, onClose }) {
+const LANGS = [
+  { code: 'gu-IN', label: 'ગુ', name: 'ગુજરાતી' },
+  { code: 'hi-IN', label: 'हि', name: 'हिन्दी' },
+  { code: 'en-IN', label: 'EN', name: 'English' }
+];
+
+const QUICK = {
+  'gu-IN': ['મારો ડ્રાઈવર ક્યાં છે?', 'રાઈડ કેન્સલ કરો', 'ભાડું અને પેમેન્ટ', 'SOS મદદ'],
+  'hi-IN': ['मेरा ड्राइवर कहां है?', 'राइड कैंसल करो', 'किराया और पेमेंट', 'SOS मदद'],
+  'en-IN': ['Where is my driver?', 'Cancel my ride', 'Fare & UPI payment', 'SOS emergency']
+};
+
+function speakText(text, lang) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const voices = window.speechSynthesis.getVoices();
+    const match = voices.find((v) => v.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
+    if (match) u.voice = match;
+    u.lang = lang;
+    u.rate = 1;
+    window.speechSynthesis.speak(u);
+  } catch {}
+}
+
+export default function SupportSheet({ open, onClose, ride, onCancelRide }) {
+  const [lang, setLang] = useState('gu-IN');
   const [q, setQ] = useState('');
-  const [ans, setAns] = useState('');
+  const [messages, setMessages] = useState([]);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [handsFree, setHandsFree] = useState(true);
+  const [sosAlert, setSosAlert] = useState(false);
+
   const ctrl = useRef(null);
+  const recRef = useRef(null);
+  const alive = useRef(true);
 
   useEffect(() => {
-    if (!open) ctrl.current?.abort();
+    alive.current = true;
+    if (!open) {
+      ctrl.current?.abort();
+      try { recRef.current?.abort(); } catch {}
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      setListening(false);
+    }
+    return () => { alive.current = false; };
   }, [open]);
+  const ask = useCallback(async (inputText, autoListenNext = false) => {
+    const text = String(inputText || '').trim();
+    if (!text || busy) return;
 
-  if (!open) return null;
-
-  async function ask() {
-    if (!q.trim() || busy) return;
     ctrl.current?.abort();
     const c = new AbortController();
     ctrl.current = c;
-    setBusy(true);
-    setAns('');
+
+    setQ('');
     setErr('');
+    setMessages((prev) => [...prev, { role: 'user', text }]);
+
+    const low = text.toLowerCase();
+    const isSos = ['sos', 'emergency', 'help me', 'save me', 'bachao', 'બચાવો', 'મદદ', 'बचाओ', 'खतरा'].some((w) => low.includes(w));
+    if (isSos) {
+      setSosAlert(true);
+      const reply = lang === 'gu-IN'
+        ? 'તમારી સુરક્ષા સૌથી મહત્વની છે. નીચે લાલ Call 112 બટન પર તરત કૉલ કરો.'
+        : lang === 'hi-IN'
+          ? 'आपकी सुरक्षा सबसे ज़रूरी है। नीचे लाल Call 112 बटन पर तुरंत कॉल करें।'
+          : 'Your safety comes first. Tap Call 112 below immediately.';
+      setMessages((prev) => [...prev, { role: 'ai', text: reply }]);
+      speakText(reply, lang);
+      return;
+    }
+
+    const isCancel = ['cancel', 'કેન્સલ', 'રદ', 'कैंसल', 'रद्द'].some((w) => low.includes(w));
+    if (isCancel && ride && ['SEARCHING', 'ACCEPTED', 'ARRIVING', 'ARRIVED'].includes(ride.status)) {
+      const reply = lang === 'gu-IN'
+        ? 'હું રાઈડ કેન્સલ સ્ક્રીન ખોલું છું, ત્યાં કારણ પસંદ કરીને પુષ્ટિ કરો.'
+        : lang === 'hi-IN'
+          ? 'मैं राइड कैंसल स्क्रीन खोल रहा हूँ, वहाँ कारण चुनकर पुष्टि करें।'
+          : 'Opening the ride cancellation options for you now.';
+      setMessages((prev) => [...prev, { role: 'ai', text: reply }]);
+      speakText(reply, lang);
+      setTimeout(() => { if (alive.current) { onClose(); onCancelRide?.(); } }, 900);
+      return;
+    }
+
+    const isWhere = ['where', 'driver', 'ક્યાં', 'ક્યારે', 'कहां', 'कहाँ', 'कब'].some((w) => low.includes(w));
+    if (isWhere) {
+      let reply = '';
+      if (!ride) {
+        reply = lang === 'gu-IN' ? 'હાલમાં તમારી કોઈ ચાલુ રાઈડ નથી.' : lang === 'hi-IN' ? 'अभी आपकी कोई चालू राइड नहीं है।' : 'You do not have an active ride right now.';
+      } else if (ride.status === 'SEARCHING') {
+        reply = lang === 'gu-IN' ? 'અમે હજી તમારી નજીક ડ્રાઈવર શોધી રહ્યા છીએ.' : lang === 'hi-IN' ? 'हम अभी आपके पास ड्राइवर खोज रहे हैं।' : 'We are still searching for a nearby driver.';
+      } else if (ride.status === 'ARRIVED') {
+        reply = lang === 'gu-IN' ? `તમારા ડ્રાઈવર ${ride.driver?.name || ''} પિકઅપ સ્થળે પહોંચી ગયા છે.` : lang === 'hi-IN' ? `आपके ड्राइवर ${ride.driver?.name || ''} पिकअप स्थान पर पहुँच गए हैं।` : `Your driver ${ride.driver?.name || ''} has arrived at pickup.`;
+      } else {
+        const dName = ride.driver?.name || 'Captain';
+        const vNo = ride.driver?.vehicleNo || '';
+        reply = lang === 'gu-IN'
+          ? `તમારા ડ્રાઈવર ${dName} (${vNo}) તમારી તરફ આવી રહ્યા છે. સ્ટાર્ટ પિન ${ride.otp || ''} છે.`
+          : lang === 'hi-IN'
+            ? `आपके ड्राइवर ${dName} (${vNo}) आपकी ओर आ रहे हैं। स्टार्ट पिन ${ride.otp || ''} है।`
+            : `Your driver ${dName} (${vNo}) is on the way. Your start PIN is ${ride.otp || ''}.`;
+      }
+      setMessages((prev) => [...prev, { role: 'ai', text: reply }]);
+      speakText(reply, lang);
+      return;
+    }
+
+    setBusy(true);
+    const rideSummary = ride
+      ? `Active Ride: status=${ride.status}, vehicle=${ride.vehicle}, fare=Rs.${ride.fare}, driver=${ride.driver?.name || 'not assigned'}, plate=${ride.driver?.vehicleNo || 'N/A'}, otp=${ride.otp || 'N/A'}.`
+      : 'No active ride right now.';
+
     try {
       const res = await fetch('/api/ai-brain', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode: 'HELPLINE',
-          prompt: q.trim().slice(0, 500),
-          context: 'Rider Govind ride-hailing support in India. Reply briefly in the same language as the user. For emergencies tell them to call 112.'
+          prompt: text.slice(0, 500),
+          context: `You are Govind Super App voice helpline in Gujarat, India. Reply in 1-2 short spoken sentences ONLY in ${lang === 'gu-IN' ? 'Gujarati' : lang === 'hi-IN' ? 'Hindi' : 'English'}. No markdown, no bullet points, no emojis. ${rideSummary} Govind charges 0% commission; rider pays driver directly via UPI or Cash. For emergencies tell them to call 112.`
         }),
         signal: c.signal
       });
       if (!res.ok || !res.body) {
         const raw = await res.text().catch(() => '');
         let m = '';
-        try {
-          m = JSON.parse(raw).error;
-        } catch {}
-        throw new Error(m || `Support is unavailable (HTTP ${res.status}).`);
+        try { m = JSON.parse(raw).error; } catch {}
+        throw new Error(m || `Support unavailable (HTTP ${res.status}).`);
       }
+
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = '';
       let full = '';
+      setMessages((prev) => [...prev, { role: 'ai', text: '…' }]);
+
       const handle = (line) => {
         const t = line.trim();
         if (!t.startsWith('data:')) return;
@@ -56,10 +153,15 @@ export default function SupportSheet({ open, onClose }) {
           if (ev.error) setErr(String(ev.error));
           if (ev.text) {
             full += ev.text;
-            setAns(full);
+            setMessages((prev) => {
+              const copy = [...prev];
+              copy[copy.length - 1] = { role: 'ai', text: full };
+              return copy;
+            });
           }
         } catch {}
       };
+
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -69,25 +171,105 @@ export default function SupportSheet({ open, onClose }) {
         lines.forEach(handle);
       }
       if (buf) handle(buf);
+      if (full) {
+        speakText(full, lang);
+        if (autoListenNext && handsFree && alive.current) {
+          setTimeout(() => { if (alive.current) startVoice(); }, 2500);
+        }
+      }
     } catch (e) {
       if (e.name !== 'AbortError') setErr(e.message || 'Support is busy. For emergencies call 112.');
     } finally {
-      setBusy(false);
+      if (alive.current) setBusy(false);
     }
+  }, [busy, lang, ride, onClose, onCancelRide, handsFree]);
+  function startVoice() {
+    if (typeof window === 'undefined') return;
+    const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Ctor) {
+      setErr('Voice mic is not supported in this browser. Please type your message.');
+      return;
+    }
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    try { recRef.current?.abort(); } catch {}
+    const rec = new Ctor();
+    recRef.current = rec;
+    rec.lang = lang;
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    setListening(true);
+    setErr('');
+
+    rec.onresult = (e) => {
+      const said = e.results?.[0]?.[0]?.transcript || '';
+      setListening(false);
+      if (said.trim()) ask(said.trim(), true);
+    };
+    rec.onerror = (e) => {
+      setListening(false);
+      if (e.error !== 'aborted' && e.error !== 'no-speech') {
+        setErr(e.error === 'not-allowed' ? 'Please allow Microphone permission in Chrome.' : 'Could not hear clearly. Tap mic and speak again.');
+      }
+    };
+    rec.onend = () => { if (alive.current) setListening(false); };
+    try { rec.start(); } catch { setListening(false); }
   }
 
+  if (!open) return null;
+
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 900, background: 'rgba(15,23,42,.6)', display: 'flex', alignItems: 'flex-end' }} onClick={onClose}>
-      <div style={{ width: '100%', maxWidth: 480, margin: '0 auto', background: '#fff', borderRadius: '20px 20px 0 0', padding: 16 }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <b style={{ fontSize: 16 }}>Rider Govind Support</b>
-          <button type="button" onClick={onClose} aria-label="Close support" style={{ border: 0, background: 'none', fontSize: 20 }}>✕</button>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 900, background: 'rgba(15,23,42,.65)', display: 'flex', alignItems: 'flex-end' }} onClick={onClose}>
+      <div style={{ width: '100%', maxWidth: 480, margin: '0 auto', background: '#fff', borderRadius: '20px 20px 0 0', padding: 14, maxHeight: '85dvh', display: 'flex', flexDirection: 'column' }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, paddingBottom: 10, borderBottom: '1px solid #E2E8F0' }}>
+          <b style={{ flex: 1, fontSize: 16 }}>🎙️ Govind AI Voice Call</b>
+          {LANGS.map((l) => (
+            <button key={l.code} type="button" onClick={() => setLang(l.code)} style={{ padding: '5px 9px', borderRadius: 99, border: '1.5px solid ' + (lang === l.code ? '#0F172A' : '#CBD5E1'), background: lang === l.code ? '#0F172A' : '#fff', color: lang === l.code ? '#fff' : '#0F172A', fontWeight: 800, fontSize: 12 }}>{l.label}</button>
+          ))}
+          <button type="button" onClick={onClose} aria-label="Close support" style={{ border: 0, background: 'none', fontSize: 20, padding: '0 4px' }}>✕</button>
         </div>
-        <input aria-label="Your question" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about fare, PIN or safety" style={{ width: '100%', boxSizing: 'border-box', padding: 12, fontSize: 16, borderRadius: 12, border: '1px solid #CBD5E1' }} />
-        <button type="button" disabled={busy} onClick={ask} style={{ width: '100%', marginTop: 8, padding: 13, borderRadius: 12, border: 0, background: '#0F172A', color: '#fff', fontWeight: 700, fontSize: 15, opacity: busy ? 0.6 : 1 }}>{busy ? 'Connecting…' : 'Ask support'}</button>
-        {err && <p style={{ color: '#B91C1C', fontSize: 13, marginTop: 8, wordBreak: 'break-word' }}>{err}</p>}
-        {ans && <div style={{ marginTop: 10, fontSize: 14, lineHeight: 1.55, background: '#F1F5F9', padding: 12, borderRadius: 12, maxHeight: 220, overflowY: 'auto', whiteSpace: 'pre-wrap' }}>{ans}</div>}
-        <p style={{ fontSize: 12, color: '#64748B', marginTop: 10 }}>In an emergency call <a href="tel:112">112</a> immediately. Do not rely on this chat for emergencies.</p>
+
+        <div style={{ flex: 1, overflowY: 'auto', padding: '10px 2px', minHeight: 140, maxHeight: 280 }}>
+          {messages.length === 0 && (
+            <p style={{ color: '#64748B', fontSize: 13.5, margin: 0 }}>નીચેના બ્લુ માઇક પર ટચ કરીને ગુજરાતી, હિન્દી કે અંગ્રેજીમાં બોલો (જેમ કે: <b>“મારો ડ્રાઈવર ક્યાં છે?”</b>).</p>
+          )}
+          {messages.map((m, i) => (
+            <div key={i} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start', margin: '6px 0' }}>
+              <span style={{ maxWidth: '84%', padding: '9px 12px', borderRadius: 14, fontSize: 14, lineHeight: 1.45, background: m.role === 'user' ? '#0F172A' : '#F1F5F9', color: m.role === 'user' ? '#fff' : '#0F172A' }}>{m.text}</span>
+            </div>
+          ))}
+          {err && <p style={{ color: '#B91C1C', fontSize: 13, marginTop: 6 }}>{err}</p>}
+        </div>
+
+        {(sosAlert || ride?.driver?.phone) && (
+          <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+            <a href="tel:112" style={{ flex: 1, textAlign: 'center', padding: 11, borderRadius: 10, background: '#DC2626', color: '#fff', fontWeight: 800, fontSize: 13, textDecoration: 'none' }}>🚨 Call 112 SOS</a>
+            {ride?.driver?.phone && (
+              <a href={'tel:' + ride.driver.phone} style={{ flex: 1, textAlign: 'center', padding: 11, borderRadius: 10, background: '#16A34A', color: '#fff', fontWeight: 800, fontSize: 13, textDecoration: 'none' }}>📞 Call Driver</a>
+            )}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 8 }}>
+          {QUICK[lang].map((item) => (
+            <button key={item} type="button" onClick={() => ask(item, false)} style={{ whiteSpace: 'nowrap', padding: '6px 11px', borderRadius: 99, border: '1px solid #CBD5E1', background: '#F8FAFC', fontSize: 12.5, fontWeight: 600 }}>{item}</button>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ask(q, false)} placeholder="Type or tap mic to speak…" style={{ flex: 1, padding: 12, fontSize: 15, borderRadius: 12, border: '1.5px solid #CBD5E1' }} />
+          {q.trim() ? (
+            <button type="button" disabled={busy} onClick={() => ask(q, false)} style={{ padding: '12px 16px', borderRadius: 12, border: 0, background: '#0F172A', color: '#fff', fontWeight: 800, fontSize: 14 }}>Send</button>
+          ) : (
+            <button type="button" disabled={busy} onClick={startVoice} aria-label="Voice call mic" style={{ width: 50, height: 50, borderRadius: 999, border: 0, background: listening ? '#DC2626' : '#2563EB', color: '#fff', fontSize: 22, fontWeight: 800, flexShrink: 0 }}>
+              {listening ? '⏹' : '🎙️'}
+            </button>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, fontSize: 11.5, color: '#64748B' }}>
+          <span>{listening ? '🔴 Listening… Speak now' : busy ? '⏳ AI thinking…' : 'Tap 🎙️ to talk'}</span>
+          <label style={{ display: 'flex', gap: 4, alignItems: 'center' }}><input type="checkbox" checked={handsFree} onChange={(e) => setHandsFree(e.target.checked)} />Auto-listen</label>
+        </div>
       </div>
     </div>
   );
