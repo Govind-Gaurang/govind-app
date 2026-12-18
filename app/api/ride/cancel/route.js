@@ -1,5 +1,5 @@
 import { db } from '../../../../lib/partner/server';
-import { getDbRide, publicRide } from '../../../../lib/ride/db';
+import { getCustomerId, getDbRide, publicRide } from '../../../../lib/ride/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +18,11 @@ export async function POST(request) {
   const row = await getDbRide(rideId);
   if (!row) return Response.json({ error: 'Ride not found in database.' }, { status: 404 });
 
+  const customerId = getCustomerId(request);
+  if (row.customer_id && customerId && row.customer_id !== customerId) {
+    return Response.json({ error: 'You can only cancel your own ride.' }, { status: 403 });
+  }
+
   const st = String(row.status || '').toLowerCase();
   if (st === 'cancelled') {
     return Response.json({ ride: await publicRide(row), already: true });
@@ -26,7 +31,6 @@ export async function POST(request) {
     return Response.json({ error: 'Cannot cancel a ride after trip has started.' }, { status: 400 });
   }
 
-  // First try updating with full cancellation audit fields
   let res = await db
     .from('rides')
     .update({
@@ -39,7 +43,6 @@ export async function POST(request) {
     .select()
     .single();
 
-  // Fallback if optional audit columns are not yet added in Supabase
   if (res.error) {
     res = await db
       .from('rides')
