@@ -1,12 +1,14 @@
 'use client';
 
+import { useEffect } from 'react';
 import { VEHICLES, MAX_KM, inr } from './geo';
 
 const pulse = { height: 64, borderRadius: 14, background: '#E2E8F0', animation: 'rg-pulse 1.2s ease-in-out infinite' };
 const META = {
-  BIKE: { icon: '🏍️', badge: 'FASTEST', eta: '2 mins away' },
-  AUTO: { icon: '🛺', badge: 'DOORSTEP', eta: '3 mins away' },
-  CAB: { icon: '🚕', badge: 'AC COMFORT', eta: '4 mins away' }
+  BIKE: { icon: '🏍️', badge: 'FASTEST', eta: '2 mins away', desc: 'Comfortable bike rides across cities' },
+  AUTO: { icon: '🛺', badge: 'DOORSTEP', eta: '3 mins away', desc: 'Quick local auto pickup' },
+  CAB: { icon: '🚕', badge: 'FASTEST', eta: '3 mins away', desc: 'Affordable AC car rides across cities' },
+  CAB_PREMIUM: { icon: '🚘', badge: 'PREMIUM AC', eta: '4 mins away', desc: 'Spacious sedan / SUV for long trips' }
 };
 
 function dropClock(mins) {
@@ -17,14 +19,32 @@ function dropClock(mins) {
 
 export default function FarePanel({ quote, vehicle, onVehicle, onBook, booking, bookError }) {
   const data = quote.data;
+  const km = Number(data?.km || 0);
+  const isIntercity = km > 35;
+
+  // Filter out vehicles that are not available for this distance (e.g. Auto > 35km, Bike > 130km)
+  const visibleVehicles = data?.options
+    ? VEHICLES.filter((v) => data.options.some((o) => o.vehicle === v.id))
+    : VEHICLES;
+
+  // Automatically switch selection to Cab if Bike/Auto is hidden on long routes (e.g. Ahmedabad -> Jamnagar)
+  useEffect(() => {
+    if (!data?.options?.length) return;
+    const stillValid = data.options.some((o) => o.vehicle === vehicle);
+    if (!stillValid) {
+      onVehicle(data.options[0].vehicle);
+    }
+  }, [data, vehicle, onVehicle]);
+
   const selected = data?.options?.find((o) => o.vehicle === vehicle);
   const meta = VEHICLES.find((v) => v.id === vehicle);
+  const activeTitle = meta ? (isIntercity ? meta.intercityLabel : meta.label) : '';
 
   if (quote.tooFar) {
     return (
       <div style={{ background: '#FEF2F2', border: '1.5px solid #DC2626', borderRadius: 14, padding: 14, textAlign: 'center' }}>
         <b style={{ color: '#991B1B' }}>Distance is {quote.km} km (maximum {MAX_KM} km)</b>
-        <p style={{ fontSize: 13, color: '#475569', margin: '6px 0 10px' }}>For long-distance travel, book a flight or bus.</p>
+        <p style={{ fontSize: 13, color: '#475569', margin: '6px 0 10px' }}>For ultra-long distance travel, book a flight or bus.</p>
         <a href="/tickets" style={{ display: 'block', padding: 12, background: '#0F172A', color: '#FACC15', borderRadius: 12, textDecoration: 'none', fontWeight: 700 }}>Book Flight / Bus →</a>
       </div>
     );
@@ -35,25 +55,32 @@ export default function FarePanel({ quote, vehicle, onVehicle, onBook, booking, 
       <style>{'@keyframes rg-pulse{0%,100%{opacity:.5}50%{opacity:1}}'}</style>
       {quote.error && <p style={{ background: '#FEF2F2', color: '#991B1B', padding: 10, borderRadius: 12, fontSize: 13 }}>{quote.error}</p>}
 
+      {data && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, fontSize: 12, color: '#475569' }}>
+          <span><b>{km} km</b> road distance • {isIntercity ? '🛣️ Intercity Trip' : '🏙️ City Ride'}</span>
+          <span>0% Commission</span>
+        </div>
+      )}
+
       <div style={{ display: 'grid', gap: 8 }}>
-        {VEHICLES.map((v) => {
+        {quote.loading ? [1, 2].map((i) => <div key={i} style={pulse} />) : visibleVehicles.map((v) => {
           const opt = data?.options?.find((o) => o.vehicle === v.id);
-          const m = META[v.id] || { icon: '🚘', badge: '', eta: '' };
+          const m = META[v.id] || { icon: '🚘', badge: '', eta: '', desc: '' };
           const active = vehicle === v.id;
-          if (quote.loading) return <div key={v.id} style={pulse} />;
+          const title = isIntercity ? v.intercityLabel : v.label;
           return (
             <button key={v.id} type="button" onClick={() => onVehicle(v.id)} aria-pressed={active} disabled={!opt}
               style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px', borderRadius: 14, border: active ? '2px solid #0F172A' : '1.5px solid #E2E8F0', background: active ? '#FEFCE8' : '#fff', opacity: opt ? 1 : 0.5 }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}>
-                <span aria-hidden="true" style={{ fontSize: 28, width: 42, height: 42, borderRadius: 12, background: active ? '#FACC15' : '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{m.icon}</span>
+                <span aria-hidden="true" style={{ fontSize: 26, width: 42, height: 42, borderRadius: 12, background: active ? '#FACC15' : '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{m.icon}</span>
                 <span>
-                  <b style={{ fontSize: 15 }}>{v.label}</b>{' '}
+                  <b style={{ fontSize: 15 }}>{title}</b>{' '}
                   {m.badge && <span style={{ fontSize: 10, fontWeight: 800, background: '#DCFCE7', color: '#15803D', padding: '2px 6px', borderRadius: 6 }}>{m.badge}</span>}
                   <br />
-                  <small style={{ color: '#64748B' }}>{m.eta}{data ? dropClock(data.minutes) : ''} • 👤 {v.seats}</small>
+                  <small style={{ color: '#64748B' }}>{isIntercity ? m.desc : m.eta}{data ? dropClock(data.minutes) : ''} • 👤 {v.seats}</small>
                 </span>
               </span>
-              <b style={{ fontSize: 18, color: '#0F172A' }}>{opt ? inr(opt.fare) : '—'}</b>
+              <b style={{ fontSize: 18, color: '#0F172A', flexShrink: 0 }}>{opt ? inr(opt.fare) : '—'}</b>
             </button>
           );
         })}
@@ -64,7 +91,7 @@ export default function FarePanel({ quote, vehicle, onVehicle, onBook, booking, 
         <>
           <button type="button" onClick={onBook} disabled={booking}
             style={{ marginTop: 12, width: '100%', padding: 15, background: '#FACC15', color: '#111', border: 0, borderRadius: 14, fontWeight: 900, fontSize: 16, opacity: booking ? 0.6 : 1 }}>
-            {booking ? 'Booking…' : 'Book ' + (meta?.label || '') + ' • ' + inr(selected.fare)}
+            {booking ? 'Booking…' : 'Book ' + activeTitle + ' • ' + inr(selected.fare)}
           </button>
           <p style={{ fontSize: 11, color: '#64748B', textAlign: 'center', margin: '8px 0 0' }}>
             By booking, you agree to our{' '}
