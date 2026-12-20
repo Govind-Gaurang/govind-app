@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { calcRequirement } from '../../lib/tiles/calc';
 import { matrix3dFor } from '../../lib/tiles/homography';
 
-const GROUTS =;
+const GROUTS = new Array(2, 3, 5);
 const GROUT_COLORS = [
   ['#FFFFFF', 'White'],
   ['#D4D4D4', 'Light Grey'],
@@ -140,7 +140,6 @@ export default function Visualizer({ product, onClose }) {
     });
     window.location.href = `/rider?${qs}`;
   }
-
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 900, background: '#fff', overflowY: 'auto' }}>
       <div style={{ position: 'sticky', top: 0, zIndex: 20, background: '#0F172A', color: '#fff', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
