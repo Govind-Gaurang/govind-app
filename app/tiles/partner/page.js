@@ -40,7 +40,9 @@ export default function MorbiPartnerPage() {
   const [phone, setPhone] = useState('');
   const [factory, setFactory] = useState(null);
   const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
   const [loaded, setLoaded] = useState(false);
+  const [ptab, setPtab] = useState('upload');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -54,6 +56,10 @@ export default function MorbiPartnerPage() {
   const [group, setGroup] = useState('TILES');
   const [zone, setZone] = useState('HALL');
   const [sanType, setSanType] = useState('ONE_PIECE_CLOSET');
+
+  const [rackTitle, setRackTitle] = useState('');
+  const [rackZone, setRackZone] = useState('WASHROOM');
+  const [rackItems, setRackItems] = useState([]);
 
   useEffect(() => {
     const saved = typeof window !== 'undefined' ? localStorage.getItem('govind_partner_phone') : '';
@@ -72,12 +78,17 @@ export default function MorbiPartnerPage() {
     setBusy(true);
     setErr('');
     try {
-      const r = await fetch(`/api/tiles/partner?phone=${clean}`);
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || 'Failed to check partner.');
+      const [r1, r2] = await Promise.all([
+        fetch(`/api/tiles/partner?phone=${clean}`),
+        fetch(`/api/tiles/orders?partner_phone=${clean}`)
+      ]);
+      const d1 = await r1.json();
+      const d2 = await r2.json();
+      if (!r1.ok) throw new Error(d1.error || 'Failed to check partner.');
       localStorage.setItem('govind_partner_phone', clean);
-      setFactory(d.factory);
-      setProducts(d.products || []);
+      setFactory(d1.factory);
+      setProducts(d1.products || []);
+      setOrders(d2.orders || []);
       setLoaded(true);
     } catch (e) {
       setErr(e.message);
@@ -99,7 +110,7 @@ export default function MorbiPartnerPage() {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Registration failed.');
       setFactory(d.factory);
-      setMsg('✅ Factory / Showroom registered! You can now upload designs.');
+      setMsg('✅ Factory registered! Upload designs or build showroom racks.');
     } catch (e) {
       setErr(e.message);
     } finally {
@@ -132,6 +143,42 @@ export default function MorbiPartnerPage() {
     }
   }
 
+  async function createRack(e) {
+    e.preventDefault();
+    if (!rackTitle.trim() || rackItems.length === 0) {
+      setErr('Enter Rack Title and select at least 1 product.');
+      return;
+    }
+    setBusy(true);
+    setErr('');
+    setMsg('');
+    try {
+      const r = await fetch('/api/tiles/partner/racks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, title: rackTitle.trim(), zone_slug: rackZone, items: rackItems })
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Could not create rack.');
+      setMsg('✅ Showroom Sliding Rack published to Slide 2!');
+      setRackTitle('');
+      setRackItems([]);
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateOrderStatus(id, status) {
+    await fetch('/api/tiles/orders', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, status })
+    });
+    checkPartner(phone);
+  }
+
   return (
     <div style={{ minHeight: '100dvh', background: '#F8FAFC', color: '#0F172A', fontFamily: 'Inter, system-ui, sans-serif' }}>
       <header style={{ background: '#0F172A', color: '#fff', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -152,7 +199,7 @@ export default function MorbiPartnerPage() {
         {!loaded ? (
           <div style={{ background: '#fff', padding: 20, borderRadius: 18, border: '1px solid #E2E8F0' }}>
             <h2 style={{ margin: '0 0 6px', fontSize: 18 }}>Factory / Designer Login</h2>
-            <p style={{ margin: '0 0 12px', fontSize: 13, color: '#64748B' }}>Enter your 10-digit mobile number to manage your Morbi catalog.</p>
+            <p style={{ margin: '0 0 12px', fontSize: 13, color: '#64748B' }}>Enter your 10-digit mobile number to manage your Morbi catalog &amp; orders.</p>
             <input type="tel" inputMode="numeric" placeholder="10-digit Mobile Number" value={phone} onChange={(e) => setPhone(e.target.value)} style={inp} />
             <button type="button" disabled={busy} onClick={() => checkPartner(phone)}
               style={{ marginTop: 12, width: '100%', padding: 14, borderRadius: 12, border: 0, background: '#0F172A', color: '#FACC15', fontWeight: 900, fontSize: 15 }}>
@@ -184,7 +231,7 @@ export default function MorbiPartnerPage() {
             </button>
           </form>
         ) : (
-          <div style={{ display: 'grid', gap: 16 }}>
+          <div style={{ display: 'grid', gap: 14 }}>
             <div style={{ background: '#fff', padding: 14, borderRadius: 16, border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <b style={{ fontSize: 16 }}>🏭 {factory.business_name}</b>
@@ -193,116 +240,169 @@ export default function MorbiPartnerPage() {
               <button type="button" onClick={() => { setLoaded(false); setFactory(null); }} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #CBD5E1', background: '#F8FAFC', fontSize: 12 }}>Switch</button>
             </div>
 
-            <form onSubmit={uploadProduct} style={{ background: '#fff', padding: 18, borderRadius: 18, border: '1px solid #E2E8F0', display: 'grid', gap: 12 }}>
-              <h2 style={{ margin: 0, fontSize: 17 }}>+ Upload Clean &amp; Cut Design</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
+              {[
+                { id: 'upload', label: '+ Upload Design' },
+                { id: 'racks', label: '🏛️ Build Rack' },
+                { id: 'orders', label: `📦 Orders (${orders.length})` }
+              ].map((t) => (
+                <button key={t.id} type="button" onClick={() => setPtab(t.id)}
+                  style={{ padding: '11px 6px', borderRadius: 12, border: 0, background: ptab === t.id ? '#0F172A' : '#E2E8F0', color: ptab === t.id ? '#FACC15' : '#0F172A', fontWeight: 800, fontSize: 12.5 }}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                {['TILES', 'SANITARYWARE'].map((g) => (
-                  <button key={g} type="button" onClick={() => setGroup(g)}
-                    style={{ padding: 11, borderRadius: 10, border: '1.5px solid ' + (group === g ? '#0F172A' : '#CBD5E1'), background: group === g ? '#0F172A' : '#fff', color: group === g ? '#FACC15' : '#0F172A', fontWeight: 900, fontSize: 13 }}>
-                    {g === 'TILES' ? '🧱 TILES' : '🚽 SANITARYWARE'}
-                  </button>
-                ))}
-              </div>
+            {ptab === 'upload' && (
+              <form onSubmit={uploadProduct} style={{ background: '#fff', padding: 18, borderRadius: 18, border: '1px solid #E2E8F0', display: 'grid', gap: 12 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  {['TILES', 'SANITARYWARE'].map((g) => (
+                    <button key={g} type="button" onClick={() => setGroup(g)}
+                      style={{ padding: 11, borderRadius: 10, border: '1.5px solid ' + (group === g ? '#0F172A' : '#CBD5E1'), background: group === g ? '#0F172A' : '#fff', color: group === g ? '#FACC15' : '#0F172A', fontWeight: 900, fontSize: 13 }}>
+                      {g === 'TILES' ? '🧱 TILES' : '🚽 SANITARYWARE'}
+                    </button>
+                  ))}
+                </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
-                <label style={{ fontSize: 13, fontWeight: 700 }}>Design / Product Name *<input name="name" required placeholder="e.g. Statuario White Gold" style={inp} /></label>
-                <label style={{ fontSize: 13, fontWeight: 700 }}>Design Code<input name="design_code" placeholder="e.g. SG-204" style={inp} /></label>
-              </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
+                  <label style={{ fontSize: 13, fontWeight: 700 }}>Design / Product Name *<input name="name" required placeholder="e.g. Statuario White Gold" style={inp} /></label>
+                  <label style={{ fontSize: 13, fontWeight: 700 }}>Design Code<input name="design_code" placeholder="e.g. SG-204" style={inp} /></label>
+                </div>
 
-              {group === 'TILES' ? (
-                <>
-                  <div>
-                    <b style={{ fontSize: 13 }}>Where is this tile used? (Room Zone)</b>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-                      {ZONES.map((z) => (
-                        <button key={z.id} type="button" onClick={() => setZone(z.id)}
-                          style={{ padding: '7px 12px', borderRadius: 99, border: '1.5px solid ' + (zone === z.id ? '#D97706' : '#CBD5E1'), background: zone === z.id ? '#D97706' : '#fff', color: zone === z.id ? '#fff' : '#0F172A', fontWeight: 700, fontSize: 12 }}>
-                          {z.label}
+                {group === 'TILES' ? (
+                  <>
+                    <div>
+                      <b style={{ fontSize: 13 }}>Room / Application Zone</b>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                        {ZONES.map((z) => (
+                          <button key={z.id} type="button" onClick={() => setZone(z.id)}
+                            style={{ padding: '7px 12px', borderRadius: 99, border: '1.5px solid ' + (zone === z.id ? '#D97706' : '#CBD5E1'), background: zone === z.id ? '#D97706' : '#fff', color: zone === z.id ? '#fff' : '#0F172A', fontWeight: 700, fontSize: 12 }}>
+                            {z.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                      <label style={{ fontSize: 12.5, fontWeight: 700 }}>Width *<input name="w" type="number" step="any" required placeholder="2" style={inp} /></label>
+                      <label style={{ fontSize: 12.5, fontWeight: 700 }}>Height *<input name="h" type="number" step="any" required placeholder="4" style={inp} /></label>
+                      <label style={{ fontSize: 12.5, fontWeight: 700 }}>Unit
+                        <select name="unit" defaultValue="ft" style={inp}>
+                          <option value="ft">ft (2x4, 2x2)</option>
+                          <option value="in">inch (12x18, 16x16)</option>
+                          <option value="mm">mm (600x1200)</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                      <label style={{ fontSize: 13, fontWeight: 700 }}>Finish (Pick or Type New) *
+                        <input name="finish" list="morbi-finishes" required placeholder="Glossy / Carving / Matt" style={inp} />
+                        <datalist id="morbi-finishes">{FINISHES.map((f) => <option key={f} value={f} />)}</datalist>
+                      </label>
+                      <label style={{ fontSize: 13, fontWeight: 700 }}>Thickness (mm) *
+                        <input name="thickness_mm" type="number" step="0.5" required defaultValue={9.5} placeholder="9.5" style={inp} />
+                      </label>
+                    </div>
+
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700 }}>
+                      <input name="bookmatch_ready" type="checkbox" value="1" /> Bookmatch Ready (2x2 Mirror Pattern)
+                    </label>
+                  </>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <label style={{ fontSize: 13, fontWeight: 700 }}>Sanitaryware Category
+                      <select value={sanType} onChange={(e) => setSanType(e.target.value)} style={inp}>
+                        {SANITARY_TYPES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                      </select>
+                    </label>
+                    <label style={{ fontSize: 13, fontWeight: 700 }}>Color / Finish<input name="color_family" defaultValue="Star White" style={inp} /></label>
+                  </div>
+                )}
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                  <label style={{ fontSize: 12.5, fontWeight: 700 }}>Pcs / Box *<input name="pcs_per_box" type="number" required defaultValue={group === 'TILES' ? 2 : 1} style={inp} /></label>
+                  <label style={{ fontSize: 12.5, fontWeight: 700 }}>Sq.Ft / Box *<input name="sqft_per_box" type="number" step="any" required defaultValue={group === 'TILES' ? 15.5 : 1} style={inp} /></label>
+                  <label style={{ fontSize: 12.5, fontWeight: 700 }}>Weight (kg/box) *<input name="kg_per_box" type="number" step="any" required placeholder="28" style={inp} /></label>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <label style={{ fontSize: 13, fontWeight: 700 }}>Price per Box / Unit (₹) *<input name="price_per_box_inr" type="number" step="any" required placeholder="520" style={inp} /></label>
+                  <label style={{ fontSize: 13, fontWeight: 700 }}>Ready Stock (Boxes) *<input name="stock_boxes" type="number" required defaultValue={500} style={inp} /></label>
+                  <label style={{ fontSize: 13, fontWeight: 700 }}>Batch No.<input name="batch_no" defaultValue="B-01" style={inp} /></label>
+                  <label style={{ fontSize: 13, fontWeight: 700 }}>Shade Code<input name="shade_code" defaultValue="S-01" style={inp} /></label>
+                </div>
+
+                <label style={{ fontSize: 13, fontWeight: 700 }}>
+                  🖼️ Upload Clean &amp; Cut Faces (1 to 12 Faces — Edge-to-Edge, No Watermark) *
+                  <input name="faces" type="file" accept="image/jpeg,image/png,image/webp" multiple required style={{ display: 'block', marginTop: 6 }} />
+                </label>
+
+                <button type="submit" disabled={busy} style={{ padding: 15, borderRadius: 12, border: 0, background: '#15803D', color: '#fff', fontWeight: 900, fontSize: 15 }}>
+                  {busy ? 'Uploading to Showroom…' : '🚀 Publish Live to Showroom'}
+                </button>
+              </form>
+            )}
+            {ptab === 'racks' && (
+              <form onSubmit={createRack} style={{ background: '#fff', padding: 18, borderRadius: 18, border: '1px solid #E2E8F0', display: 'grid', gap: 12 }}>
+                <h3 style={{ margin: 0, fontSize: 16 }}>🏛️ Build Morbi Sliding Display Rack (Slide 2)</h3>
+                <input required placeholder="Rack Concept Title (e.g. Royal Bathroom Highlighter Concept)" value={rackTitle} onChange={(e) => setRackTitle(e.target.value)} style={inp} />
+                <select value={rackZone} onChange={(e) => setRackZone(e.target.value)} style={inp}>
+                  {ZONES.map((z) => <option key={z.id} value={z.id}>{z.label}</option>)}
+                </select>
+                <div style={{ fontSize: 13 }}>
+                  <b>Select Products for Panel &amp; Assign Role:</b>
+                  {products.map((p) => {
+                    const picked = rackItems.find((x) => x.product_id === p.id);
+                    return (
+                      <div key={p.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #F1F5F9' }}>
+                        <span>{p.name} ({p.size_code})</span>
+                        {picked ? (
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <select value={picked.role} onChange={(e) => setRackItems((ri) => ri.map((x) => x.product_id === p.id ? { ...x, role: e.target.value } : x))}>
+                              <option value="LIGHT">LIGHT</option>
+                              <option value="HIGHLIGHTER">HIGHLIGHTER</option>
+                              <option value="DARK">DARK</option>
+                              <option value="FLOOR">FLOOR</option>
+                            </select>
+                            <button type="button" onClick={() => setRackItems((ri) => ri.filter((x) => x.product_id !== p.id))} style={{ color: '#DC2626', border: 0, background: 'none', fontWeight: 800 }}>✕</button>
+                          </div>
+                        ) : (
+                          <button type="button" onClick={() => setRackItems((ri) => [...ri, { product_id: p.id, role: 'HIGHLIGHTER' }])} style={{ padding: '5px 10px', borderRadius: 8, border: '1px solid #CBD5E1', background: '#F8FAFC', fontSize: 12, fontWeight: 700 }}>+ Add</button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <button type="submit" disabled={busy} style={{ padding: 14, borderRadius: 12, border: 0, background: '#D97706', color: '#fff', fontWeight: 900, fontSize: 15 }}>
+                  {busy ? 'Publishing Rack…' : 'Publish Showroom Rack →'}
+                </button>
+              </form>
+            )}
+
+            {ptab === 'orders' && (
+              <div style={{ background: '#fff', padding: 16, borderRadius: 18, border: '1px solid #E2E8F0' }}>
+                <h3 style={{ margin: '0 0 10px', fontSize: 16 }}>📦 Incoming Buyer Orders ({orders.length})</h3>
+                {orders.length === 0 ? <p style={{ fontSize: 13, color: '#64748B' }}>No orders received yet.</p> : orders.map((o) => (
+                  <div key={o.id} style={{ padding: '12px 0', borderBottom: '1px solid #E2E8F0', fontSize: 13 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <b>{o.product?.name} • {o.boxes} Boxes ({o.total_weight_kg} kg)</b>
+                      <b style={{ color: '#15803D' }}>₹{Number(o.subtotal_inr || 0).toLocaleString('en-IN')}</b>
+                    </div>
+                    <div style={{ margin: '4px 0', color: '#334155' }}>👤 {o.buyer_name} ({o.buyer_type}) • 📞 <a href={'tel:' + o.buyer_phone}>{o.buyer_phone}</a></div>
+                    <div style={{ color: '#64748B', fontSize: 12 }}>📍 {o.drop_address}</div>
+                    <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                      {['CONFIRMED', 'IN_TRANSIT', 'DELIVERED'].map((st) => (
+                        <button key={st} type="button" onClick={() => updateOrderStatus(o.id, st)}
+                          style={{ padding: '5px 10px', borderRadius: 8, border: '1px solid #CBD5E1', background: o.status === st ? '#0F172A' : '#fff', color: o.status === st ? '#FACC15' : '#0F172A', fontSize: 11.5, fontWeight: 800 }}>
+                          {st}
                         </button>
                       ))}
                     </div>
                   </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-                    <label style={{ fontSize: 12.5, fontWeight: 700 }}>Width *<input name="w" type="number" step="any" required placeholder="2" style={inp} /></label>
-                    <label style={{ fontSize: 12.5, fontWeight: 700 }}>Height *<input name="h" type="number" step="any" required placeholder="4" style={inp} /></label>
-                    <label style={{ fontSize: 12.5, fontWeight: 700 }}>Unit
-                      <select name="unit" defaultValue="ft" style={inp}>
-                        <option value="ft">ft (2x4, 2x2)</option>
-                        <option value="in">inch (12x18, 16x16)</option>
-                        <option value="mm">mm (600x1200)</option>
-                      </select>
-                    </label>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                    <label style={{ fontSize: 13, fontWeight: 700 }}>Finish (Pick or Type New) *
-                      <input name="finish" list="morbi-finishes" required placeholder="Glossy / Carving / Matt" style={inp} />
-                      <datalist id="morbi-finishes">{FINISHES.map((f) => <option key={f} value={f} />)}</datalist>
-                    </label>
-                    <label style={{ fontSize: 13, fontWeight: 700 }}>Body Type
-                      <select name="sub_type" style={inp}>
-                        <option value="GVT">GVT (Glazed Vitrified)</option>
-                        <option value="PGVT">PGVT (Polished)</option>
-                        <option value="WALL_CERAMIC">Ceramic Wall Tile</option>
-                        <option value="FULL_BODY">Full-Body Vitrified</option>
-                        <option value="PARKING_HEAVY">Heavy Parking</option>
-                      </select>
-                    </label>
-                  </div>
-                </>
-              ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <label style={{ fontSize: 13, fontWeight: 700 }}>Sanitaryware Category
-                    <select value={sanType} onChange={(e) => setSanType(e.target.value)} style={inp}>
-                      {SANITARY_TYPES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                    </select>
-                  </label>
-                  <label style={{ fontSize: 13, fontWeight: 700 }}>Color / Finish<input name="color_family" defaultValue="Star White" style={inp} /></label>
-                </div>
-              )}
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-                <label style={{ fontSize: 12.5, fontWeight: 700 }}>Pcs / Box *<input name="pcs_per_box" type="number" required defaultValue={group === 'TILES' ? 2 : 1} style={inp} /></label>
-                <label style={{ fontSize: 12.5, fontWeight: 700 }}>Sq.Ft / Box *<input name="sqft_per_box" type="number" step="any" required defaultValue={group === 'TILES' ? 15.5 : 1} style={inp} /></label>
-                <label style={{ fontSize: 12.5, fontWeight: 700 }}>Weight (kg/box) *<input name="kg_per_box" type="number" step="any" required placeholder="28" style={inp} /></label>
+                ))}
               </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <label style={{ fontSize: 13, fontWeight: 700 }}>Price per Box / Unit (₹) *<input name="price_per_box_inr" type="number" step="any" required placeholder="520" style={inp} /></label>
-                <label style={{ fontSize: 13, fontWeight: 700 }}>Ready Stock (Boxes) *<input name="stock_boxes" type="number" required defaultValue={500} style={inp} /></label>
-                <label style={{ fontSize: 13, fontWeight: 700 }}>Batch No.<input name="batch_no" defaultValue="B-01" style={inp} /></label>
-                <label style={{ fontSize: 13, fontWeight: 700 }}>Shade Code<input name="shade_code" defaultValue="S-01" style={inp} /></label>
-              </div>
-
-              <label style={{ fontSize: 13, fontWeight: 700 }}>
-                🖼️ Upload Clean &amp; Cut Tile Faces (1 to 12 Faces — Edge-to-Edge, No Watermark) *
-                <input name="faces" type="file" accept="image/jpeg,image/png,image/webp" multiple required style={{ display: 'block', marginTop: 6 }} />
-              </label>
-
-              <button type="submit" disabled={busy} style={{ padding: 15, borderRadius: 12, border: 0, background: '#15803D', color: '#fff', fontWeight: 900, fontSize: 15 }}>
-                {busy ? 'Uploading to Showroom…' : '🚀 Publish Live to Showroom'}
-              </button>
-            </form>
-
-            <div style={{ background: '#fff', padding: 16, borderRadius: 18, border: '1px solid #E2E8F0' }}>
-              <h3 style={{ margin: '0 0 10px', fontSize: 15 }}>My Listed Products ({products.length})</h3>
-              {products.length === 0 ? <p style={{ fontSize: 13, color: '#64748B', margin: 0 }}>No designs uploaded yet.</p> : products.map((p) => {
-                const s = p.skus?.[0] || {};
-                const img = p.media?.[0]?.image_url || '';
-                return (
-                  <div key={p.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #F1F5F9' }}>
-                    {img && <img src={img} alt="" style={{ width: 52, height: 52, borderRadius: 8, objectFit: 'cover' }} />}
-                    <div style={{ flex: 1 }}>
-                      <b style={{ fontSize: 14 }}>{p.name}</b>
-                      <div style={{ fontSize: 12, color: '#64748B' }}>{p.size_code} • {p.finish} • {s.kg_per_box} kg/box • Stock: {s.stock_boxes}</div>
-                    </div>
-                    <b style={{ fontSize: 14, color: '#15803D' }}>₹{s.price_per_box_inr}</b>
-                  </div>
-                );
-              })}
-            </div>
+            )}
           </div>
         )}
       </main>
