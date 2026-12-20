@@ -1,115 +1,99 @@
 'use client';
 
 import { useState } from 'react';
+import { C, tryBtn } from '../../lib/tiles/theme';
 
 const LAYOUTS = [
-  { id: 'single', label: 'Single' },
-  { id: 'grid4', label: '4-Tile Grid' },
-  { id: 'bookmatch', label: 'Bookmatch' },
-  { id: 'endless', label: 'Endless' }
+  ['single', 'Single'],
+  ['grid4', '4-Tile Grid'],
+  ['bookmatch', 'Bookmatch'],
+  ['endless', 'Endless']
 ];
+const imgStyle = { width: '100%', height: '100%', objectFit: 'cover', display: 'block' };
 
-const cell = { width: '100%', height: '100%', objectFit: 'cover', display: 'block' };
-
-export function LayoutView({ faces, layout }) {
+function LayoutView({ faces, layout }) {
   const f = (i) => faces[i % faces.length];
-  if (layout === 'single') {
-    return <img src={f(0)} alt="" style={cell} />;
-  }
-  if (layout === 'grid4') {
-    return (
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: '1fr 1fr', width: '100%', height: '100%' }}>
-        {[0, 1, 2, 3].map((i) => <img key={i} src={f(0)} alt="" style={cell} />)}
-      </div>
-    );
-  }
-  if (layout === 'bookmatch') {
-    return (
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: '1fr 1fr', width: '100%', height: '100%' }}>
-        <img src={f(0)} alt="" style={cell} />
-        <img src={f(0)} alt="" style={{ ...cell, transform: 'scaleX(-1)' }} />
-        <img src={f(0)} alt="" style={{ ...cell, transform: 'scaleY(-1)' }} />
-        <img src={f(0)} alt="" style={{ ...cell, transform: 'scale(-1, -1)' }} />
-      </div>
-    );
-  }
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gridTemplateRows: 'repeat(3, 1fr)', width: '100%', height: '100%' }}>
-      {Array.from({ length: 9 }, (_, i) => <img key={i} src={f(i)} alt="" style={cell} />)}
+  if (layout === 'single') return <img src={f(0)} alt="" style={imgStyle} />;
+  const grid = (n, cells) => (
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${n},1fr)`, gridTemplateRows: `repeat(${n},1fr)`, width: '100%', height: '100%' }}>
+      {cells}
     </div>
   );
+  if (layout === 'grid4') {
+    return grid(2, [0, 1, 2, 3].map((i) => <img key={i} src={f(0)} alt="" style={imgStyle} />));
+  }
+  if (layout === 'bookmatch') {
+    const t = ['none', 'scaleX(-1)', 'scaleY(-1)', 'scale(-1,-1)'];
+    return grid(2, t.map((x, i) => (
+      <div key={i} style={{ overflow: 'hidden' }}>
+        <img src={f(0)} alt="" style={{ ...imgStyle, transform: x }} />
+      </div>
+    )));
+  }
+  return grid(3, Array.from({ length: 9 }, (_, i) => <img key={i} src={f(i)} alt="" style={imgStyle} />));
 }
 
-export default function TileCard({ p, onVisualize }) {
+const chip = { fontSize: 11.5, fontWeight: 700, color: '#3A3A3A', background: '#F3F4F6', borderRadius: 8, padding: '4px 8px' };
+
+export default function TileCard({ p, onTry }) {
   const [layout, setLayout] = useState('single');
   const faces = p.faces || [];
   const sku = p.sku || {};
   const w = Number(p.size?.width_mm || 600);
   const h = Number(p.size?.height_mm || 600);
   const ratio = w / h;
+  const st = p.stats;
+  const out = Number(sku.stock_boxes || 0) <= 0;
 
   return (
-    <article style={{ background: '#fff', borderRadius: 18, overflow: 'hidden', boxShadow: '0 4px 18px rgba(15,23,42,.08)', border: '1px solid #E2E8F0' }}>
-      <div style={{ width: '100%', overflow: 'hidden', background: '#0F172A', aspectRatio: layout === 'single' ? `${ratio}` : '1 / 1', maxHeight: 420 }}>
+    <article style={{ background: C.white, borderRadius: 18, overflow: 'hidden', boxShadow: '0 3px 14px rgba(0,0,0,.07)', border: `1px solid ${C.line}` }}>
+      <div style={{ position: 'relative', width: '100%', background: '#0F172A', aspectRatio: layout === 'single' ? String(ratio) : '1 / 1', maxHeight: 420, overflow: 'hidden' }}>
         <LayoutView faces={faces} layout={layout} />
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', borderBottom: '1px solid #E2E8F0' }}>
-        {LAYOUTS.map((l) => {
-          const active = layout === l.id;
-          return (
-            <button key={l.id} type="button" onClick={() => setLayout(l.id)}
-              style={{ padding: '10px 4px', border: 0, background: active ? '#D97706' : '#F8FAFC', color: active ? '#fff' : '#334155', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>
-              {l.label}
-            </button>
-          );
-        })}
-      </div>
-
-      <div style={{ padding: 14 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#0F172A' }}>{p.name}</h3>
-            <p style={{ margin: '3px 0 0', fontSize: 12.5, color: '#475569' }}>
-              {p.size?.label || p.size_code} • <b>{p.finish}</b> • {p.zoneKey}
-            </p>
-          </div>
-          {p.factory?.verify_status === 'VERIFIED' && (
-            <span style={{ background: '#DCFCE7', color: '#15803D', fontSize: 10.5, fontWeight: 800, padding: '3px 8px', borderRadius: 99, flexShrink: 0 }}>✓ VERIFIED</span>
-          )}
-        </div>
-
-        <p style={{ margin: '6px 0', fontSize: 12, color: '#64748B' }}>
-          🏭 {p.factory?.business_name || 'Morbi Unit'} ({p.factory?.cluster || 'Morbi'})
-        </p>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '8px 0', fontSize: 11.5 }}>
-          <span style={{ background: '#F1F5F9', padding: '4px 8px', borderRadius: 6, fontWeight: 700 }}>{sku.pcs_per_box} pcs/box</span>
-          <span style={{ background: '#F1F5F9', padding: '4px 8px', borderRadius: 6, fontWeight: 700 }}>{sku.sqft_per_box} sq.ft</span>
-          <span style={{ background: '#F1F5F9', padding: '4px 8px', borderRadius: 6, fontWeight: 700 }}>{sku.kg_per_box} kg/box</span>
-          {sku.shade_code && <span style={{ background: '#FEF3C7', color: '#92400E', padding: '4px 8px', borderRadius: 6, fontWeight: 700 }}>Shade: {sku.shade_code}</span>}
-          {sku.batch_no && <span style={{ background: '#F1F5F9', padding: '4px 8px', borderRadius: 6 }}>Batch: {sku.batch_no}</span>}
-        </div>
-
-        {p.stats && (
-          <p style={{ margin: '6px 0', fontSize: 12, color: '#0F172A' }}>
-            ★ <b>{p.stats.avg_rating}</b> • Shade {p.stats.avg_shade}/5 •{' '}
-            <span style={{ background: '#E2E8F0', padding: '2px 6px', borderRadius: 4, fontWeight: 700 }}>Breakage {p.stats.breakage_pct}%</span> ({p.stats.reviews} verified)
-          </p>
+        {p.thickness_mm && (
+          <span style={{ position: 'absolute', top: 10, left: 10, background: 'rgba(28,28,28,.88)', color: '#fff', fontSize: 12, fontWeight: 800, padding: '5px 9px', borderRadius: 8 }}>
+            📏 {Number(p.thickness_mm)} mm
+          </span>
         )}
+        {out ? (
+          <span style={{ position: 'absolute', top: 10, right: 10, background: C.red, color: '#fff', fontSize: 11, fontWeight: 800, padding: '5px 9px', borderRadius: 8 }}>OUT OF STOCK</span>
+        ) : p.factory?.verify_status === 'VERIFIED' ? (
+          <span style={{ position: 'absolute', top: 10, right: 10, background: C.green, color: '#fff', fontSize: 11, fontWeight: 800, padding: '5px 9px', borderRadius: 8 }}>✓ VERIFIED</span>
+        ) : null}
+        <span style={{ position: 'absolute', left: 10, bottom: 10, background: st ? C.green : 'rgba(255,255,255,.94)', color: st ? '#fff' : C.ink, fontSize: 11.5, fontWeight: 800, padding: '4px 9px', borderRadius: 8 }}>
+          {st ? `★ ${st.avg_rating} • Breakage ${st.breakage_pct}%` : '⚡ Ready Morbi Stock'}
+        </span>
+      </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingTop: 10, borderTop: '1px solid #F1F5F9' }}>
-          <div>
-            <b style={{ fontSize: 19, color: '#0F172A' }}>₹{Number(sku.price_per_box_inr || 0).toLocaleString('en-IN')}</b>
-            <span style={{ fontSize: 12, color: '#64748B' }}>/box</span>
-            {sku.price_per_sqft_inr && (
-              <div style={{ fontSize: 11, color: '#15803D', fontWeight: 700 }}>₹{sku.price_per_sqft_inr}/sq.ft</div>
-            )}
-          </div>
-          <button type="button" onClick={onVisualize}
-            style={{ padding: '10px 14px', borderRadius: 12, border: 0, background: '#0F172A', color: '#FACC15', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>
-            🏠 Try on Wall &amp; Calc
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', borderBottom: `1px solid ${C.line}` }}>
+        {LAYOUTS.map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setLayout(k)}
+            style={{ padding: '10px 2px', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 11.5, fontWeight: 800, background: layout === k ? C.ink : '#fff', color: layout === k ? '#fff' : C.ink }}>
+            {label}
           </button>
+        ))}
+      </div>
+
+      <div style={{ padding: 13 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+          <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 800, color: C.ink }}>{p.name}</h3>
+          <div style={{ textAlign: 'right', flexShrink: 0 }}>
+            <div style={{ fontSize: 17, fontWeight: 900, color: C.ink }}>₹{Number(sku.price_per_box_inr || 0).toLocaleString('en-IN')}<span style={{ fontSize: 11, fontWeight: 500, color: C.sub }}>/box</span></div>
+            {sku.price_per_sqft_inr && <div style={{ fontSize: 11, fontWeight: 800, color: C.green }}>₹{sku.price_per_sqft_inr}/sq.ft</div>}
+          </div>
+        </div>
+        <p style={{ margin: '3px 0 8px', fontSize: 12.5, color: C.sub }}>
+          {p.size?.label || p.size_code} • <b>{p.finish}</b> • {p.factory?.business_name || 'Morbi Unit'}
+        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <span style={{ ...chip, background: C.soft, color: C.red }}>{p.zoneKey}</span>
+          <span style={chip}>{sku.kg_per_box} kg/box</span>
+          <span style={chip}>{sku.sqft_per_box} sq.ft/box</span>
+          <span style={chip}>{sku.pcs_per_box} pcs/box</span>
+          {sku.shade_code && <span style={chip}>Shade {sku.shade_code}</span>}
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12 }}>
+          <span style={{ fontSize: 11.5, color: C.sub }}>🏭 {p.factory?.cluster || 'Morbi'}</span>
+          <button type="button" onClick={onTry} style={tryBtn}>TRY ON WALL +</button>
         </div>
       </div>
     </article>
