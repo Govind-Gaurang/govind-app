@@ -1,11 +1,12 @@
-export const MAX_KM = 250;
+export const MAX_KM = 800;
 export const GOODS_MAX_KM = 2000;
 export const STOP_FEE = 15;
 
 export const VEHICLES = [
-  { id: 'BIKE', label: 'Bike Taxi', seats: 1 },
-  { id: 'AUTO', label: 'Auto', seats: 3 },
-  { id: 'CAB', label: 'Cab', seats: 4 }
+  { id: 'BIKE', label: 'Bike Taxi', intercityLabel: 'Bike - Intercity', seats: 1, maxKm: 130 },
+  { id: 'AUTO', label: 'Auto', intercityLabel: 'Auto', seats: 3, maxKm: 35 },
+  { id: 'CAB', label: 'Cab Economy', intercityLabel: 'Cab Economy - Intercity', seats: 4, maxKm: 800 },
+  { id: 'CAB_PREMIUM', label: 'Cab Premium', intercityLabel: 'Cab Premium - Intercity', seats: 4, maxKm: 800 }
 ];
 
 export const GOODS_VEHICLES = [
