@@ -13,11 +13,10 @@ import { apiJson, VEHICLES } from './geo';
 import { usePickup, usePlaceSearch, useNearby, useVoice, PICKUP_MSG } from './hooks';
 import { loadPlaces, addRecent, toggleFav } from './storage';
 
-const ACTIVE = new Array('SEARCHING', 'ACCEPTED', 'ARRIVING', 'ARRIVED', 'STARTED');
+const ACTIVE = ['SEARCHING', 'ACCEPTED', 'ARRIVING', 'ARRIVED', 'STARTED'];
 const EMPTY_QUOTE = { data: null, loading: false, error: '', tooFar: false, km: 0 };
 const H = { 'Content-Type': 'application/json' };
 const post = (url, body, ms = 12000) => apiJson(url, { method: 'POST', headers: H, body: JSON.stringify(body) }, ms);
-const sheet = { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, background: '#fff', borderRadius: '20px 20px 0 0', padding: 14, boxShadow: '0 -6px 20px rgba(15,23,42,.18)', maxHeight: '58dvh', overflowY: 'auto' };
 const roundBtn = { width: 40, height: 40, borderRadius: 999, border: 0, background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,.25)', fontSize: 18 };
 
 export default function RiderGovindPage() {
@@ -40,6 +39,7 @@ export default function RiderGovindPage() {
   const [recents, setRecents] = useState([]);
   const [helpOpen, setHelpOpen] = useState(false);
   const [vh, setVh] = useState(700);
+  const [isDesktop, setIsDesktop] = useState(false);
   const hasStop = stopOn && stopText.trim().length > 0;
 
   const voice = useVoice((t) => {
@@ -49,7 +49,10 @@ export default function RiderGovindPage() {
 
   useEffect(() => {
     setRecents(loadPlaces());
-    const onResize = () => setVh(window.innerHeight);
+    const onResize = () => {
+      setVh(window.innerHeight);
+      setIsDesktop(window.innerWidth >= 768);
+    };
     onResize();
     window.addEventListener('resize', onResize);
     apiJson('/api/ride/active').then((d) => {
@@ -176,21 +179,25 @@ export default function RiderGovindPage() {
   const mapPickup = step === 'ride' && rp ? rp : pickup.lat != null ? { lat: pickup.lat, lng: pickup.lon } : null;
   const mapDrop = step === 'ride' && rd ? rd : drop ? { lat: drop.lat, lng: drop.lon } : null;
   const mapDriver = step === 'ride' && ride?.driver && Number.isFinite(ride.driver.lat) ? { lat: ride.driver.lat, lng: ride.driver.lon ?? ride.driver.lng } : null;
-  const inset = step === 'fare' ? Math.round(vh * 0.48) : step === 'ride' ? Math.round(vh * 0.42) : 0;
+  const inset = isDesktop ? 0 : (step === 'fare' ? Math.round(vh * 0.48) : step === 'ride' ? Math.round(vh * 0.42) : 0);
+
+  const sheetStyle = isDesktop
+    ? { position: 'absolute', left: 16, top: 16, bottom: 16, width: 410, zIndex: 20, background: '#fff', borderRadius: 20, padding: 16, boxShadow: '0 8px 30px rgba(15,23,42,.22)', overflowY: 'auto' }
+    : { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, background: '#fff', borderRadius: '20px 20px 0 0', padding: 14, boxShadow: '0 -6px 20px rgba(15,23,42,.18)', maxHeight: '58dvh', overflowY: 'auto' };
+
   const topButtons = (
-    <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 10, display: 'flex', gap: 6 }}>
+    <div style={{ position: 'absolute', top: 12, right: 12, zIndex: 10, display: 'flex', gap: 6 }}>
       <button type="button" onClick={() => setHelpOpen(true)} style={{ padding: '7px 12px', borderRadius: 999, border: 0, background: '#fff', fontWeight: 800, fontSize: 11, boxShadow: '0 2px 8px rgba(0,0,0,.25)' }}>Support</button>
       <a href="tel:112" style={{ padding: '7px 12px', borderRadius: 999, background: '#DC2626', color: '#fff', fontWeight: 800, fontSize: 11, textDecoration: 'none' }}>SOS 112</a>
     </div>
   );
-  const backBtn = (to) => <button type="button" aria-label="Back" onClick={() => setStep(to)} style={{ ...roundBtn, width: 34, height: 34, fontSize: 16, position: 'absolute', top: 10, left: 10, zIndex: 10 }}>←</button>;
+  const backBtn = (to) => <button type="button" aria-label="Back" onClick={() => setStep(to)} style={{ ...roundBtn, width: 34, height: 34, fontSize: 16, position: 'absolute', top: 12, left: isDesktop ? 442 : 10, zIndex: 10 }}>←</button>;
 
   const showHeader = step === 'home' || tab === 'parcel' || tab === 'truck' || tab === 'profile';
-
   return (
-    <main style={{ maxWidth: 480, margin: '0 auto', height: '100dvh', position: 'relative', overflow: 'hidden', background: '#F8FAFC', color: '#0F172A', fontFamily: 'Inter, system-ui, sans-serif', display: 'flex', flexDirection: 'column' }}>
+    <main style={{ width: '100%', maxWidth: isDesktop ? '100%' : 480, margin: '0 auto', height: '100dvh', position: 'relative', overflow: 'hidden', background: '#F8FAFC', color: '#0F172A', fontFamily: 'Inter, system-ui, sans-serif', display: 'flex', flexDirection: 'column' }}>
       {showHeader && (
-        <header style={{ background: '#0F172A', color: '#F8FAFC', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flex: '0 0 auto' }}>
+        <header style={{ background: '#0F172A', color: '#F8FAFC', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flex: '0 0 auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <a href="/" style={{ color: '#FACC15', textDecoration: 'none', fontWeight: 900, fontSize: 16 }}>←</a>
             <div><b style={{ fontSize: 15, color: '#FACC15' }}>RIDER GOVIND</b><br /><small style={{ fontSize: 10.5, color: '#94A3B8' }}>Ride • Parcel • Truck • Travel</small></div>
@@ -202,7 +209,29 @@ export default function RiderGovindPage() {
         </header>
       )}
 
-      {tab === 'profile' && step !== 'ride' ? (
+      {isDesktop && showHeader ? (
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'row' }}>
+          <div style={{ width: 430, flexShrink: 0, background: '#fff', borderRight: '1px solid #E2E8F0', overflowY: 'auto', padding: 16 }}>
+            {tab === 'profile' ? (
+              <div>
+                <h1 style={{ fontSize: 20 }}>Profile &amp; Saved Places</h1>
+                <h3 style={{ fontSize: 13, color: '#475569' }}>Saved places</h3>
+                {recents.filter((r) => r.fav).length === 0 && <p style={{ fontSize: 13, color: '#64748B' }}>No saved places yet.</p>}
+                {recents.filter((r) => r.fav).map((r) => <PlaceRow key={r.name + '-' + r.lat} place={r} onPick={(p) => { setTab('ride'); chooseDrop(p); }} fav onFav={favToggle} />)}
+                <h3 style={{ fontSize: 13, color: '#475569', marginTop: 16 }}>Recent places</h3>
+                {recents.map((r) => <PlaceRow key={'r-' + r.name + '-' + r.lat} place={r} onPick={(p) => { setTab('ride'); chooseDrop(p); }} fav={r.fav} onFav={favToggle} />)}
+              </div>
+            ) : (tab === 'parcel' || tab === 'truck') ? (
+              <LogisticsStep key={tab} mode={tab} pickup={pickup} onLocate={locate} onBooked={(newRide) => { setTipTotal(0); setRide(newRide); setTab('ride'); setStep('ride'); }} />
+            ) : (
+              <HomeStep pickup={pickup} onLocate={locate} onManualPickup={setManual} onOpenSearch={() => setStep('search')} onMic={() => voice.startVoice()} voiceOk={voice.voiceOk} recents={recents} nearby={nearby} onPick={chooseDrop} onFav={favToggle} />
+            )}
+          </div>
+          <div style={{ flex: 1, position: 'relative' }}>
+            <LiveMap pickup={mapPickup} drop={mapDrop} driver={mapDriver} nearbyDrivers={onlineFleet} routeCoords={[]} bottomInset={0} />
+          </div>
+        </div>
+      ) : tab === 'profile' && step !== 'ride' ? (
         <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
           <h1 style={{ fontSize: 20 }}>Profile &amp; Saved Places</h1>
           <h3 style={{ fontSize: 13, color: '#475569' }}>Saved places</h3>
@@ -225,10 +254,9 @@ export default function RiderGovindPage() {
           <LiveMap pickup={mapPickup} drop={mapDrop} driver={mapDriver} nearbyDrivers={step === 'fare' ? onlineFleet : []} routeCoords={step === 'fare' ? quote.data?.coords || [] : []} bottomInset={inset} />
           {topButtons}
           {step === 'fare' && backBtn('search')}
-
           {step === 'fare' && (
             <>
-              <div style={{ position: 'absolute', top: 48, left: 10, right: 10, zIndex: 10, display: 'flex', flexDirection: 'column', gap: 4, pointerEvents: 'none' }}>
+              <div style={{ position: 'absolute', top: 48, left: isDesktop ? 442 : 10, right: 10, maxWidth: 420, zIndex: 10, display: 'flex', flexDirection: 'column', gap: 4, pointerEvents: 'none' }}>
                 <div style={{ background: 'rgba(255,255,255,0.95)', borderRadius: 8, padding: '5px 9px', boxShadow: '0 2px 6px rgba(0,0,0,.12)', display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5 }}>
                   <span style={{ width: 7, height: 7, borderRadius: 99, background: '#16A34A', flexShrink: 0 }} />
                   <span style={{ color: '#0F172A', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pickup.text || PICKUP_MSG[pickup.state]}</span>
@@ -238,14 +266,13 @@ export default function RiderGovindPage() {
                   <span style={{ color: '#0F172A', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{dropText}</span>
                 </div>
               </div>
-              <div style={sheet}>
+              <div style={sheetStyle}>
                 <FarePanel quote={quote} vehicle={vehicle} onVehicle={setVehicle} onBook={bookNow} booking={booking} bookError={err} />
               </div>
             </>
           )}
-
           {step === 'ride' && ride && (
-            <div style={sheet}>
+            <div style={sheetStyle}>
               <RideStep ride={ride} tipTotal={tipTotal} error={err} onTip={tip} onCancel={cancelRide} onRate={rate} onDone={finish} />
             </div>
           )}
