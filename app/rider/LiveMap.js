@@ -2,17 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { buildRiderAvatarEl, buildDesiVehicleEl, playDesiHorn } from './desiAvatars';
 
 const SCHEME = 'https:' + '//';
 const FALLBACK_STYLE_URL = SCHEME + 'tiles.openfreemap.org' + '/styles/liberty';
 const STYLE_PATH = (name) => `/tiles/vector/v1/styles/${name}/style.json`;
 const OFFLINE_STYLE = { version: 8, sources: {}, layers: [{ id: 'offline-bg', type: 'background', paint: { 'background-color': '#FFFFFF' } }] };
 const INDIA = new Array(78.6569, 22.9734);
-const VEHICLE_ICON = {
-  bike: '🏍️', parcel: '📦', auto: '🛺', cab: '🚕',
-  eeco: '🚐', chhota_hathi: '🛻', bolero: '🚚',
-  medium_truck: '🚛', heavy_truck: '🚛', container: '🚢', truck: '🚛'
-};
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const lonOf = (o) => (o ? Number(o.lng ?? o.lon) : NaN);
 
@@ -34,7 +30,6 @@ const RX = {
   place: /place|city|town|village|suburb|locality|neighbourhood|neighborhood|admin|state|country|district/,
   poi: /poi|shop|amenity|landmark|transit|bus_stop|busstop|housenumber|house_number/
 };
-
 function minimalStyle(style, { showPois = false } = {}) {
   const s = JSON.parse(JSON.stringify(style));
   for (const l of s.layers || []) {
@@ -117,23 +112,9 @@ function glide(marker, to, ms = 900) {
   };
   marker.__raf = requestAnimationFrame(step);
 }
-function pinEl(bg, label) {
-  const el = document.createElement('div');
-  el.style.cssText = 'display:flex;flex-direction:column;align-items:center;pointer-events:none';
-  el.innerHTML = `<div style="background:${bg};color:#fff;font:800 11px system-ui,sans-serif;padding:5px 9px;border-radius:999px;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.35);white-space:nowrap">${label}</div><div style="width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid ${bg};margin-top:-1px"></div>`;
-  return el;
-}
-
-function vehicleEl(vehicle, big) {
-  const size = big ? 42 : 30;
-  const el = document.createElement('div');
-  el.style.cssText = `width:${size}px;height:${size}px;border-radius:999px;background:#fff;border:${big ? 3 : 2}px solid ${big ? '#0F172A' : '#CBD5E1'};box-shadow:0 3px 10px rgba(15,23,42,.3);display:flex;align-items:center;justify-content:center;font-size:${big ? 22 : 16}px;pointer-events:none`;
-  el.textContent = VEHICLE_ICON[String(vehicle || '').toLowerCase()] || '🏍️';
-  return el;
-}
-
 const asLine = (coords) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } });
 const asLinks = (lines) => ({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: lines } });
+
 export default function LiveMap({
   role = 'rider', styleName = 'default-light-standard', minimal = true, showPois = false,
   pickup, drop, driver, routeCoords, nearby, nearbyDrivers, showNearby = true,
@@ -164,7 +145,6 @@ export default function LiveMap({
   const hasV = isNum(vLat) && isNum(vLng);
 
   const propKey = Array.isArray(routeCoords) && routeCoords.length > 1 ? `${routeCoords.length}:${routeCoords[0]}:${routeCoords[routeCoords.length - 1]}` : '';
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const propRoute = useMemo(() => normalizeRoute(routeCoords), [propKey]);
   const propOk = propRoute.length > 1
     && (!hasP || kmBetween(pLat, pLng, propRoute[0][1], propRoute[0][0]) < 3)
@@ -223,7 +203,6 @@ export default function LiveMap({
     load();
     const id = setInterval(load, 8000);
     return () => { off = true; clearInterval(id); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [extNearby, showNearby, nearKey, hasV, role]);
   const nearList = hasV ? [] : (extNearby !== undefined ? extNearby : polled) || [];
   useEffect(() => {
@@ -320,7 +299,6 @@ export default function LiveMap({
       fitKey.current = '';
     };
   }, [role, styleName, minimal, showPois]);
-
   useEffect(() => {
     const gl = glRef.current;
     const map = mapRef.current;
@@ -331,9 +309,9 @@ export default function LiveMap({
       if (mk[key]) glide(mk[key], new Array(lng, lat));
       else mk[key] = new gl.Marker({ element: build(), anchor: key === 'driver' ? 'center' : 'bottom' }).setLngLat(new Array(lng, lat)).addTo(map);
     };
-    sync('pickup', hasP, pLat, pLng, () => pinEl('#16a34a', 'PICKUP'));
-    sync('drop', hasD, dLat, dLng, () => pinEl('#dc2626', 'DROP'));
-    sync('driver', hasV, vLat, vLng, () => vehicleEl(driver?.vehicle, true));
+    sync('pickup', hasP, pLat, pLng, () => buildRiderAvatarEl(false));
+    sync('drop', hasD, dLat, dLng, () => buildRiderAvatarEl(true));
+    sync('driver', hasV, vLat, vLng, () => buildDesiVehicleEl(driver?.vehicle, true));
   }, [ready, hasP, hasD, hasV, pLat, pLng, dLat, dLng, vLat, vLng, driver?.vehicle]);
 
   useEffect(() => {
@@ -358,13 +336,12 @@ export default function LiveMap({
         glide(m.marker, new Array(lng, lat), 1200);
         next.push({ marker: m.marker, lat, lng });
       } else {
-        const marker = new gl.Marker({ element: vehicleEl(d.vehicle || d.vehicle_type, false), anchor: 'center' }).setLngLat(new Array(lng, lat)).addTo(map);
+        const marker = new gl.Marker({ element: buildDesiVehicleEl(d.vehicle || d.vehicle_type, false), anchor: 'center' }).setLngLat(new Array(lng, lat)).addTo(map);
         next.push({ marker, lat, lng });
       }
     }
     pool.forEach((m) => m && m.marker.remove());
     nearMarkers.current = next;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, JSON.stringify(nearList.map((d) => new Array(d.vehicle || d.vehicle_type, d.lat, lonOf(d))))]);
 
   useEffect(() => {
@@ -372,7 +349,6 @@ export default function LiveMap({
     if (!ready || !map) return;
     map.getSource('route')?.setData(asLine(routeRef.current));
     map.getSource('route-links')?.setData(asLinks(linksRef.current));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, routeKey, linksKey]);
 
   const refit = useCallback(() => {
@@ -388,7 +364,6 @@ export default function LiveMap({
     let w = 180, s = 90, e = -180, n = -90;
     pts.forEach(([x, y]) => { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); });
     map.fitBounds(new Array(new Array(w, s), new Array(e, n)), { padding, maxZoom: 16, duration: 600 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasP, hasD, hasV, pLat, pLng, dLat, dLng, vLat, vLng, routeKey, bottomInset, topInset]);
 
   useEffect(() => {
@@ -409,6 +384,9 @@ export default function LiveMap({
       {notice && ready && <div style={{ ...chip, top: 60, left: 10, pointerEvents: 'none' }}>{notice}</div>}
       {ready && routeFailed && hasP && hasD && <div style={{ ...chip, top: 96, left: 10, pointerEvents: 'none' }}>Approximate route</div>}
       {ready && hint && <div style={{ ...chip, bottom: 28 + bottomInset, left: 10, pointerEvents: 'none' }}>{hint}</div>}
+      {ready && hasV && (
+        <button type="button" onClick={playDesiHorn} aria-label="Honk horn" style={{ position: 'absolute', zIndex: 5, left: 10, bottom: 40 + bottomInset, padding: '9px 14px', borderRadius: 999, border: '2px solid #0F172A', background: '#FACC15', color: '#0F172A', fontWeight: 900, fontSize: 12, boxShadow: '0 3px 10px rgba(0,0,0,.25)' }}>📢 Horn</button>
+      )}
       {ready && (hasP || hasD) && (
         <button type="button" onClick={refit} aria-label="Recenter map" style={{ position: 'absolute', zIndex: 5, right: 10, bottom: 40 + bottomInset, width: 42, height: 42, borderRadius: 999, border: 0, background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,.25)', fontSize: 18 }}>◎</button>
       )}
