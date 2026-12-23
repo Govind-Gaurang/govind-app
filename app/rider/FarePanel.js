@@ -22,12 +22,10 @@ export default function FarePanel({ quote, vehicle, onVehicle, onBook, booking, 
   const km = Number(data?.km || 0);
   const isIntercity = km > 35;
 
-  // Filter out vehicles that are not available for this distance (e.g. Auto > 35km, Bike > 130km)
   const visibleVehicles = data?.options
     ? VEHICLES.filter((v) => data.options.some((o) => o.vehicle === v.id))
     : VEHICLES;
 
-  // Automatically switch selection to Cab if Bike/Auto is hidden on long routes (e.g. Ahmedabad -> Jamnagar)
   useEffect(() => {
     if (!data?.options?.length) return;
     const stillValid = data.options.some((o) => o.vehicle === vehicle);
@@ -39,6 +37,25 @@ export default function FarePanel({ quote, vehicle, onVehicle, onBook, booking, 
   const selected = data?.options?.find((o) => o.vehicle === vehicle);
   const meta = VEHICLES.find((v) => v.id === vehicle);
   const activeTitle = meta ? (isIntercity ? meta.intercityLabel : meta.label) : '';
+
+  if (quote.zoneBlocked) {
+    return (
+      <div style={{ background: '#FFFBEB', border: '1.5px solid #D97706', borderRadius: 16, padding: 16, textAlign: 'center' }}>
+        <div style={{ fontSize: 28, marginBottom: 4 }}>🚧</div>
+        <b style={{ color: '#92400E', fontSize: 15.5 }}>
+          Service Coming Soon in {quote.zone?.taluka || 'this area'}!
+        </b>
+        <p style={{ fontSize: 13, color: '#78350F', margin: '6px 0 10px', lineHeight: 1.45 }}>
+          હાલમાં <b>{quote.zone?.taluka} ({quote.zone?.district})</b> વિસ્તારમાં અમારી લોકલ રાઇડ સેવા ઉપલબ્ધ નથી. નજીકના ચાલુ શહેરમાંથી પિકઅપ પસંદ કરો.
+        </p>
+        {quote.zone?.allow_heavy_truck && (
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#15803D', background: '#DCFCE7', padding: '7px 10px', borderRadius: 10 }}>
+            🚛 26–42 Ton Heavy Truck &amp; Intercity Logistics Available!
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (quote.tooFar) {
     return (
