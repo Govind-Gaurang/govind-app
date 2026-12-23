@@ -14,7 +14,7 @@ import { usePickup, usePlaceSearch, useNearby, useVoice, PICKUP_MSG } from './ho
 import { loadPlaces, addRecent, toggleFav } from './storage';
 
 const ACTIVE = ['SEARCHING', 'ACCEPTED', 'ARRIVING', 'ARRIVED', 'STARTED'];
-const EMPTY_QUOTE = { data: null, loading: false, error: '', tooFar: false, km: 0 };
+const EMPTY_QUOTE = { data: null, loading: false, error: '', tooFar: false, zoneBlocked: false, zone: null, km: 0 };
 const H = { 'Content-Type': 'application/json' };
 const post = (url, body, ms = 12000) => apiJson(url, { method: 'POST', headers: H, body: JSON.stringify(body) }, ms);
 const roundBtn = { width: 36, height: 36, borderRadius: 999, border: 0, background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,.2)', fontSize: 16 };
@@ -92,17 +92,25 @@ export default function RiderGovindPage() {
     if (step !== 'fare' || pickup.lat == null || !drop) return;
     const c = new AbortController();
     const t = setTimeout(async () => {
-      setQuote((q) => ({ ...q, loading: true, error: '', tooFar: false }));
+      setQuote((q) => ({ ...q, loading: true, error: '', tooFar: false, zoneBlocked: false, zone: null }));
       try {
-        const d = await post('/api/ride/quote', { pickup: { lat: pickup.lat, lon: pickup.lon }, drop, stop: hasStop }, 15000);
-        setQuote({ data: d, loading: false, error: '', tooFar: false, km: d.km });
+        const d = await post('/api/ride/quote', { pickup: { lat: pickup.lat, lon: pickup.lon, text: pickup.text }, drop, stop: hasStop }, 15000);
+        setQuote({ data: d, loading: false, error: '', tooFar: false, zoneBlocked: false, zone: null, km: d.km });
       } catch (e) {
         if (e.aborted) return;
-        setQuote({ data: null, loading: false, error: e.message, tooFar: e.status === 422 && !!e.data?.tooFar, km: e.data?.km || 0 });
+        setQuote({
+          data: null,
+          loading: false,
+          error: e.data?.zoneBlocked ? '' : e.message,
+          tooFar: e.status === 422 && !!e.data?.tooFar,
+          zoneBlocked: e.status === 422 && !!e.data?.zoneBlocked,
+          zone: e.data?.zone || null,
+          km: e.data?.km || 0
+        });
       }
     }, 300);
     return () => { clearTimeout(t); c.abort(); };
-  }, [step, pickup.lat, pickup.lon, drop, hasStop]);
+  }, [step, pickup.lat, pickup.lon, pickup.text, drop, hasStop]);
 
   const chooseDrop = useCallback((p) => {
     const text = p.area ? p.name + ', ' + p.area : p.name;
