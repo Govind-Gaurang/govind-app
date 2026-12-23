@@ -3,16 +3,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { C, tryBtn, waLink } from '../../lib/tiles/theme';
 import KindToggle from './KindToggle';
-import { CategoryStrip } from './CatalogSlide';
+import CategoryStrip from './CategoryStrip';
 
 const ZONES = [
-  ['', 'All', '🏠'],
-  ['HALL', 'Hall', '🛋️'],
-  ['WASHROOM', 'Washroom', '🚿'],
-  ['KITCHEN', 'Kitchen', '🍳'],
-  ['STAIRCASE', 'Staircase', '🪜'],
-  ['PARKING', 'Parking', '🚗'],
-  ['ELEVATION', 'Elevation', '🏢']
+  { key: '', label: 'All', code: 'ALL' },
+  { key: 'HALL', label: 'Hall', code: 'HALL' },
+  { key: 'WASHROOM', label: 'Washroom', code: 'BATH' },
+  { key: 'KITCHEN', label: 'Kitchen', code: 'KIT' },
+  { key: 'STAIRCASE', label: 'Staircase', code: 'STEP' },
+  { key: 'PARKING', label: 'Parking', code: 'PARK' },
+  { key: 'ELEVATION', label: 'Elevation', code: 'ELEV' }
 ];
 
 const ROLE_COLORS = {
@@ -67,7 +67,7 @@ function Panel({ rack, panel, onTry }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 4px 6px' }}>
         <span style={{ background: C.ink, color: '#fff', fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 8 }}>Panel {panel.panel_no}</span>
         {panel.title && <span style={{ fontSize: 13.5, fontWeight: 800 }}>{panel.title}</span>}
-        <span style={{ marginLeft: 'auto', fontSize: 11, color: C.sub, fontWeight: 700 }}>{x > 0 ? '◀ Pulled out' : 'Pull handle ▶'}</span>
+        <span style={{ marginLeft: 'auto', fontSize: 11, color: C.sub, fontWeight: 700 }}>{x > 0 ? 'Pulled out' : 'Pull handle to open'}</span>
       </div>
 
       <div ref={frame} style={{ position: 'relative', overflow: 'hidden', borderRadius: 16, background: 'linear-gradient(#334155, #1E293B)', padding: '10px 0 10px 10px', boxShadow: 'inset 0 0 0 2px #475569, 0 4px 12px rgba(0,0,0,.2)' }}>
@@ -127,7 +127,6 @@ function Panel({ rack, panel, onTry }) {
     </div>
   );
 }
-
 export default function RacksSlide({ kind, setKind, onTry }) {
   const [zone, setZone] = useState('');
   const [racks, setRacks] = useState([]);
@@ -163,7 +162,7 @@ export default function RacksSlide({ kind, setKind, onTry }) {
       <div style={{ position: 'sticky', top: 0, zIndex: 10, background: C.white, boxShadow: '0 1px 0 #eee', paddingTop: 10 }}>
         <div style={{ padding: '0 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <div style={{ fontSize: 15, fontWeight: 900, letterSpacing: 0.3 }}>🏛️ MORBI SHOWROOM RACKS</div>
+            <div style={{ fontSize: 15, fontWeight: 900, letterSpacing: 0.3 }}>MORBI SHOWROOM RACKS</div>
             <div style={{ fontSize: 11.5, color: C.sub }}>Pull the handle on each panel to view full room concepts</div>
           </div>
           <a href="/tiles/partner" style={{ padding: '6px 10px', borderRadius: 99, background: C.soft, color: C.red, fontSize: 11, fontWeight: 800, textDecoration: 'none' }}>+ Add Rack</a>
@@ -183,7 +182,7 @@ export default function RacksSlide({ kind, setKind, onTry }) {
             <p style={{ fontSize: 13, color: C.sub, margin: '6px 0 14px' }}>
               Morbi showrooms can group Light + Highlighter + Dark + Floor tiles into pull-out panels from the Partner Portal.
             </p>
-            <a href="/tiles/partner" style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 12, background: C.ink, color: C.gold, fontWeight: 800, fontSize: 13, textDecoration: 'none' }}>
+            <a href="/tiles/partner" style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 12, background: C.ink, color: '#FACC15', fontWeight: 800, fontSize: 13, textDecoration: 'none' }}>
               Create Showroom Rack →
             </a>
           </div>
@@ -193,7 +192,7 @@ export default function RacksSlide({ kind, setKind, onTry }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
                 <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 900 }}>{rack.title}</h2>
                 <span style={{ background: C.soft, color: C.red, fontSize: 11, fontWeight: 800, padding: '4px 8px', borderRadius: 8 }}>
-                  🏭 {rack.factory?.business_name} • {rack.factory?.cluster}
+                  {rack.factory?.business_name} • {rack.factory?.cluster}
                 </span>
               </div>
               {rack.panels.map((panel) => <Panel key={panel.id} rack={rack} panel={panel} onTry={onTry} />)}
