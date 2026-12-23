@@ -25,6 +25,10 @@ const FINISHES = [
   'Rustic / Punch', 'Colour / Highlighter', 'Wooden', '3D Elevation', 'Full-Body Vitrified'
 ];
 
+const BODY_TYPES = [
+  'Single Charge', 'Double Charge', 'Full-Body Vitrified', 'GVT', 'PGVT', 'Ceramic Wall', 'Heavy Parking'
+];
+
 const SANITARY_TYPES = [
   { id: 'ONE_PIECE_CLOSET', label: 'One-Piece Closet' },
   { id: 'WALL_HUNG', label: 'Wall Hung Closet' },
@@ -110,7 +114,7 @@ export default function MorbiPartnerPage() {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Registration failed.');
       setFactory(d.factory);
-      setMsg('✅ Factory registered! Upload designs or build showroom racks.');
+      setMsg('Factory registered! Upload designs or build showroom racks.');
     } catch (e) {
       setErr(e.message);
     } finally {
@@ -133,7 +137,7 @@ export default function MorbiPartnerPage() {
       const r = await fetch('/api/tiles/partner', { method: 'POST', body: fd });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Upload failed.');
-      setMsg('✅ Published live to MORBI TILES & SANITARYWARE showroom!');
+      setMsg('Published live to MORBI TILES & SANITARYWARE showroom!');
       e.currentTarget.reset();
       await checkPartner(phone);
     } catch (e) {
@@ -160,7 +164,7 @@ export default function MorbiPartnerPage() {
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Could not create rack.');
-      setMsg('✅ Showroom Sliding Rack published to Slide 2!');
+      setMsg('Showroom Sliding Rack published to Slide 2!');
       setRackTitle('');
       setRackItems([]);
     } catch (e) {
@@ -234,7 +238,7 @@ export default function MorbiPartnerPage() {
           <div style={{ display: 'grid', gap: 14 }}>
             <div style={{ background: '#fff', padding: 14, borderRadius: 16, border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <b style={{ fontSize: 16 }}>🏭 {factory.business_name}</b>
+                <b style={{ fontSize: 16 }}>{factory.business_name}</b>
                 <div style={{ fontSize: 12, color: '#64748B' }}>{factory.address} • {factory.owner_phone}</div>
               </div>
               <button type="button" onClick={() => { setLoaded(false); setFactory(null); }} style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #CBD5E1', background: '#F8FAFC', fontSize: 12 }}>Switch</button>
@@ -243,8 +247,8 @@ export default function MorbiPartnerPage() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
               {[
                 { id: 'upload', label: '+ Upload Design' },
-                { id: 'racks', label: '🏛️ Build Rack' },
-                { id: 'orders', label: `📦 Orders (${orders.length})` }
+                { id: 'racks', label: 'Build Rack' },
+                { id: 'orders', label: `Orders (${orders.length})` }
               ].map((t) => (
                 <button key={t.id} type="button" onClick={() => setPtab(t.id)}
                   style={{ padding: '11px 6px', borderRadius: 12, border: 0, background: ptab === t.id ? '#0F172A' : '#E2E8F0', color: ptab === t.id ? '#FACC15' : '#0F172A', fontWeight: 800, fontSize: 12.5 }}>
@@ -259,7 +263,7 @@ export default function MorbiPartnerPage() {
                   {['TILES', 'SANITARYWARE'].map((g) => (
                     <button key={g} type="button" onClick={() => setGroup(g)}
                       style={{ padding: 11, borderRadius: 10, border: '1.5px solid ' + (group === g ? '#0F172A' : '#CBD5E1'), background: group === g ? '#0F172A' : '#fff', color: group === g ? '#FACC15' : '#0F172A', fontWeight: 900, fontSize: 13 }}>
-                      {g === 'TILES' ? '🧱 TILES' : '🚽 SANITARYWARE'}
+                      {g}
                     </button>
                   ))}
                 </div>
@@ -296,14 +300,19 @@ export default function MorbiPartnerPage() {
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                      <label style={{ fontSize: 13, fontWeight: 700 }}>Finish (Pick or Type New) *
-                        <input name="finish" list="morbi-finishes" required placeholder="Glossy / Carving / Matt" style={inp} />
-                        <datalist id="morbi-finishes">{FINISHES.map((f) => <option key={f} value={f} />)}</datalist>
+                      <label style={{ fontSize: 13, fontWeight: 700 }}>Charge / Body Type *
+                        <input name="body_type" list="morbi-bodytypes" required placeholder="Double Charge / Single Charge / GVT" style={inp} />
+                        <datalist id="morbi-bodytypes">{BODY_TYPES.map((b) => <option key={b} value={b} />)}</datalist>
                       </label>
                       <label style={{ fontSize: 13, fontWeight: 700 }}>Thickness (mm) *
                         <input name="thickness_mm" type="number" step="0.5" required defaultValue={9.5} placeholder="9.5" style={inp} />
                       </label>
                     </div>
+
+                    <label style={{ fontSize: 13, fontWeight: 700 }}>Surface Finish *
+                      <input name="finish" list="morbi-finishes" required placeholder="Glossy / Carving / Matt" style={inp} />
+                      <datalist id="morbi-finishes">{FINISHES.map((f) => <option key={f} value={f} />)}</datalist>
+                    </label>
 
                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700 }}>
                       <input name="bookmatch_ready" type="checkbox" value="1" /> Bookmatch Ready (2x2 Mirror Pattern)
@@ -334,18 +343,18 @@ export default function MorbiPartnerPage() {
                 </div>
 
                 <label style={{ fontSize: 13, fontWeight: 700 }}>
-                  🖼️ Upload Clean &amp; Cut Faces (1 to 12 Faces — Edge-to-Edge, No Watermark) *
+                  Upload Clean &amp; Cut Faces (1 to 12 Faces — Edge-to-Edge, No Watermark) *
                   <input name="faces" type="file" accept="image/jpeg,image/png,image/webp" multiple required style={{ display: 'block', marginTop: 6 }} />
                 </label>
 
                 <button type="submit" disabled={busy} style={{ padding: 15, borderRadius: 12, border: 0, background: '#15803D', color: '#fff', fontWeight: 900, fontSize: 15 }}>
-                  {busy ? 'Uploading to Showroom…' : '🚀 Publish Live to Showroom'}
+                  {busy ? 'Uploading to Showroom…' : 'Publish Live to Showroom'}
                 </button>
               </form>
             )}
             {ptab === 'racks' && (
               <form onSubmit={createRack} style={{ background: '#fff', padding: 18, borderRadius: 18, border: '1px solid #E2E8F0', display: 'grid', gap: 12 }}>
-                <h3 style={{ margin: 0, fontSize: 16 }}>🏛️ Build Morbi Sliding Display Rack (Slide 2)</h3>
+                <h3 style={{ margin: 0, fontSize: 16 }}>Build Morbi Sliding Display Rack (Slide 2)</h3>
                 <input required placeholder="Rack Concept Title (e.g. Royal Bathroom Highlighter Concept)" value={rackTitle} onChange={(e) => setRackTitle(e.target.value)} style={inp} />
                 <select value={rackZone} onChange={(e) => setRackZone(e.target.value)} style={inp}>
                   {ZONES.map((z) => <option key={z.id} value={z.id}>{z.label}</option>)}
@@ -382,15 +391,15 @@ export default function MorbiPartnerPage() {
 
             {ptab === 'orders' && (
               <div style={{ background: '#fff', padding: 16, borderRadius: 18, border: '1px solid #E2E8F0' }}>
-                <h3 style={{ margin: '0 0 10px', fontSize: 16 }}>📦 Incoming Buyer Orders ({orders.length})</h3>
+                <h3 style={{ margin: '0 0 10px', fontSize: 16 }}>Incoming Buyer Orders ({orders.length})</h3>
                 {orders.length === 0 ? <p style={{ fontSize: 13, color: '#64748B' }}>No orders received yet.</p> : orders.map((o) => (
                   <div key={o.id} style={{ padding: '12px 0', borderBottom: '1px solid #E2E8F0', fontSize: 13 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <b>{o.product?.name} • {o.boxes} Boxes ({o.total_weight_kg} kg)</b>
                       <b style={{ color: '#15803D' }}>₹{Number(o.subtotal_inr || 0).toLocaleString('en-IN')}</b>
                     </div>
-                    <div style={{ margin: '4px 0', color: '#334155' }}>👤 {o.buyer_name} ({o.buyer_type}) • 📞 <a href={'tel:' + o.buyer_phone}>{o.buyer_phone}</a></div>
-                    <div style={{ color: '#64748B', fontSize: 12 }}>📍 {o.drop_address}</div>
+                    <div style={{ margin: '4px 0', color: '#334155' }}>{o.buyer_name} ({o.buyer_type}) • <a href={'tel:' + o.buyer_phone}>{o.buyer_phone}</a></div>
+                    <div style={{ color: '#64748B', fontSize: 12 }}>{o.drop_address}</div>
                     <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                       {['CONFIRMED', 'IN_TRANSIT', 'DELIVERED'].map((st) => (
                         <button key={st} type="button" onClick={() => updateOrderStatus(o.id, st)}
