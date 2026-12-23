@@ -5,6 +5,7 @@ import { C } from '../../lib/tiles/theme';
 import CatalogSlide from './CatalogSlide';
 import RacksSlide from './RacksSlide';
 import Visualizer from './Visualizer';
+import RoomDesigner from './designer/RoomDesigner';
 
 const slideStyle = {
   flex: '0 0 100%',
@@ -24,6 +25,7 @@ export default function TilesShell() {
   const [kind, setKind] = useState('tiles');
   const [idx, setIdx] = useState(0);
   const [viz, setViz] = useState(null);
+  const [designOpen, setDesignOpen] = useState(false);
   const [location, setLocation] = useState(null);
   const [profile, setProfile] = useState(null);
 
@@ -60,6 +62,7 @@ export default function TilesShell() {
             kind={kind}
             setKind={setKind}
             onTry={setViz}
+            onDesign={() => setDesignOpen(true)}
             onOrderSanitary={(s) => setViz(s)}
             location={location}
             onLocationChange={setLocation}
@@ -76,7 +79,7 @@ export default function TilesShell() {
         <div style={{ pointerEvents: 'auto', display: 'flex', gap: 10, alignItems: 'center', padding: '8px 16px', borderRadius: 999, background: 'rgba(28,28,28,0.9)', boxShadow: '0 4px 14px rgba(0,0,0,.25)' }}>
           {[0, 1].map((i) => (
             <button key={i} type="button" aria-label={i === 0 ? 'Showroom Catalog' : 'Display Racks'} onClick={() => go(i)}
-              style={{ border: 'none', padding: 0, cursor: 'pointer', height: 9, width: idx === i ? 26 : 9, borderRadius: 9, background: idx === i ? C.gold : '#94A3B8', transition: 'all .25s ease' }} />
+              style={{ border: 'none', padding: 0, cursor: 'pointer', height: 9, width: idx === i ? 26 : 9, borderRadius: 9, background: idx === i ? '#FACC15' : '#94A3B8', transition: 'all .25s ease' }} />
           ))}
         </div>
       </div>
@@ -88,6 +91,14 @@ export default function TilesShell() {
           profile={profile}
           onProfileSaved={setProfile}
           onClose={() => setViz(null)}
+        />
+      )}
+
+      {designOpen && (
+        <RoomDesigner
+          location={location}
+          profile={profile}
+          onClose={() => setDesignOpen(false)}
         />
       )}
     </div>
