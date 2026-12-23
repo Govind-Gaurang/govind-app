@@ -17,7 +17,7 @@ const ACTIVE = ['SEARCHING', 'ACCEPTED', 'ARRIVING', 'ARRIVED', 'STARTED'];
 const EMPTY_QUOTE = { data: null, loading: false, error: '', tooFar: false, km: 0 };
 const H = { 'Content-Type': 'application/json' };
 const post = (url, body, ms = 12000) => apiJson(url, { method: 'POST', headers: H, body: JSON.stringify(body) }, ms);
-const roundBtn = { width: 40, height: 40, borderRadius: 999, border: 0, background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,.25)', fontSize: 18 };
+const roundBtn = { width: 36, height: 36, borderRadius: 999, border: 0, background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,.2)', fontSize: 16 };
 
 export default function RiderGovindPage() {
   const { pickup, locate, setManual } = usePickup();
@@ -186,12 +186,12 @@ export default function RiderGovindPage() {
     : { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, background: '#fff', borderRadius: '20px 20px 0 0', padding: 14, boxShadow: '0 -6px 20px rgba(15,23,42,.18)', maxHeight: '58dvh', overflowY: 'auto' };
 
   const topButtons = (
-    <div style={{ position: 'absolute', top: 12, right: 12, zIndex: 10, display: 'flex', gap: 6 }}>
-      <button type="button" onClick={() => setHelpOpen(true)} style={{ padding: '7px 12px', borderRadius: 999, border: 0, background: '#fff', fontWeight: 800, fontSize: 11, boxShadow: '0 2px 8px rgba(0,0,0,.25)' }}>Support</button>
-      <a href="tel:112" style={{ padding: '7px 12px', borderRadius: 999, background: '#DC2626', color: '#fff', fontWeight: 800, fontSize: 11, textDecoration: 'none' }}>SOS 112</a>
+    <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 10, display: 'flex', gap: 5 }}>
+      <button type="button" onClick={() => setHelpOpen(true)} style={{ padding: '6px 10px', borderRadius: 999, border: 0, background: '#fff', fontWeight: 800, fontSize: 10.5, boxShadow: '0 2px 6px rgba(0,0,0,.2)' }}>Support</button>
+      <a href="tel:112" style={{ padding: '6px 10px', borderRadius: 999, background: '#DC2626', color: '#fff', fontWeight: 800, fontSize: 10.5, textDecoration: 'none' }}>SOS 112</a>
     </div>
   );
-  const backBtn = (to) => <button type="button" aria-label="Back" onClick={() => setStep(to)} style={{ ...roundBtn, width: 34, height: 34, fontSize: 16, position: 'absolute', top: 12, left: isDesktop ? 442 : 10, zIndex: 10 }}>←</button>;
+  const backBtn = (to) => <button type="button" aria-label="Back" onClick={() => setStep(to)} style={{ ...roundBtn, position: 'absolute', top: 10, left: isDesktop ? 442 : 10, zIndex: 10 }}>←</button>;
 
   const showHeader = step === 'home' || tab === 'parcel' || tab === 'truck' || tab === 'profile';
   return (
@@ -254,15 +254,17 @@ export default function RiderGovindPage() {
           <LiveMap pickup={mapPickup} drop={mapDrop} driver={mapDriver} nearbyDrivers={step === 'fare' ? onlineFleet : []} routeCoords={step === 'fare' ? quote.data?.coords || [] : []} bottomInset={inset} />
           {topButtons}
           {step === 'fare' && backBtn('search')}
+
           {step === 'fare' && (
             <>
-              <div style={{ position: 'absolute', top: 48, left: isDesktop ? 442 : 10, right: 10, maxWidth: 420, zIndex: 10, display: 'flex', flexDirection: 'column', gap: 4, pointerEvents: 'none' }}>
-                <div style={{ background: 'rgba(255,255,255,0.95)', borderRadius: 8, padding: '5px 9px', boxShadow: '0 2px 6px rgba(0,0,0,.12)', display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5 }}>
-                  <span style={{ width: 7, height: 7, borderRadius: 99, background: '#16A34A', flexShrink: 0 }} />
-                  <span style={{ color: '#0F172A', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pickup.text || PICKUP_MSG[pickup.state]}</span>
+              <div style={{ position: 'absolute', top: 48, left: isDesktop ? 442 : 10, right: 10, maxWidth: 340, zIndex: 10, background: 'rgba(255,255,255,0.94)', borderRadius: 10, padding: '5px 8px', boxShadow: '0 2px 8px rgba(0,0,0,.14)', display: 'flex', flexDirection: 'column', gap: 3, pointerEvents: 'none' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10 }}>
+                  <span style={{ width: 6, height: 6, borderRadius: 99, background: '#16A34A', flexShrink: 0 }} />
+                  <span style={{ color: '#334155', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pickup.text || PICKUP_MSG[pickup.state]}</span>
                 </div>
-                <div style={{ background: 'rgba(255,255,255,0.95)', borderRadius: 8, padding: '5px 9px', boxShadow: '0 2px 6px rgba(0,0,0,.12)', display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5 }}>
-                  <span style={{ width: 7, height: 7, borderRadius: 99, background: '#DC2626', flexShrink: 0 }} />
+                <div style={{ height: 1, background: '#E2E8F0' }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10 }}>
+                  <span style={{ width: 6, height: 6, borderRadius: 99, background: '#DC2626', flexShrink: 0 }} />
                   <span style={{ color: '#0F172A', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{dropText}</span>
                 </div>
               </div>
@@ -271,6 +273,7 @@ export default function RiderGovindPage() {
               </div>
             </>
           )}
+
           {step === 'ride' && ride && (
             <div style={sheetStyle}>
               <RideStep ride={ride} tipTotal={tipTotal} error={err} onTip={tip} onCancel={cancelRide} onRate={rate} onDone={finish} />
