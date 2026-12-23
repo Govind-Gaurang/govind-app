@@ -24,7 +24,7 @@ export async function GET(req) {
   const { data: products } = await db
     .from('tile_products')
     .select(`
-      id, name, design_code, product_group, tile_class, sub_type, application_zone, size_code, finish, is_active, created_at,
+      id, name, design_code, product_group, tile_class, sub_type, body_type, application_zone, size_code, thickness_mm, finish, is_active, created_at,
       skus:tile_skus(id, pcs_per_box, sqft_per_box, kg_per_box, price_per_box_inr, stock_boxes, batch_no, shade_code),
       media:tile_media(image_url, face_index)
     `)
@@ -37,7 +37,6 @@ export async function GET(req) {
 export async function POST(req) {
   const ctype = req.headers.get('content-type') || '';
 
-  // 1) JSON request = Factory / Showroom Onboarding
   if (ctype.includes('application/json')) {
     const b = await req.json().catch(() => null);
     const phone = cleanPhone(b?.phone);
@@ -85,7 +84,6 @@ export async function POST(req) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ factory: created }, { status: 201 });
   }
-  // 2) FormData request = Upload Tile or Sanitaryware Product
   const fd = await req.formData();
   const phone = cleanPhone(fd.get('phone'));
   if (!phone) return NextResponse.json({ error: 'Partner mobile required.' }, { status: 401 });
@@ -97,6 +95,7 @@ export async function POST(req) {
   const name = String(fd.get('name') || '').trim();
   const design_code = String(fd.get('design_code') || ('DES-' + Date.now().toString().slice(-5))).trim();
   const finish = String(fd.get('finish') || 'Glossy').trim();
+  const body_type = String(fd.get('body_type') || '').trim() || null;
   const color_family = String(fd.get('color_family') || '').trim();
   const pcs_per_box = Math.max(1, Number(fd.get('pcs_per_box') || 1));
   const sqft_per_box = Math.max(0.1, Number(fd.get('sqft_per_box') || 1));
@@ -129,11 +128,9 @@ export async function POST(req) {
     const norm = normalizeSize(w, h, unit);
     size_code = norm.code;
     application_zone = String(fd.get('application_zone') || 'HALL').toUpperCase();
-    tile_class = ['WALL', 'FLOOR', 'KITCHEN', 'PARKING'].includes(String(fd.get('tile_class') || '').toUpperCase())
-      ? String(fd.get('tile_class')).toUpperCase()
-      : (application_zone === 'KITCHEN' ? 'KITCHEN' : application_zone === 'PARKING' ? 'PARKING' : application_zone === 'WASHROOM' ? 'WALL' : 'FLOOR');
+    tile_class = application_zone === 'KITCHEN' ? 'KITCHEN' : application_zone === 'PARKING' ? 'PARKING' : application_zone === 'WASHROOM' ? 'WALL' : 'FLOOR';
     sub_type = String(fd.get('sub_type') || 'GVT').toUpperCase();
-    thickness_mm = Number(fd.get('thickness_mm') || 9);
+    thickness_mm = Number(fd.get('thickness_mm') || 9.5);
 
     await db.from('tile_sizes').upsert(
       { code: norm.code, label: norm.label, width_mm: norm.width_mm, height_mm: norm.height_mm, classes: [tile_class] },
@@ -148,6 +145,7 @@ export async function POST(req) {
       product_group: group,
       tile_class,
       sub_type,
+      body_type,
       application_zone,
       name,
       design_code,
