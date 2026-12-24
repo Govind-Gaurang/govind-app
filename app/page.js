@@ -19,6 +19,7 @@ export default function HomePage() {
   const [menu, setMenu] = useState(false);
   const [ph, setPh] = useState('');
   const [inPh, setInPh] = useState('');
+  const [prof, setProf] = useState({ wallet_balance: 0, pincode: '' });
   const [q, setQ] = useState('');
 
   async function resolveCoords(lat, lon) {
@@ -59,10 +60,10 @@ export default function HomePage() {
         navigator.geolocation.getCurrentPosition(
           (pos) => resolveCoords(pos.coords.latitude, pos.coords.longitude),
           () => fallbackIp(),
-          { enableHighAccuracy: false, timeout: 7000, maximumAge: 600000 }
+          { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 }
         );
       },
-      { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 4000, maximumAge: 60000 }
     );
   }
 
@@ -107,7 +108,11 @@ export default function HomePage() {
     { icon: '✈️', label: 'Govind Travels (Live)', href: '/tickets' },
     { icon: '🚘', label: 'Captain Govind (Live)', href: '/captain' },
     { icon: '⚙️', label: 'Service Zones Admin', href: '/admin/zones' },
-    { icon: '📜', label: 'Terms & Refund Policy', href: '/terms' }
+    { icon: '📜', label: 'Terms & Refund Policy', href: '/terms' },
+    { icon: '🛒', label: 'Gujari & Mart (Coming Soon)', href: '/coming-soon' },
+    { icon: '🏛️', label: 'Govind Banq & Pay (Coming Soon)', href: '/coming-soon' },
+    { icon: '🏥', label: '108 & Doctor (Coming Soon)', href: '/coming-soon' },
+    { icon: '🕉️', label: 'Astro & Market (Coming Soon)', href: '/coming-soon' }
   ];
   return (
     <main style={{ maxWidth: 480, margin: '0 auto', minHeight: '100vh', background: '#FAFAFA', paddingBottom: 125, fontFamily: 'sans-serif' }}>
@@ -125,6 +130,7 @@ export default function HomePage() {
           <span style={{ display: 'flex', gap: 5 }}>
             <a href="/pitch" style={{ background: '#DC2626', color: '#fff', padding: '5px 8px', borderRadius: 12, fontSize: 10, textDecoration: 'none', fontWeight: 800 }}>📊 Pitch Deck</a>
             <a href="/terms" style={{ background: '#fff', padding: '5px 8px', borderRadius: 12, fontSize: 10, textDecoration: 'none', color: '#111', fontWeight: 700 }}>📜 Terms</a>
+            <a href="mailto:support@govind.shop" style={{ background: '#111', color: '#FACC15', padding: '5px 8px', borderRadius: 12, fontSize: 10, textDecoration: 'none', fontWeight: 700 }}>🎧 Help</a>
           </span>
         </p>
 
@@ -164,7 +170,7 @@ export default function HomePage() {
         </>
       ) : null}
 
-      {tab === 'cats' ? <section style={{ padding: 16, textAlign: 'center' }}><div style={{ background: '#fff', borderRadius: 14, padding: 18, border: '1px solid #E2E8F0' }}><div style={{ fontSize: 36 }}>🚧</div><h3>Local Mart &amp; Services — Coming Soon</h3><p style={{ fontSize: 13, color: '#475569' }}>Launching soon! Use Rider Govind, Morbi Tiles, Travels, or Captain Govind today.</p><a href="/rider" style={{ display: 'inline-block', padding: '10px 16px', background: '#FACC15', color: '#0F172A', borderRadius: 10, fontWeight: 800, textDecoration: 'none' }}>Open Rider Govind →</a></div></section> : null}
+      {tab === 'cats' ? <section style={{ padding: 16, textAlign: 'center' }}><div style={{ background: '#fff', borderRadius: 14, padding: 18, border: '1px solid #E2E8F0' }}><div style={{ fontSize: 36 }}>🚧</div><h3>Local Mart &amp; Services — Coming Soon</h3><p style={{ fontSize: 13, color: '#475569' }}>Launching soon! Use Rider Govind, Travels, or Captain Govind today.</p><a href="/rider" style={{ display: 'inline-block', padding: '10px 16px', background: '#FACC15', color: '#0F172A', borderRadius: 10, fontWeight: 800, textDecoration: 'none' }}>Open Rider Govind →</a></div></section> : null}
       {tab === 'account' ? <section style={{ padding: 14 }}><h3>👤 Govind Account</h3>{ph ? <p>Logged in: <b>+91 {ph}</b> • Location: <b>{area || city || 'Detecting...'}</b></p> : <><input type="tel" maxLength={10} placeholder="10-Digit Mobile *" value={inPh} onChange={(e) => setInPh(e.target.value)} style={{ width: '100%', padding: 9, marginBottom: 8, borderRadius: 8, border: '1px solid #CBD5E1', boxSizing: 'border-box' }} /><button onClick={() => { if (inPh.trim().length >= 10) { localStorage.setItem('govind_phone', inPh.trim()); setPh(inPh.trim()); } }} style={{ width: '100%', padding: 10, background: '#111', color: '#FACC15', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>Login Now →</button></>}</section> : null}
       {tab === 'cart' ? <section style={{ padding: 20, textAlign: 'center' }}><h3>🛒 Govind Cart — Coming Soon</h3><p style={{ fontSize: 13, color: '#475569' }}>Local Mart cart is launching soon.</p></section> : null}
 
