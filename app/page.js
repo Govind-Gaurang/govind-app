@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import { extractPinAndArea, detectRealLocation } from '../lib/smartEngine';
+import { extractPinAndArea } from '../lib/smartEngine';
 import BottomBar from '../components/BottomBar';
 import SideDrawer from '../components/SideDrawer';
 import GovindLogo from '../components/GovindLogo';
@@ -22,18 +22,38 @@ export default function HomePage() {
   const [q, setQ] = useState('');
 
   async function runGps() {
-    setGpsBusy(true);
-    const loc = await detectRealLocation();
-    if (loc.ok) {
-      setCity(loc.pin || loc.label.split(',')[0]);
-      setArea(loc.label);
-      setMapUrl(loc.mapUrl);
-      const savedPh = localStorage.getItem('govind_phone') || '';
-      if (savedPh && loc.pin) supabase.from('user_profiles').upsert([{ phone: savedPh, pincode: loc.pin, address: loc.label }]);
-    } else {
-      setArea(loc.label);
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setArea('GPS not supported');
+      return;
     }
-    setGpsBusy(false);
+    setGpsBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        setMapUrl(`https://google.com{lat},${lon}`);
+        try {
+          const r = await fetch(`/api/geo/reverse?lat=${lat}&lon=${lon}`);
+          const d = await r.json();
+          const label = d?.displayName || d?.address || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+          const pin = d?.pincode || d?.city || label.split(',')[0];
+          setCity(pin);
+          setArea(label);
+          const savedPh = localStorage.getItem('govind_phone') || '';
+          if (savedPh && d?.pincode) supabase.from('user_profiles').upsert([{ phone: savedPh, pincode: d.pincode, address: label }]);
+        } catch {
+          setCity('Live GPS');
+          setArea(`${lat.toFixed(4)}, ${lon.toFixed(4)}`);
+        } finally {
+          setGpsBusy(false);
+        }
+      },
+      () => {
+        setGpsBusy(false);
+        setArea('Tap Change City or Allow GPS');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
   }
 
   useEffect(() => {
