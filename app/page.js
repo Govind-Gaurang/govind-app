@@ -19,13 +19,12 @@ export default function HomePage() {
   const [menu, setMenu] = useState(false);
   const [ph, setPh] = useState('');
   const [inPh, setInPh] = useState('');
-  const [prof, setProf] = useState({ wallet_balance: 0, pincode: '' });
   const [q, setQ] = useState('');
 
   async function resolveCoords(lat, lon) {
     setMapUrl(`https://google.com{lat},${lon}`);
     try {
-      const r = await fetch(`/api/geo/reverse?lat=${lat}&lon=${lon}`);
+      const r = await fetch(`/api/geo/reverse?lat=${lat}&lon=${lon}`, { cache: 'no-store' });
       const d = await r.json();
       const label = d?.displayName || d?.address || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
       const pin = d?.pincode || d?.city || label.split(',')[0];
@@ -41,35 +40,37 @@ export default function HomePage() {
     }
   }
 
-  async function fallbackIp() {
-    try {
-      const r = await fetch('/api/geo/ip');
-      const d = await r.json();
-      if (d?.lat && d?.lon) return resolveCoords(Number(d.lat), Number(d.lon));
-      if (d?.city) { setCity(d.city); setArea(`${d.city}, ${d.region || 'Gujarat'}`); }
-    } catch {}
-    setGpsBusy(false);
-  }
-
-  function runGps() {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) return fallbackIp();
+  async function runGps() {
     setGpsBusy(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => resolveCoords(pos.coords.latitude, pos.coords.longitude),
-      () => {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => resolveCoords(pos.coords.latitude, pos.coords.longitude),
-          () => fallbackIp(),
-          { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 }
-        );
-      },
-      { enableHighAccuracy: true, timeout: 4000, maximumAge: 60000 }
-    );
+    // Step 1: Instant 1-second network/IP location so it never hangs
+    fetch('/api/geo/ip', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.lat && d?.lon) resolveCoords(Number(d.lat), Number(d.lon));
+        else if (d?.city) { setCity(d.city); setArea(`${d.city}, ${d.region || 'Gujarat'}`); setGpsBusy(false); }
+      })
+      .catch(() => {});
+
+    // Step 2: Upgrade to exact device GPS in parallel
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolveCoords(pos.coords.latitude, pos.coords.longitude),
+        () => {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => resolveCoords(pos.coords.latitude, pos.coords.longitude),
+            () => setGpsBusy(false),
+            { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 }
+          );
+        },
+        { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
+      );
+    } else {
+      setGpsBusy(false);
+    }
   }
 
   useEffect(() => {
-    const s = localStorage.getItem('govind_phone') || '';
-    setPh(s);
+    setPh(localStorage.getItem('govind_phone') || '');
     runGps();
   }, []);
 
@@ -124,7 +125,7 @@ export default function HomePage() {
             <span onClick={() => setMenu(true)} style={{ background: '#111', color: '#fff', borderRadius: 8, padding: '4px 8px' }}>☰</span>
             <GovindLogo size={24} />
             <button type="button" onClick={runGps} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 8px', fontSize: 10.5, fontWeight: 700, border: 0, display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
-              <LocateIcon size={13} color="#FACC15" /> {gpsBusy ? 'GPS...' : city || 'Live GPS'}
+              <LocateIcon size={13} color="#FACC15" /> {gpsBusy && !city ? 'GPS...' : city || 'Live GPS'}
             </button>
           </span>
           <span style={{ display: 'flex', gap: 5 }}>
@@ -166,11 +167,11 @@ export default function HomePage() {
               </a>
             </div>
           </div>
-          <SlideRouter slide={slide} setSlide={setSlide} onGps={runGps} onOtherLoc={setOtherLoc} gpsBusy={gpsBusy} areaLabel={area} mapUrl={mapUrl} />
+          <SlideRouter slide={slide} setSlide={setSlide} onGps={runGps} onOtherLoc={setOtherLoc} gpsBusy={gpsBusy && !area} areaLabel={area} mapUrl={mapUrl} />
         </>
       ) : null}
 
-      {tab === 'cats' ? <section style={{ padding: 16, textAlign: 'center' }}><div style={{ background: '#fff', borderRadius: 14, padding: 18, border: '1px solid #E2E8F0' }}><div style={{ fontSize: 36 }}>🚧</div><h3>Local Mart &amp; Services — Coming Soon</h3><p style={{ fontSize: 13, color: '#475569' }}>Launching soon! Use Rider Govind, Travels, or Captain Govind today.</p><a href="/rider" style={{ display: 'inline-block', padding: '10px 16px', background: '#FACC15', color: '#0F172A', borderRadius: 10, fontWeight: 800, textDecoration: 'none' }}>Open Rider Govind →</a></div></section> : null}
+      {tab === 'cats' ? <section style={{ padding: 16, textAlign: 'center' }}><div style={{ background: '#fff', borderRadius: 14, padding: 18, border: '1px solid #E2E8F0' }}><div style={{ fontSize: 36 }}>🚧</div><h3>Local Mart &amp; Services — Coming Soon</h3><p style={{ fontSize: 13, color: '#475569' }}>Launching soon! Use Rider Govind, Morbi Tiles, Travels, or Captain Govind today.</p><a href="/rider" style={{ display: 'inline-block', padding: '10px 16px', background: '#FACC15', color: '#0F172A', borderRadius: 10, fontWeight: 800, textDecoration: 'none' }}>Open Rider Govind →</a></div></section> : null}
       {tab === 'account' ? <section style={{ padding: 14 }}><h3>👤 Govind Account</h3>{ph ? <p>Logged in: <b>+91 {ph}</b> • Location: <b>{area || city || 'Detecting...'}</b></p> : <><input type="tel" maxLength={10} placeholder="10-Digit Mobile *" value={inPh} onChange={(e) => setInPh(e.target.value)} style={{ width: '100%', padding: 9, marginBottom: 8, borderRadius: 8, border: '1px solid #CBD5E1', boxSizing: 'border-box' }} /><button onClick={() => { if (inPh.trim().length >= 10) { localStorage.setItem('govind_phone', inPh.trim()); setPh(inPh.trim()); } }} style={{ width: '100%', padding: 10, background: '#111', color: '#FACC15', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>Login Now →</button></>}</section> : null}
       {tab === 'cart' ? <section style={{ padding: 20, textAlign: 'center' }}><h3>🛒 Govind Cart — Coming Soon</h3><p style={{ fontSize: 13, color: '#475569' }}>Local Mart cart is launching soon.</p></section> : null}
 
