@@ -31,8 +31,7 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
     u.pitch = 1.15;
     u.rate = 0.95;
     const voices = window.speechSynthesis.getVoices();
-    const v = voices.find((x) => x.lang === u.lang && /female|woman|neerja|heera|swara|google/i.test(x.name))
-      || voices.find((x) => x.lang === u.lang);
+    const v = voices.find((x) => x.lang === u.lang && /female|woman|neerja|heera|swara|google/i.test(x.name)) || voices.find((x) => x.lang === u.lang);
     if (v) u.voice = v;
     window.speechSynthesis.speak(u);
   };
@@ -43,15 +42,11 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
       if (!racks?.length) return;
       const { data } = await supabase.from('tile_rack_panels')
         .select('id, panel_no, tile_rack_panel_items(id, role, tile_products(*, tile_skus(*), tile_media(*)))')
-        .eq('rack_id', racks[0].id)
-        .order('panel_no');
+        .eq('rack_id', racks[0].id).order('panel_no');
       if (data?.length) {
         setPanels(data.map((p) => {
           const raw = p.tile_rack_panel_items || [];
-          return {
-            ...p,
-            items: ROLES.map((r) => raw.find((i) => String(i.role || '').toUpperCase() === r)).filter(Boolean)
-          };
+          return { ...p, items: ROLES.map((r) => raw.find((i) => String(i.role || '').toUpperCase() === r)).filter(Boolean) };
         }));
       }
     })();
@@ -60,7 +55,7 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
   useEffect(() => {
     let stop = false;
     let cleanup = () => {};
-    (async () => {
+    const run = async () => {
       const THREE = await import('three');
       if (stop || !mount.current) return;
       const el = mount.current;
@@ -75,12 +70,7 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
       const cam = new THREE.PerspectiveCamera(60, W / H, 0.1, 100);
       cam.position.set(0, 1.7, 13);
       const M = (c, r = 0.5, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-      const add = (g, mt, x, y, z, parent = scene) => {
-        const o = new THREE.Mesh(g, mt);
-        o.position.set(x, y, z);
-        parent.add(o);
-        return o;
-      };
+      const add = (g, mt, x, y, z, parent = scene) => { const o = new THREE.Mesh(g, mt); o.position.set(x, y, z); parent.add(o); return o; };
       const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 
       add(B(14, 0.1, 18), new THREE.MeshPhysicalMaterial({ color: 0xdcd7cc, roughness: 0.12, clearcoat: 1, metalness: 0.1 }), 0, 0, 0);
@@ -105,18 +95,18 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
       const doorL = mkLeaf(-1.5, 1);
       const doorR = mkLeaf(1.5, -1);
 
-      add(B(2.4, 0.95, 0.75), M(0x3a2a1a, 0.4), -2.2, 0.47, 2.2);
-      add(B(2.5, 0.06, 0.85), M(GOLD, 0.2, 1), -2.2, 0.98, 2.2);
+      add(B(2.0, 0.95, 0.7), M(0x3a2a1a, 0.4), -1.45, 0.47, 2.2);
+      add(B(2.1, 0.06, 0.8), M(GOLD, 0.2, 1), -1.45, 0.98, 2.2);
 
       const ex = new THREE.Group();
-      ex.position.set(-2.2, -0.35, 1.55);
+      ex.position.set(-1.45, -0.35, 1.55);
       scene.add(ex);
       add(new THREE.CylinderGeometry(0.26, 0.3, 0.9, 20), M(0xb0124a, 0.6), 0, 0.85, 0, ex);
       add(new THREE.SphereGeometry(0.16, 24, 24), M(0xe0ac8a, 0.7), 0, 1.48, 0, ex);
       add(new THREE.SphereGeometry(0.18, 24, 24), M(0x120a08, 0.8), 0, 1.51, -0.04, ex);
       const armL = add(new THREE.CylinderGeometry(0.045, 0.045, 0.48, 8), M(0xe0ac8a), -0.32, 1.02, 0.1, ex);
       const armR = add(new THREE.CylinderGeometry(0.045, 0.045, 0.48, 8), M(0xe0ac8a), 0.32, 1.02, 0.1, ex);
-      ex.rotation.y = Math.PI * 0.22;
+      ex.rotation.y = Math.PI * 0.15;
 
       const rack = new THREE.Group();
       rack.position.set(1.5, 0, -1.2);
@@ -186,8 +176,8 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
         const t0 = clock.getElapsedTime();
         const walk = Math.min(1, Math.max(0, (t0 - 1.1) / 3.0));
         const e = walk * walk * (3 - 2 * walk);
-        cam.position.z = 13 - 7.8 * e;
-        cam.lookAt(-0.3, 1.55, -2.5);
+        cam.position.z = 13 - 7.6 * e;
+        cam.lookAt(-0.1, 1.55, -2.5);
         const a = Math.min(1, Math.max(0, (t0 - 0.3) / 1.3)) * 1.7;
         doorL.rotation.y = a;
         doorR.rotation.y = -a;
@@ -226,7 +216,8 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
         renderer.dispose();
         el.innerHTML = '';
       };
-    })();
+    };
+    run();
     return () => { stop = true; cleanup(); window.speechSynthesis?.cancel(); };
   }, []);
 
