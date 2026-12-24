@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { GOLD, T, SPEECH, faceUrl, money, orderLink } from './lib';
+import { DEMO_PANELS } from './demoPanels';
 
 const GREET = {
   en: (n) => `Welcome to ${n}. I am your showroom executive. Let me show you our sliding panels one by one.`,
@@ -9,33 +10,6 @@ const GREET = {
   gu: (n) => `${n} માં આપનું સ્વાગત છે. હું તમારી શોરૂમ એક્ઝિક્યુટિવ છું. ચાલો, એક પછી એક સ્લાઇડિંગ પેનલ જોઈએ.`
 };
 const ROLES = ['LIGHT', 'HIGHLIGHTER', 'DARK', 'FLOOR'];
-
-const DEMO_PANELS = [
-  { id: 'd1', panel_no: 1, label: '2x4 ft Carving Concept', items: [
-    { id: 'i1', role: 'LIGHT', color: 0xf4efe6, tile_products: { name: 'Statuario White 2x4', finish: 'High-Glossy', tile_skus: [{ price_inr: 680, price_usd: 8.5 }] } },
-    { id: 'i2', role: 'HIGHLIGHTER', color: 0xc59b27, tile_products: { name: 'Gold Vein Carving 2x4', finish: 'Carving', tile_skus: [{ price_inr: 760, price_usd: 9.5 }] } },
-    { id: 'i3', role: 'DARK', color: 0x3b332b, tile_products: { name: 'Armani Brown 2x4', finish: 'High-Glossy', tile_skus: [{ price_inr: 710, price_usd: 8.9 }] } },
-    { id: 'i4', role: 'FLOOR', color: 0xd8cfc2, tile_products: { name: 'Satvario Matt Floor 2x2', finish: 'Matt', tile_skus: [{ price_inr: 590, price_usd: 7.4 }] } }
-  ]},
-  { id: 'd2', panel_no: 2, label: '12x18 in Bathroom Concept', items: [
-    { id: 'i5', role: 'LIGHT', color: 0xeef3f7, tile_products: { name: 'Aqua Wave Light 12x18', finish: 'Glossy', tile_skus: [{ price_inr: 340, price_usd: 4.2 }] } },
-    { id: 'i6', role: 'HIGHLIGHTER', color: 0x2c6e91, tile_products: { name: 'Moroccan Blue HL 12x18', finish: '3D Elevation', tile_skus: [{ price_inr: 390, price_usd: 4.8 }] } },
-    { id: 'i7', role: 'DARK', color: 0x1e3a4c, tile_products: { name: 'Oceanic Dark 12x18', finish: 'Glossy', tile_skus: [{ price_inr: 350, price_usd: 4.4 }] } },
-    { id: 'i8', role: 'FLOOR', color: 0x7d8a92, tile_products: { name: 'Anti-Skid Bath 12x12', finish: 'Matt', tile_skus: [{ price_inr: 320, price_usd: 4.0 }] } }
-  ]},
-  { id: 'd3', panel_no: 3, label: '4x2 ft Double Charge Hall', items: [
-    { id: 'i9', role: 'LIGHT', color: 0xf2e9dc, tile_products: { name: 'Crema Marfil 4x2', finish: 'Double Charge', tile_skus: [{ price_inr: 840, price_usd: 10.5 }] } },
-    { id: 'i10', role: 'HIGHLIGHTER', color: 0x8f6b43, tile_products: { name: 'Onyx Bookmatch 4x2', finish: 'High-Glossy', tile_skus: [{ price_inr: 920, price_usd: 11.5 }] } },
-    { id: 'i11', role: 'DARK', color: 0x2b2623, tile_products: { name: 'Nero Marquina 4x2', finish: 'Double Charge', tile_skus: [{ price_inr: 880, price_usd: 11.0 }] } },
-    { id: 'i12', role: 'FLOOR', color: 0xe5dccf, tile_products: { name: 'Nano Ivory 2x2', finish: 'Double Charge', tile_skus: [{ price_inr: 620, price_usd: 7.8 }] } }
-  ]},
-  { id: 'd4', panel_no: 4, label: '16x16 in Heavy Parking', items: [
-    { id: 'i13', role: 'LIGHT', color: 0xa8a39d, tile_products: { name: 'Cobble Stone Grey 16x16', finish: 'Rustic Punch', tile_skus: [{ price_inr: 460, price_usd: 5.8 }] } },
-    { id: 'i14', role: 'HIGHLIGHTER', color: 0x8c583a, tile_products: { name: 'Terracotta Brick 16x16', finish: 'Rustic', tile_skus: [{ price_inr: 480, price_usd: 6.0 }] } },
-    { id: 'i15', role: 'DARK', color: 0x454548, tile_products: { name: 'Basalt Black 16x16', finish: 'Full-Body', tile_skus: [{ price_inr: 510, price_usd: 6.4 }] } },
-    { id: 'i16', role: 'FLOOR', color: 0x6c6b68, tile_products: { name: 'Heavy Duty 12mm 16x16', finish: 'Full-Body', tile_skus: [{ price_inr: 530, price_usd: 6.6 }] } }
-  ]}
-];
 
 export default function Showroom3D({ factory, lang, country, onClose }) {
   const t = T[lang] || T.en;
@@ -82,6 +56,76 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
       }
     })();
   }, [factory.id]);
+
+  useEffect(() => {
+    let stop = false;
+    let cleanup = () => {};
+    (async () => {
+      const THREE = await import('three');
+      if (stop || !mount.current) return;
+      const el = mount.current;
+      const W = el.clientWidth || 360;
+      const H = el.clientHeight || 420;
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(W, H);
+      el.appendChild(renderer.domElement);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x15131a);
+      const cam = new THREE.PerspectiveCamera(60, W / H, 0.1, 100);
+      cam.position.set(0, 1.7, 13);
+      const M = (c, r = 0.5, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+      const add = (g, mt, x, y, z, parent = scene) => {
+        const o = new THREE.Mesh(g, mt);
+        o.position.set(x, y, z);
+        parent.add(o);
+        return o;
+      };
+      const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+
+      add(B(14, 0.1, 18), new THREE.MeshPhysicalMaterial({ color: 0xdcd7cc, roughness: 0.12, clearcoat: 1, metalness: 0.1 }), 0, 0, 0);
+      add(B(14, 4, 0.1), M(0xf1ede4), 0, 2, -9);
+      add(B(0.1, 4, 18), M(0xf1ede4), -7, 2, 0);
+      add(B(0.1, 4, 18), M(0xf1ede4), 7, 2, 0);
+      add(B(14, 0.1, 18), M(0xffffff), 0, 4, 0);
+      add(B(5.5, 4, 0.1), M(0xf1ede4), -4.25, 2, 9);
+      add(B(5.5, 4, 0.1), M(0xf1ede4), 4.25, 2, 9);
+      add(B(3, 1, 0.1), M(0x14110c), 0, 3.5, 9);
+
+      const glass = new THREE.MeshPhysicalMaterial({ color: 0x9fd8e6, transparent: true, opacity: 0.28, roughness: 0.02, metalness: 0.1 });
+      const mkLeaf = (px, dir) => {
+        const g = new THREE.Group();
+        g.position.set(px, 0, 9);
+        add(B(1.5, 3, 0.04), glass, dir * 0.75, 1.5, 0, g);
+        add(B(0.05, 3, 0.07), M(GOLD, 0.3, 1), dir * 1.45, 1.5, 0, g);
+        add(B(0.06, 0.5, 0.06), M(GOLD, 0.2, 1), dir * 1.2, 1.4, 0.06, g);
+        scene.add(g);
+        return g;
+      };
+      const doorL = mkLeaf(-1.5, 1);
+      const doorR = mkLeaf(1.5, -1);
+
+      add(B(2.4, 0.95, 0.75), M(0x3a2a1a, 0.4), -2.2, 0.47, 2.2);
+      add(B(2.5, 0.06, 0.85), M(GOLD, 0.2, 1), -2.2, 0.98, 2.2);
+
+      const ex = new THREE.Group();
+      ex.position.set(-2.2, -0.35, 1.55);
+      scene.add(ex);
+      add(new THREE.CylinderGeometry(0.26, 0.3, 0.9, 20), M(0xb0124a, 0.6), 0, 0.85, 0, ex);
+      add(new THREE.SphereGeometry(0.16, 24, 24), M(0xe0ac8a, 0.7), 0, 1.48, 0, ex);
+      add(new THREE.SphereGeometry(0.18, 24, 24), M(0x120a08, 0.8), 0, 1.51, -0.04, ex);
+      const armL = add(new THREE.CylinderGeometry(0.045, 0.045, 0.48, 8), M(0xe0ac8a), -0.32, 1.02, 0.1, ex);
+      const armR = add(new THREE.CylinderGeometry(0.045, 0.045, 0.48, 8), M(0xe0ac8a), 0.32, 1.02, 0.1, ex);
+      ex.rotation.y = Math.PI * 0.22;
+
+      const rack = new THREE.Group();
+      rack.position.set(1.5, 0, -1.2);
+      rack.rotation.y = -0.35;
+      scene.add(rack);
+      const iron = M(0x1c1c1f, 0.4, 0.9);
+      [[-1.1, -0.45], [1.1, -0.45], [-1.1, 0.95], [1.1, 0.95]].forEach(([x, z]) => add(B(0.08, 3.6, 0.08), iron, x, 1.8, z, rack));
+      add(B(2.3, 0.08, 1.5), iron, 0, 3.6, 0.25, rack);
+      add(B(2.3, 0.08, 1.5), iron, 0, 0.05, 0.25, rack);
       const ceiling = [];
       [-3, 0, 3].forEach((x) => {
         [-5, 0, 5].forEach((z) => {
@@ -107,32 +151,17 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
         list.forEach((p, i) => {
           const g = new THREE.Group();
           g.position.set(0, 1.85, 0.85 - i * 0.22);
-          g.userData = { i };
           add(B(1.95, 3.35, 0.06), iron, 0, 0, 0, g);
           add(B(0.06, 0.45, 0.14), M(GOLD, 0.3, 0.9), -1.0, 0, 0.05, g);
-          const slots = {
-            LIGHT: [-0.48, 0.82, 0.86, 1.24],
-            HIGHLIGHTER: [0.48, 0.82, 0.86, 1.24],
-            DARK: [-0.48, -0.58, 0.86, 1.32],
-            FLOOR: [0.48, -0.58, 0.86, 1.32]
-          };
+          const slots = { LIGHT: [-0.48, 0.82, 0.86, 1.24], HIGHLIGHTER: [0.48, 0.82, 0.86, 1.24], DARK: [-0.48, -0.58, 0.86, 1.32], FLOOR: [0.48, -0.58, 0.86, 1.32] };
           p.items.forEach((it) => {
             const prod = it.tile_products;
-            const roleKey = String(it.role || '').toUpperCase();
-            const s = slots[roleKey];
+            const s = slots[String(it.role || '').toUpperCase()];
             if (!s) return;
             const glossy = /glossy|double|carv/i.test(prod?.finish || '');
             const m = new THREE.MeshPhysicalMaterial({ color: it.color || 0xe5e0d8, roughness: glossy ? 0.08 : 0.65, clearcoat: glossy ? 1 : 0, metalness: 0.05 });
             const u = faceUrl(prod || {});
-            if (u) {
-              loader.load(u, (tx) => {
-                tx.colorSpace = THREE.SRGBColorSpace;
-                tx.anisotropy = 8;
-                m.map = tx;
-                m.color.set(0xffffff);
-                m.needsUpdate = true;
-              });
-            }
+            if (u) loader.load(u, (tx) => { tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; m.map = tx; m.color.set(0xffffff); m.needsUpdate = true; });
             add(new THREE.PlaneGeometry(s[2], s[3]), m, s[0], s[1], 0.04, g);
           });
           rack.add(g);
@@ -149,6 +178,7 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
       };
       api.current.active = 0;
       api.current.light('cool');
+
       const clock = new THREE.Clock();
       let raf;
       const loop = () => {
@@ -156,23 +186,15 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
         const t0 = clock.getElapsedTime();
         const walk = Math.min(1, Math.max(0, (t0 - 1.1) / 3.0));
         const e = walk * walk * (3 - 2 * walk);
-        cam.position.z = 13 - 8.2 * e;
-        cam.lookAt(-0.2, 1.55, -2.5);
-        const open = Math.min(1, Math.max(0, (t0 - 0.3) / 1.3));
-        const a = open * 1.7;
+        cam.position.z = 13 - 7.8 * e;
+        cam.lookAt(-0.3, 1.55, -2.5);
+        const a = Math.min(1, Math.max(0, (t0 - 0.3) / 1.3)) * 1.7;
         doorL.rotation.y = a;
         doorR.rotation.y = -a;
-
         const stand = Math.min(1, Math.max(0, (t0 - 1.5) / 1.0));
         ex.position.y = -0.35 + stand * 0.35;
-        if (stand >= 1) {
-          armR.rotation.z = -2.3 + Math.sin(t0 * 6) * 0.28;
-          armL.rotation.z = 0.25;
-        } else {
-          armL.rotation.z = 0.3;
-          armR.rotation.z = -0.3;
-        }
-
+        armR.rotation.z = stand >= 1 ? -2.3 + Math.sin(t0 * 6) * 0.28 : -0.3;
+        armL.rotation.z = stand >= 1 ? 0.25 : 0.3;
         panelGroups.forEach((g, i) => {
           const act = i === api.current.active;
           g.position.x += ((act ? -1.85 : 0) - g.position.x) * 0.09;
@@ -184,16 +206,13 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
       setReady(true);
 
       let sx = null;
-      const pd = (e) => { sx = e.clientX; };
-      const pu = (e) => {
+      renderer.domElement.addEventListener('pointerdown', (e) => { sx = e.clientX; });
+      renderer.domElement.addEventListener('pointerup', (e) => {
         if (sx !== null && Math.abs(e.clientX - sx) > 50) api.current.swipe?.(e.clientX < sx ? 1 : -1);
         sx = null;
-      };
-      renderer.domElement.addEventListener('pointerdown', pd);
-      renderer.domElement.addEventListener('pointerup', pu);
+      });
       const onResize = () => {
-        const w = el.clientWidth;
-        const h = el.clientHeight;
+        const w = el.clientWidth, h = el.clientHeight;
         if (!w || !h) return;
         renderer.setSize(w, h);
         cam.aspect = w / h;
@@ -203,30 +222,19 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
       cleanup = () => {
         cancelAnimationFrame(raf);
         window.removeEventListener('resize', onResize);
-        scene.traverse((o) => {
-          o.geometry && o.geometry.dispose();
-          [].concat(o.material || []).forEach((m) => { m.map && m.map.dispose(); m.dispose(); });
-        });
+        scene.traverse((o) => { o.geometry && o.geometry.dispose(); [].concat(o.material || []).forEach((m) => { m.map && m.map.dispose(); m.dispose(); }); });
         renderer.dispose();
         el.innerHTML = '';
       };
     })();
-    return () => {
-      stop = true;
-      cleanup();
-      if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
-    };
+    return () => { stop = true; cleanup(); window.speechSynthesis?.cancel(); };
   }, []);
 
   useEffect(() => { if (ready) api.current.build?.(panels); }, [ready, panels]);
   useEffect(() => { if (api.current) api.current.active = idx; }, [idx]);
   useEffect(() => { api.current.light?.(light); }, [light, ready]);
   useEffect(() => { api.current.swipe = (d) => setIdx((i) => Math.min(panels.length - 1, Math.max(0, i + d))); }, [panels.length]);
-  useEffect(() => {
-    if (!ready) return;
-    const id = setTimeout(() => speak(GREET[lang](factoryName)), 1800);
-    return () => clearTimeout(id);
-  }, [ready, lang, factoryName]);
+  useEffect(() => { if (!ready) return; const id = setTimeout(() => speak(GREET[lang](factoryName)), 1800); return () => clearTimeout(id); }, [ready, lang, factoryName]);
 
   const cur = panels[idx];
   const lb = (k, l) => (
