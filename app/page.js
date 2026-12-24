@@ -21,38 +21,48 @@ export default function HomePage() {
   const [inPh, setInPh] = useState('');
   const [q, setQ] = useState('');
 
-  async function runGps() {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setArea('GPS not supported');
-      return;
+  async function resolveCoords(lat, lon) {
+    setMapUrl(`https://google.com{lat},${lon}`);
+    try {
+      const r = await fetch(`/api/geo/reverse?lat=${lat}&lon=${lon}`);
+      const d = await r.json();
+      const label = d?.displayName || d?.address || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+      const pin = d?.pincode || d?.city || label.split(',')[0];
+      setCity(pin);
+      setArea(label);
+      const savedPh = localStorage.getItem('govind_phone') || '';
+      if (savedPh && d?.pincode) supabase.from('user_profiles').upsert([{ phone: savedPh, pincode: d.pincode, address: label }]);
+    } catch {
+      setCity('Live GPS');
+      setArea(`${lat.toFixed(4)}, ${lon.toFixed(4)}`);
+    } finally {
+      setGpsBusy(false);
     }
+  }
+
+  async function fallbackIp() {
+    try {
+      const r = await fetch('/api/geo/ip');
+      const d = await r.json();
+      if (d?.lat && d?.lon) return resolveCoords(Number(d.lat), Number(d.lon));
+      if (d?.city) { setCity(d.city); setArea(`${d.city}, ${d.region || 'Gujarat'}`); }
+    } catch {}
+    setGpsBusy(false);
+  }
+
+  function runGps() {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return fallbackIp();
     setGpsBusy(true);
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-        setMapUrl(`https://google.com{lat},${lon}`);
-        try {
-          const r = await fetch(`/api/geo/reverse?lat=${lat}&lon=${lon}`);
-          const d = await r.json();
-          const label = d?.displayName || d?.address || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-          const pin = d?.pincode || d?.city || label.split(',')[0];
-          setCity(pin);
-          setArea(label);
-          const savedPh = localStorage.getItem('govind_phone') || '';
-          if (savedPh && d?.pincode) supabase.from('user_profiles').upsert([{ phone: savedPh, pincode: d.pincode, address: label }]);
-        } catch {
-          setCity('Live GPS');
-          setArea(`${lat.toFixed(4)}, ${lon.toFixed(4)}`);
-        } finally {
-          setGpsBusy(false);
-        }
-      },
+      (pos) => resolveCoords(pos.coords.latitude, pos.coords.longitude),
       () => {
-        setGpsBusy(false);
-        setArea('Tap Change City or Allow GPS');
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolveCoords(pos.coords.latitude, pos.coords.longitude),
+          () => fallbackIp(),
+          { enableHighAccuracy: false, timeout: 7000, maximumAge: 600000 }
+        );
       },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+      { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
     );
   }
 
