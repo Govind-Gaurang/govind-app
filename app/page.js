@@ -52,7 +52,7 @@ export default function HomePage() {
         setGpsBusy(false);
         setArea('Tap Change City or Allow GPS');
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
     );
   }
 
