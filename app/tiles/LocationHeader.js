@@ -3,132 +3,84 @@
 import { useEffect, useState } from 'react';
 import { C } from '../../lib/tiles/theme';
 
-const inp = { width: '100%', padding: 11, borderRadius: 10, border: `1.5px solid ${C.line}`, fontSize: 14, boxSizing: 'border-box', marginTop: 4 };
+const inp = { width: '100%', padding: 10, borderRadius: 10, border: '1.5px solid #CBD5E1', fontSize: 13.5, boxSizing: 'border-box', marginTop: 4 };
 
 export default function LocationHeader({ location, onLocationChange, profile, onProfileSaved }) {
-  const [modal, setModal] = useState(null); // 'location' | 'profile' | null
+  const [locModal, setLocModal] = useState(false);
+  const [profModal, setProfModal] = useState(false);
   const [gpsBusy, setGpsBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const [msg, setMsg] = useState('');
+  const [manualText, setManualText] = useState('');
 
-  const [addrInput, setAddrInput] = useState(location?.address || '');
-  const [cityInput, setCityInput] = useState(location?.city || '');
-  const [pinInput, setPinInput] = useState(location?.pincode || '');
-
-  const [phone, setPhone] = useState(profile?.phone?.slice(-10) || '');
   const [name, setName] = useState(profile?.full_name || '');
+  const [phone, setPhone] = useState(String(profile?.phone || '').slice(-10));
   const [buyerType, setBuyerType] = useState(profile?.buyer_type || 'HOMEOWNER');
-  const [orders, setOrders] = useState([]);
-  const [busy, setBusy] = useState(false);
+  const [gstin, setGstin] = useState(profile?.gstin || '');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setAddrInput(location?.address || '');
-    setCityInput(location?.city || '');
-    setPinInput(location?.pincode || '');
-  }, [location]);
-
-  useEffect(() => {
-    if (profile) {
-      setPhone(String(profile.phone || '').slice(-10));
-      setName(profile.full_name || '');
-      setBuyerType(profile.buyer_type || 'HOMEOWNER');
+    if (!location && typeof navigator !== 'undefined' && navigator.geolocation) {
+      detectGps();
     }
-  }, [profile]);
+  });
 
-  function useCurrentGps() {
+  async function detectGps() {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setErr('GPS is not supported on this device.');
+      setLocModal(true);
       return;
     }
     setGpsBusy(true);
-    setErr('');
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
         try {
-          const r = await fetch(`/api/geo/reverse?lat=${lat}&lon=${lon}`);
+          const r = await fetch(`/api/geo/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
           const d = await r.json();
-          const addr = d?.displayName || d?.address || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-          const city = d?.city || d?.town || d?.district || 'Gujarat';
-          const pincode = d?.pincode || '';
-          const next = { address: addr, city, pincode, lat, lon };
-          localStorage.setItem('govind_tiles_loc', JSON.stringify(next));
+          const next = {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            city: d?.city || d?.town || d?.village || 'Detected Location',
+            state: d?.state || 'Gujarat',
+            pincode: d?.pincode || '',
+            address: d?.displayName || `${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}`
+          };
           onLocationChange(next);
-          setModal(null);
+          localStorage.setItem('govind_tiles_loc', JSON.stringify(next));
+          setLocModal(false);
         } catch {
-          const next = { address: `${lat.toFixed(4)}, ${lon.toFixed(4)}`, city: 'Current GPS', pincode: '', lat, lon };
-          localStorage.setItem('govind_tiles_loc', JSON.stringify(next));
-          onLocationChange(next);
-          setModal(null);
+          setLocModal(true);
         } finally {
           setGpsBusy(false);
         }
       },
       () => {
         setGpsBusy(false);
-        setErr('Please allow Location permission in Chrome or type address manually.');
+        setLocModal(true);
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
     );
   }
 
-  function saveManualLocation(e) {
+  function applyManual(e) {
     e.preventDefault();
-    if (!addrInput.trim()) {
-      setErr('Please enter your delivery site or home address.');
-      return;
-    }
+    if (!manualText.trim()) return;
+    const match = manualText.match(/\b\d{6}\b/);
+    const pin = match ? match.at(0) : '';
     const next = {
-      address: addrInput.trim(),
-      city: cityInput.trim() || 'Gujarat',
-      pincode: pinInput.trim(),
-      lat: null,
-      lon: null
+      city: manualText.trim(),
+      state: 'India',
+      pincode: pin,
+      address: manualText.trim()
     };
-    localStorage.setItem('govind_tiles_loc', JSON.stringify(next));
     onLocationChange(next);
-    setModal(null);
-  }
-  async function loadProfileAndOrders(rawPhone) {
-    const clean = String(rawPhone || phone).replace(/\D/g, '').slice(-10);
-    if (clean.length !== 10) return;
-    setBusy(true);
-    setErr('');
-    try {
-      const r = await fetch(`/api/tiles/profile?phone=${clean}`);
-      const d = await r.json();
-      if (d?.profile) {
-        localStorage.setItem('govind_tiles_profile', JSON.stringify(d.profile));
-        onProfileSaved(d.profile);
-        setName(d.profile.full_name || '');
-        setBuyerType(d.profile.buyer_type || 'HOMEOWNER');
-        if (!location?.address && d.profile.default_address) {
-          const loc = { address: d.profile.default_address, city: d.profile.city || '', pincode: d.profile.pincode || '', lat: d.profile.lat, lon: d.profile.lon };
-          localStorage.setItem('govind_tiles_loc', JSON.stringify(loc));
-          onLocationChange(loc);
-        }
-      }
-      setOrders(d?.orders || []);
-    } catch {}
-    finally { setBusy(false); }
+    localStorage.setItem('govind_tiles_loc', JSON.stringify(next));
+    setLocModal(false);
   }
 
   async function saveProfile(e) {
     e.preventDefault();
     const clean = String(phone).replace(/\D/g, '').slice(-10);
-    if (clean.length !== 10 || !name.trim() || !addrInput.trim()) {
-      setErr('10-digit Mobile, Name, and Address are required.');
-      return;
-    }
-    setBusy(true);
-    setErr('');
-    setMsg('');
+    if (clean.length !== 10 || !name.trim()) return;
+    setSaving(true);
     try {
-      const prevAddrs = Array.isArray(profile?.saved_addresses) ? profile.saved_addresses : [];
-      const exists = prevAddrs.some((a) => a.address === addrInput.trim());
-      const saved_addresses = exists ? prevAddrs : [{ label: 'Site / Home', address: addrInput.trim(), city: cityInput.trim(), pincode: pinInput.trim() }, ...prevAddrs].slice(0, 6);
-
       const r = await fetch('/api/tiles/profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -136,147 +88,84 @@ export default function LocationHeader({ location, onLocationChange, profile, on
           phone: clean,
           full_name: name.trim(),
           buyer_type: buyerType,
-          default_address: addrInput.trim(),
-          city: cityInput.trim(),
-          pincode: pinInput.trim(),
-          lat: location?.lat ?? null,
-          lon: location?.lon ?? null,
-          saved_addresses
+          gstin: gstin.trim(),
+          default_city: location?.city || '',
+          default_pincode: location?.pincode || '',
+          default_address: location?.address || ''
         })
       });
       const d = await r.json();
-      if (!r.ok) throw new Error(d.error || 'Could not save profile.');
-      localStorage.setItem('govind_tiles_profile', JSON.stringify(d.profile));
-      onProfileSaved(d.profile);
-      const loc = { address: addrInput.trim(), city: cityInput.trim(), pincode: pinInput.trim(), lat: location?.lat ?? null, lon: location?.lon ?? null };
-      localStorage.setItem('govind_tiles_loc', JSON.stringify(loc));
-      onLocationChange(loc);
-      setMsg('✅ Profile & Delivery Address Saved!');
-    } catch (e) {
-      setErr(e.message);
+      if (r.ok && d.profile) {
+        onProfileSaved(d.profile);
+        localStorage.setItem('govind_tiles_profile', JSON.stringify(d.profile));
+        setProfModal(false);
+      }
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   }
-
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 12px 4px', background: C.white }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0, flex: 1 }}>
-          <div style={{ width: 38, height: 38, borderRadius: 99, background: C.red, color: '#fff', fontSize: 21, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>G</div>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 900, letterSpacing: 0.2, color: C.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              MORBI TILES &amp; SANITARYWARE <span style={{ fontSize: 10.5, fontWeight: 700, color: C.sub }}>by Govind</span>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px 4px', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+          <a href="/" aria-label="Home" style={{ width: 32, height: 32, borderRadius: 10, background: C.ink, color: '#FACC15', fontSize: 16, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', flexShrink: 0 }}>←</a>
+          <button type="button" onClick={() => setLocModal(true)} style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', minWidth: 0 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 900, color: C.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {gpsBusy ? 'Detecting GPS…' : (location?.city || 'Set Delivery City')} ▾
             </div>
-            <button type="button" onClick={() => { setErr(''); setModal('location'); }}
-              style={{ display: 'flex', alignItems: 'center', gap: 4, border: 0, background: 'none', padding: 0, marginTop: 1, cursor: 'pointer', maxWidth: '100%' }}>
-              <span style={{ color: C.red, fontSize: 13 }}>📍</span>
-              <span style={{ fontSize: 12, fontWeight: 700, color: C.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {location?.address ? location.address : 'Set Delivery Location (GPS / Address)'}
-              </span>
-              <span style={{ fontSize: 11, color: C.red, fontWeight: 900 }}>▾</span>
-            </button>
-          </div>
+            <div style={{ fontSize: 10.5, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 160 }}>
+              {location?.address || 'Morbi Direct Truck Delivery'}
+            </div>
+          </button>
         </div>
 
-        <button type="button" onClick={() => { setErr(''); setMsg(''); setModal('profile'); if (phone.length === 10) loadProfileAndOrders(phone); }}
-          style={{ flexShrink: 0, padding: '7px 11px', borderRadius: 99, border: `1px solid ${C.line}`, background: profile ? C.soft : C.bg, color: profile ? C.red : C.ink, fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>
-          👤 {profile?.full_name ? profile.full_name.split(' ')[0] : 'Profile'}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+          <a href="/tiles/3d-showroom" style={{ padding: '6px 9px', borderRadius: 99, background: C.red, color: '#fff', fontSize: 11, fontWeight: 800, textDecoration: 'none' }}>3D Showroom</a>
+          <button type="button" onClick={() => setProfModal(true)}
+            style={{ width: 32, height: 32, borderRadius: 99, border: `1.5px solid ${C.line}`, background: profile ? C.ink : '#F8FAFC', color: profile ? '#FACC15' : C.ink, fontSize: 12, fontWeight: 900, cursor: 'pointer' }}>
+            {profile?.full_name ? profile.full_name.charAt(0).toUpperCase() : 'ID'}
+          </button>
+        </div>
       </div>
-      {modal === 'location' && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 950, background: 'rgba(0,0,0,.55)', display: 'flex', alignItems: 'flex-end' }} onClick={() => setModal(null)}>
-          <div style={{ width: '100%', maxWidth: 520, margin: '0 auto', background: '#fff', borderRadius: '20px 20px 0 0', padding: 16 }} onClick={(e) => e.stopPropagation()}>
+
+      {locModal && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 950, background: 'rgba(0,0,0,.55)', display: 'flex', alignItems: 'flex-end' }}>
+          <div style={{ width: '100%', maxWidth: 480, margin: '0 auto', background: '#fff', borderRadius: '20px 20px 0 0', padding: 18 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <b style={{ fontSize: 16 }}>Select Delivery Site / Location</b>
-              <button type="button" onClick={() => setModal(null)} style={{ border: 0, background: 'none', fontSize: 20 }}>✕</button>
+              <b style={{ fontSize: 16 }}>Delivery City / Site Location</b>
+              <button type="button" onClick={() => setLocModal(false)} style={{ border: 0, background: '#F1F5F9', borderRadius: 99, width: 30, height: 30, fontWeight: 800 }}>✕</button>
             </div>
-
-            <button type="button" disabled={gpsBusy} onClick={useCurrentGps}
-              style={{ width: '100%', padding: 12, borderRadius: 12, border: `1.5px solid ${C.red}`, background: C.soft, color: C.red, fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>
-              {gpsBusy ? '📡 Detecting Exact GPS Location…' : '📍 Use My Current Location (GPS)'}
+            <button type="button" onClick={detectGps} disabled={gpsBusy}
+              style={{ width: '100%', padding: 12, borderRadius: 12, border: `1.5px solid ${C.red}`, background: C.soft, color: C.red, fontWeight: 800, fontSize: 13.5, marginBottom: 12 }}>
+              {gpsBusy ? 'Detecting Live GPS…' : 'Use My Live GPS Location'}
             </button>
-
-            {Array.isArray(profile?.saved_addresses) && profile.saved_addresses.length > 0 && (
-              <div style={{ marginTop: 12 }}>
-                <small style={{ fontWeight: 800, color: C.sub }}>SAVED ADDRESSES</small>
-                {profile.saved_addresses.map((a, idx) => (
-                  <button key={idx} type="button" onClick={() => {
-                    const loc = { address: a.address, city: a.city || '', pincode: a.pincode || '', lat: null, lon: null };
-                    localStorage.setItem('govind_tiles_loc', JSON.stringify(loc));
-                    onLocationChange(loc);
-                    setModal(null);
-                  }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 10px', marginTop: 6, borderRadius: 10, border: `1px solid ${C.line}`, background: '#FAFAFA' }}>
-                    <b style={{ fontSize: 13 }}>{a.address}</b>
-                    {a.pincode && <span style={{ fontSize: 11.5, color: C.sub }}> • {a.pincode}</span>}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <form onSubmit={saveManualLocation} style={{ marginTop: 12, display: 'grid', gap: 8 }}>
-              <small style={{ fontWeight: 800, color: C.sub }}>OR ENTER SITE / HOME ADDRESS MANUALLY</small>
-              <input value={addrInput} onChange={(e) => setAddrInput(e.target.value)} placeholder="Plot / House No, Society, Road, Area *" style={inp} />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <input value={cityInput} onChange={(e) => setCityInput(e.target.value)} placeholder="City (e.g. Bhavnagar)" style={inp} />
-                <input value={pinInput} onChange={(e) => setPinInput(e.target.value)} placeholder="Pincode (e.g. 364001)" style={inp} />
-              </div>
-              {err && <p style={{ color: C.red, fontSize: 12.5, margin: 0 }}>{err}</p>}
-              <button type="submit" style={{ padding: 13, borderRadius: 12, border: 0, background: C.red, color: '#fff', fontWeight: 800, fontSize: 14 }}>Confirm Delivery Location</button>
+            <form onSubmit={applyManual} style={{ display: 'grid', gap: 8 }}>
+              <input placeholder="Enter City, Taluka or 6-digit Pincode (e.g. Ahmedabad 380015)" value={manualText} onChange={(e) => setManualText(e.target.value)} style={inp} />
+              <button type="submit" style={{ padding: 12, borderRadius: 12, border: 0, background: C.ink, color: '#FACC15', fontWeight: 900, fontSize: 14 }}>Confirm Location</button>
             </form>
           </div>
         </div>
       )}
 
-      {modal === 'profile' && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 950, background: 'rgba(0,0,0,.55)', display: 'flex', alignItems: 'flex-end' }} onClick={() => setModal(null)}>
-          <div style={{ width: '100%', maxWidth: 520, margin: '0 auto', background: '#fff', borderRadius: '20px 20px 0 0', padding: 16, maxHeight: '88dvh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <b style={{ fontSize: 16 }}>👤 Buyer Profile &amp; My Orders</b>
-              <button type="button" onClick={() => setModal(null)} style={{ border: 0, background: 'none', fontSize: 20 }}>✕</button>
+      {profModal && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 950, background: 'rgba(0,0,0,.55)', display: 'flex', alignItems: 'flex-end' }}>
+          <form onSubmit={saveProfile} style={{ width: '100%', maxWidth: 480, margin: '0 auto', background: '#fff', borderRadius: '20px 20px 0 0', padding: 18, display: 'grid', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <b style={{ fontSize: 16 }}>Buyer / Dealer Profile</b>
+              <button type="button" onClick={() => setProfModal(false)} style={{ border: 0, background: '#F1F5F9', borderRadius: 99, width: 30, height: 30, fontWeight: 800 }}>✕</button>
             </div>
-
-            <form onSubmit={saveProfile} style={{ display: 'grid', gap: 9 }}>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input type="tel" inputMode="numeric" placeholder="10-digit Mobile Number *" value={phone} onChange={(e) => setPhone(e.target.value)} style={{ ...inp, marginTop: 0, flex: 1 }} />
-                <button type="button" onClick={() => loadProfileAndOrders(phone)} style={{ padding: '0 14px', borderRadius: 10, border: `1px solid ${C.ink}`, background: '#fff', fontWeight: 800, fontSize: 12.5 }}>Load</button>
-              </div>
-              <input placeholder="Your Full Name / Firm Name *" value={name} onChange={(e) => setName(e.target.value)} style={inp} />
-              <select value={buyerType} onChange={(e) => setBuyerType(e.target.value)} style={inp}>
-                <option value="HOMEOWNER">Homeowner (ઘર માટે)</option>
-                <option value="BUILDER">Builder / Contractor</option>
-                <option value="DEALER">Tiles Dealer / Showroom</option>
-              </select>
-              <input placeholder="Default Delivery Address *" value={addrInput} onChange={(e) => setAddrInput(e.target.value)} style={inp} />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <input placeholder="City" value={cityInput} onChange={(e) => setCityInput(e.target.value)} style={inp} />
-                <input placeholder="Pincode" value={pinInput} onChange={(e) => setPinInput(e.target.value)} style={inp} />
-              </div>
-              {err && <p style={{ color: C.red, fontSize: 12.5, margin: 0 }}>{err}</p>}
-              {msg && <p style={{ color: C.green, fontSize: 12.5, fontWeight: 700, margin: 0 }}>{msg}</p>}
-              <button type="submit" disabled={busy} style={{ padding: 13, borderRadius: 12, border: 0, background: C.ink, color: C.gold, fontWeight: 900, fontSize: 14 }}>
-                {busy ? 'Saving…' : 'Save Profile & Address'}
-              </button>
-            </form>
-
-            {orders.length > 0 && (
-              <div style={{ marginTop: 16, borderTop: `1px solid ${C.line}`, paddingTop: 12 }}>
-                <b style={{ fontSize: 14 }}>My Morbi Orders ({orders.length})</b>
-                {orders.map((o) => (
-                  <div key={o.id} style={{ padding: '10px 0', borderBottom: `1px solid ${C.line}`, fontSize: 13 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <b>{o.product?.name} ({o.boxes} Boxes)</b>
-                      <span style={{ fontWeight: 800, color: C.red }}>{o.status}</span>
-                    </div>
-                    <div style={{ fontSize: 12, color: C.sub }}>
-                      ₹{Number(o.subtotal_inr || 0).toLocaleString('en-IN')} • {o.total_weight_kg} kg • {o.factory?.business_name}
-                    </div>
-                    <div style={{ fontSize: 11.5, color: C.sub }}>📍 {o.drop_address}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+            <input required placeholder="Full Name / Firm Name *" value={name} onChange={(e) => setName(e.target.value)} style={inp} />
+            <input required type="tel" inputMode="numeric" placeholder="10-digit Mobile Number *" value={phone} onChange={(e) => setPhone(e.target.value)} style={inp} />
+            <select value={buyerType} onChange={(e) => setBuyerType(e.target.value)} style={inp}>
+              <option value="HOMEOWNER">Homeowner (Direct Buyer)</option>
+              <option value="DEALER">Tile Dealer / Showroom</option>
+              <option value="BUILDER">Builder / Architect</option>
+            </select>
+            <input placeholder="GSTIN (Optional for Tax Invoice)" value={gstin} onChange={(e) => setGstin(e.target.value)} style={inp} />
+            <button type="submit" disabled={saving} style={{ padding: 13, borderRadius: 12, border: 0, background: C.red, color: '#fff', fontWeight: 900, fontSize: 14 }}>
+              {saving ? 'Saving…' : 'Save Profile'}
+            </button>
+          </form>
         </div>
       )}
     </>
