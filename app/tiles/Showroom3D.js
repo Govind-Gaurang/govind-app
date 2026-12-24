@@ -4,17 +4,44 @@ import { supabase } from '../../lib/supabase';
 import { GOLD, T, SPEECH, faceUrl, money, orderLink } from './lib';
 
 const GREET = {
-  en: (n) => `Welcome to ${n}. I am your showroom executive. Let me show you our racks, panel by panel.`,
-  hi: (n) => `${n} में आपका स्वागत है। मैं आपकी शोरूम एक्ज़ीक्यूटिव हूँ। चलिए, पैनल दर पैनल टाइल्स देखते हैं।`,
-  gu: (n) => `${n} માં આપનું સ્વાગત છે. હું તમારી શોરૂમ એક્ઝિક્યુટિવ છું. ચાલો, પેનલ પછી પેનલ ટાઇલ્સ જોઈએ.`
+  en: (n) => `Welcome to ${n}. I am your showroom executive. Let me show you our sliding panels one by one.`,
+  hi: (n) => `${n} में आपका स्वागत है। मैं आपकी शोरूम एक्ज़ीक्यूटिव हूँ। चलिए, एक-एक करके स्लाइडिंग पैनल देखते हैं।`,
+  gu: (n) => `${n} માં આપનું સ્વાગત છે. હું તમારી શોરૂમ એક્ઝિક્યુટિવ છું. ચાલો, એક પછી એક સ્લાઇડિંગ પેનલ જોઈએ.`
 };
 const ROLES = ['LIGHT', 'HIGHLIGHTER', 'DARK', 'FLOOR'];
+
+const DEMO_PANELS = [
+  { id: 'd1', panel_no: 1, label: '2x4 ft Carving Concept', items: [
+    { id: 'i1', role: 'LIGHT', color: 0xf4efe6, tile_products: { name: 'Statuario White 2x4', finish: 'High-Glossy', tile_skus: [{ price_inr: 680, price_usd: 8.5 }] } },
+    { id: 'i2', role: 'HIGHLIGHTER', color: 0xc59b27, tile_products: { name: 'Gold Vein Carving 2x4', finish: 'Carving', tile_skus: [{ price_inr: 760, price_usd: 9.5 }] } },
+    { id: 'i3', role: 'DARK', color: 0x3b332b, tile_products: { name: 'Armani Brown 2x4', finish: 'High-Glossy', tile_skus: [{ price_inr: 710, price_usd: 8.9 }] } },
+    { id: 'i4', role: 'FLOOR', color: 0xd8cfc2, tile_products: { name: 'Satvario Matt Floor 2x2', finish: 'Matt', tile_skus: [{ price_inr: 590, price_usd: 7.4 }] } }
+  ]},
+  { id: 'd2', panel_no: 2, label: '12x18 in Bathroom Concept', items: [
+    { id: 'i5', role: 'LIGHT', color: 0xeef3f7, tile_products: { name: 'Aqua Wave Light 12x18', finish: 'Glossy', tile_skus: [{ price_inr: 340, price_usd: 4.2 }] } },
+    { id: 'i6', role: 'HIGHLIGHTER', color: 0x2c6e91, tile_products: { name: 'Moroccan Blue HL 12x18', finish: '3D Elevation', tile_skus: [{ price_inr: 390, price_usd: 4.8 }] } },
+    { id: 'i7', role: 'DARK', color: 0x1e3a4c, tile_products: { name: 'Oceanic Dark 12x18', finish: 'Glossy', tile_skus: [{ price_inr: 350, price_usd: 4.4 }] } },
+    { id: 'i8', role: 'FLOOR', color: 0x7d8a92, tile_products: { name: 'Anti-Skid Bath 12x12', finish: 'Matt', tile_skus: [{ price_inr: 320, price_usd: 4.0 }] } }
+  ]},
+  { id: 'd3', panel_no: 3, label: '4x2 ft Double Charge Hall', items: [
+    { id: 'i9', role: 'LIGHT', color: 0xf2e9dc, tile_products: { name: 'Crema Marfil 4x2', finish: 'Double Charge', tile_skus: [{ price_inr: 840, price_usd: 10.5 }] } },
+    { id: 'i10', role: 'HIGHLIGHTER', color: 0x8f6b43, tile_products: { name: 'Onyx Bookmatch 4x2', finish: 'High-Glossy', tile_skus: [{ price_inr: 920, price_usd: 11.5 }] } },
+    { id: 'i11', role: 'DARK', color: 0x2b2623, tile_products: { name: 'Nero Marquina 4x2', finish: 'Double Charge', tile_skus: [{ price_inr: 880, price_usd: 11.0 }] } },
+    { id: 'i12', role: 'FLOOR', color: 0xe5dccf, tile_products: { name: 'Nano Ivory 2x2', finish: 'Double Charge', tile_skus: [{ price_inr: 620, price_usd: 7.8 }] } }
+  ]},
+  { id: 'd4', panel_no: 4, label: '16x16 in Heavy Parking', items: [
+    { id: 'i13', role: 'LIGHT', color: 0xa8a39d, tile_products: { name: 'Cobble Stone Grey 16x16', finish: 'Rustic Punch', tile_skus: [{ price_inr: 460, price_usd: 5.8 }] } },
+    { id: 'i14', role: 'HIGHLIGHTER', color: 0x8c583a, tile_products: { name: 'Terracotta Brick 16x16', finish: 'Rustic', tile_skus: [{ price_inr: 480, price_usd: 6.0 }] } },
+    { id: 'i15', role: 'DARK', color: 0x454548, tile_products: { name: 'Basalt Black 16x16', finish: 'Full-Body', tile_skus: [{ price_inr: 510, price_usd: 6.4 }] } },
+    { id: 'i16', role: 'FLOOR', color: 0x6c6b68, tile_products: { name: 'Heavy Duty 12mm 16x16', finish: 'Full-Body', tile_skus: [{ price_inr: 530, price_usd: 6.6 }] } }
+  ]}
+];
 
 export default function Showroom3D({ factory, lang, country, onClose }) {
   const t = T[lang] || T.en;
   const mount = useRef(null);
   const api = useRef({});
-  const [panels, setPanels] = useState([]);
+  const [panels, setPanels] = useState(DEMO_PANELS);
   const [idx, setIdx] = useState(0);
   const [light, setLight] = useState('cool');
   const [qty, setQty] = useState(10);
@@ -44,84 +71,17 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
         .select('id, panel_no, tile_rack_panel_items(id, role, tile_products(*, tile_skus(*), tile_media(*)))')
         .eq('rack_id', racks[0].id)
         .order('panel_no');
-      setPanels((data || []).map((p) => {
-        const raw = p.tile_rack_panel_items || [];
-        return {
-          ...p,
-          items: ROLES.map((r) => raw.find((i) => String(i.role || '').toUpperCase() === r)).filter(Boolean)
-        };
-      }));
+      if (data?.length) {
+        setPanels(data.map((p) => {
+          const raw = p.tile_rack_panel_items || [];
+          return {
+            ...p,
+            items: ROLES.map((r) => raw.find((i) => String(i.role || '').toUpperCase() === r)).filter(Boolean)
+          };
+        }));
+      }
     })();
   }, [factory.id]);
-
-  useEffect(() => {
-    let stop = false;
-    let cleanup = () => {};
-    (async () => {
-      const THREE = await import('three');
-      if (stop || !mount.current) return;
-      const el = mount.current;
-      const W = el.clientWidth || 360;
-      const H = el.clientHeight || 420;
-      const renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(W, H);
-      el.appendChild(renderer.domElement);
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x15131a);
-      const cam = new THREE.PerspectiveCamera(60, W / H, 0.1, 100);
-      cam.position.set(0, 1.7, 13);
-      const M = (c, r = 0.5, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-      const add = (g, mt, x, y, z, parent = scene) => {
-        const o = new THREE.Mesh(g, mt);
-        o.position.set(x, y, z);
-        parent.add(o);
-        return o;
-      };
-      const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-
-      add(B(14, 0.1, 18), new THREE.MeshPhysicalMaterial({ color: 0xdcd7cc, roughness: 0.12, clearcoat: 1, metalness: 0.1 }), 0, 0, 0);
-      add(B(14, 4, 0.1), M(0xf1ede4), 0, 2, -9);
-      add(B(0.1, 4, 18), M(0xf1ede4), -7, 2, 0);
-      add(B(0.1, 4, 18), M(0xf1ede4), 7, 2, 0);
-      add(B(14, 0.1, 18), M(0xffffff), 0, 4, 0);
-      add(B(5.5, 4, 0.1), M(0xf1ede4), -4.25, 2, 9);
-      add(B(5.5, 4, 0.1), M(0xf1ede4), 4.25, 2, 9);
-      add(B(3, 1, 0.1), M(0x14110c), 0, 3.5, 9);
-
-      const glass = new THREE.MeshPhysicalMaterial({ color: 0x9fd8e6, transparent: true, opacity: 0.28, roughness: 0.02, metalness: 0.1 });
-      const mkLeaf = (px, dir) => {
-        const g = new THREE.Group();
-        g.position.set(px, 0, 9);
-        add(B(1.5, 3, 0.04), glass, dir * 0.75, 1.5, 0, g);
-        add(B(0.05, 3, 0.07), M(GOLD, 0.3, 1), dir * 1.45, 1.5, 0, g);
-        add(B(0.06, 0.5, 0.06), M(GOLD, 0.2, 1), dir * 1.2, 1.4, 0.06, g);
-        scene.add(g);
-        return g;
-      };
-      const doorL = mkLeaf(-1.5, 1);
-      const doorR = mkLeaf(1.5, -1);
-
-      add(B(2.6, 1, 0.8), M(0x3a2a1a, 0.4), -4, 0.5, 3.5);
-      add(B(2.7, 0.06, 0.9), M(GOLD, 0.2, 1), -4, 1.02, 3.5);
-      const ex = new THREE.Group();
-      ex.position.set(-4, 0, 2.7);
-      scene.add(ex);
-      add(new THREE.CylinderGeometry(0.28, 0.32, 0.9, 20), M(0xb0124a, 0.6), 0, 0.85, 0, ex);
-      add(new THREE.SphereGeometry(0.17, 24, 24), M(0xe0ac8a, 0.7), 0, 1.5, 0, ex);
-      add(new THREE.SphereGeometry(0.19, 24, 24), M(0x120a08, 0.8), 0, 1.53, -0.04, ex);
-      add(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8), M(0xe0ac8a), -0.34, 1.0, 0.1, ex).rotation.z = 0.3;
-      add(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8), M(0xe0ac8a), 0.34, 1.0, 0.1, ex).rotation.z = -0.3;
-      ex.rotation.y = Math.PI * 0.85;
-
-      const rack = new THREE.Group();
-      rack.position.set(3.2, 0, -1);
-      rack.rotation.y = -0.5;
-      scene.add(rack);
-      const iron = M(0x1c1c1f, 0.4, 0.9);
-      [[-1, -0.35], [1, -0.35], [-1, 0.9], [1, 0.9]].forEach(([x, z]) => add(B(0.08, 3.6, 0.08), iron, x, 1.8, z, rack));
-      add(B(2.1, 0.08, 1.35), iron, 0, 3.6, 0.27, rack);
-      add(B(2.1, 0.08, 1.35), iron, 0, 0.05, 0.27, rack);
       const ceiling = [];
       [-3, 0, 3].forEach((x) => {
         [-5, 0, 5].forEach((z) => {
@@ -133,7 +93,7 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
           ceiling.push(s);
         });
       });
-      const amb = new THREE.AmbientLight(0xffffff, 1);
+      const amb = new THREE.AmbientLight(0xffffff, 1.05);
       const dir = new THREE.DirectionalLight(0xffffff, 1.4);
       dir.position.set(0, 3.8, 3);
       scene.add(amb, dir);
@@ -146,14 +106,15 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
         panelGroups.length = 0;
         list.forEach((p, i) => {
           const g = new THREE.Group();
-          g.position.set(0, 1.85, 0.8 - i * 0.12);
+          g.position.set(0, 1.85, 0.85 - i * 0.22);
           g.userData = { i };
-          add(B(1.8, 3.3, 0.05), iron, 0, 0, 0, g);
+          add(B(1.95, 3.35, 0.06), iron, 0, 0, 0, g);
+          add(B(0.06, 0.45, 0.14), M(GOLD, 0.3, 0.9), -1.0, 0, 0.05, g);
           const slots = {
-            LIGHT: [-0.45, 0.8, 0.8, 1.2],
-            HIGHLIGHTER: [0.45, 0.8, 0.8, 1.2],
-            DARK: [-0.45, -0.55, 0.8, 1.3],
-            FLOOR: [0.45, -0.55, 0.8, 1.3]
+            LIGHT: [-0.48, 0.82, 0.86, 1.24],
+            HIGHLIGHTER: [0.48, 0.82, 0.86, 1.24],
+            DARK: [-0.48, -0.58, 0.86, 1.32],
+            FLOOR: [0.48, -0.58, 0.86, 1.32]
           };
           p.items.forEach((it) => {
             const prod = it.tile_products;
@@ -161,7 +122,7 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
             const s = slots[roleKey];
             if (!s) return;
             const glossy = /glossy|double|carv/i.test(prod?.finish || '');
-            const m = new THREE.MeshPhysicalMaterial({ color: 0xbbbbbb, roughness: glossy ? 0.08 : 0.65, clearcoat: glossy ? 1 : 0, metalness: 0.05 });
+            const m = new THREE.MeshPhysicalMaterial({ color: it.color || 0xe5e0d8, roughness: glossy ? 0.08 : 0.65, clearcoat: glossy ? 1 : 0, metalness: 0.05 });
             const u = faceUrl(prod || {});
             if (u) {
               loader.load(u, (tx) => {
@@ -172,7 +133,7 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
                 m.needsUpdate = true;
               });
             }
-            add(new THREE.PlaneGeometry(s[2], s[3]), m, s[0], s[1], 0.03, g);
+            add(new THREE.PlaneGeometry(s[2], s[3]), m, s[0], s[1], 0.04, g);
           });
           rack.add(g);
           panelGroups.push(g);
@@ -182,31 +143,40 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
         const c = mode === 'warm' ? 0xffb45a : mode === 'spot' ? 0xffffff : 0xeaf4ff;
         amb.color.set(c);
         dir.color.set(c);
-        amb.intensity = mode === 'spot' ? 0.18 : mode === 'warm' ? 0.7 : 1.0;
-        dir.intensity = mode === 'spot' ? 0.1 : mode === 'warm' ? 1.0 : 1.6;
-        ceiling.forEach((s) => { s.intensity = mode === 'spot' ? 140 : 0; s.color.set(0xfff6e0); });
+        amb.intensity = mode === 'spot' ? 0.2 : mode === 'warm' ? 0.75 : 1.05;
+        dir.intensity = mode === 'spot' ? 0.12 : mode === 'warm' ? 1.0 : 1.6;
+        ceiling.forEach((s) => { s.intensity = mode === 'spot' ? 150 : 0; s.color.set(0xfff6e0); });
       };
       api.current.active = 0;
       api.current.light('cool');
-
       const clock = new THREE.Clock();
       let raf;
       const loop = () => {
         raf = requestAnimationFrame(loop);
         const t0 = clock.getElapsedTime();
-        const walk = Math.min(1, Math.max(0, (t0 - 1.2) / 3.2));
+        const walk = Math.min(1, Math.max(0, (t0 - 1.1) / 3.0));
         const e = walk * walk * (3 - 2 * walk);
-        cam.position.z = 13 - 8.5 * e;
-        cam.lookAt(1, 1.5, -3);
-        const open = Math.min(1, Math.max(0, (t0 - 0.4) / 1.4));
+        cam.position.z = 13 - 8.2 * e;
+        cam.lookAt(-0.2, 1.55, -2.5);
+        const open = Math.min(1, Math.max(0, (t0 - 0.3) / 1.3));
         const a = open * 1.7;
         doorL.rotation.y = a;
         doorR.rotation.y = -a;
-        if (t0 > 3.5) ex.rotation.y = Math.PI * 0.85 + Math.sin(t0) * 0.04;
+
+        const stand = Math.min(1, Math.max(0, (t0 - 1.5) / 1.0));
+        ex.position.y = -0.35 + stand * 0.35;
+        if (stand >= 1) {
+          armR.rotation.z = -2.3 + Math.sin(t0 * 6) * 0.28;
+          armL.rotation.z = 0.25;
+        } else {
+          armL.rotation.z = 0.3;
+          armR.rotation.z = -0.3;
+        }
+
         panelGroups.forEach((g, i) => {
           const act = i === api.current.active;
-          g.position.x += ((act ? 2.0 : 0) - g.position.x) * 0.08;
-          g.position.z += ((act ? 1.1 : 0.8 - i * 0.12) - g.position.z) * 0.08;
+          g.position.x += ((act ? -1.85 : 0) - g.position.x) * 0.09;
+          g.position.z += ((act ? 1.05 : 0.85 - i * 0.22) - g.position.z) * 0.09;
         });
         renderer.render(scene, cam);
       };
@@ -254,7 +224,7 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
   useEffect(() => { api.current.swipe = (d) => setIdx((i) => Math.min(panels.length - 1, Math.max(0, i + d))); }, [panels.length]);
   useEffect(() => {
     if (!ready) return;
-    const id = setTimeout(() => speak(GREET[lang](factoryName)), 2200);
+    const id = setTimeout(() => speak(GREET[lang](factoryName)), 1800);
     return () => clearTimeout(id);
   }, [ready, lang, factoryName]);
 
@@ -291,7 +261,7 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
                 {t.prev}
               </button>
               <div style={{ flex: 1, textAlign: 'center', fontSize: 12 }}>
-                Panel {idx + 1} / {panels.length} · {cur.items.map((i) => `${i.role}: ${i.tile_products?.name}`).join(' | ')}
+                <b>Panel {idx + 1}/{panels.length}</b> {cur.label ? `(${cur.label})` : ''} · {cur.items.map((i) => `${i.role}: ${i.tile_products?.name}`).join(' | ')}
               </div>
               <button type="button" disabled={idx >= panels.length - 1} onClick={() => setIdx(idx + 1)}
                 style={{ padding: '8px 10px', borderRadius: 8, border: 'none', background: GOLD, color: '#111', fontWeight: 800, opacity: idx >= panels.length - 1 ? 0.4 : 1, cursor: 'pointer' }}>
@@ -309,7 +279,7 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
               </a>
             </div>
           </>
-        ) : <div style={{ textAlign: 'center', fontSize: 12, opacity: 0.7 }}>No rack panels added for this showroom yet.</div>}
+        ) : null}
       </div>
     </div>
   );
