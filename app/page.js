@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { extractPinAndArea } from '../lib/smartEngine';
+import { usePickup } from './rider/hooks';
 import BottomBar from '../components/BottomBar';
 import SideDrawer from '../components/SideDrawer';
 import GovindLogo from '../components/GovindLogo';
@@ -10,90 +11,51 @@ import { PinIcon, LocateIcon } from '../components/icons';
 import { VoiceMic } from '../components/VoiceMic';
 
 export default function HomePage() {
+  const { pickup, locate, setManual } = usePickup();
   const [tab, setTab] = useState('home');
   const [slide, setSlide] = useState(0);
-  const [city, setCity] = useState('');
-  const [area, setArea] = useState('');
-  const [mapUrl, setMapUrl] = useState('');
-  const [gpsBusy, setGpsBusy] = useState(false);
   const [menu, setMenu] = useState(false);
   const [ph, setPh] = useState('');
   const [inPh, setInPh] = useState('');
-  const [prof, setProf] = useState({ wallet_balance: 0, pincode: '' });
   const [q, setQ] = useState('');
 
-  async function resolveCoords(lat, lon) {
-    setMapUrl(`https://google.com{lat},${lon}`);
-    try {
-      const r = await fetch(`/api/geo/reverse?lat=${lat}&lon=${lon}`, { cache: 'no-store' });
-      const d = await r.json();
-      const label = d?.label || d?.displayName || d?.name || (d?.pincode ? `PIN ${d.pincode}, Gujarat` : 'Gujarat, India');
-      const pin = d?.pincode || d?.city || d?.name || 'Live GPS';
-      setCity(pin);
-      setArea(label);
-      const savedPh = localStorage.getItem('govind_phone') || '';
-      if (savedPh && d?.pincode) supabase.from('user_profiles').upsert([{ phone: savedPh, pincode: d.pincode, address: label }]);
-    } catch {
-      setCity('Live GPS');
-      setArea('Gujarat, India');
-    } finally {
-      setGpsBusy(false);
-    }
-  }
-
-  async function runGps() {
-    setGpsBusy(true);
-    fetch('/api/geo/ip', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d?.lat && d?.lon) resolveCoords(Number(d.lat), Number(d.lon));
-        else if (d?.city) { setCity(d.city); setArea(`${d.city}, ${d.region || 'Gujarat'}`); setGpsBusy(false); }
-      })
-      .catch(() => {});
-
-    if (typeof navigator !== 'undefined' && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => resolveCoords(pos.coords.latitude, pos.coords.longitude),
-        () => {
-          navigator.geolocation.getCurrentPosition(
-            (pos) => resolveCoords(pos.coords.latitude, pos.coords.longitude),
-            () => setGpsBusy(false),
-            { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 }
-          );
-        },
-        { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
-      );
-    } else {
-      setGpsBusy(false);
-    }
-  }
+  const gpsBusy = pickup.state === 'locating';
+  const area = pickup.text || '';
+  const city = pickup.pincode || (area ? area.split(',')[0].trim() : '');
+  const mapUrl = Number.isFinite(pickup.lat) && Number.isFinite(pickup.lon)
+    ? `https://google.com{pickup.lat},${pickup.lon}`
+    : '';
 
   useEffect(() => {
     const s = localStorage.getItem('govind_phone') || '';
     setPh(s);
-    runGps();
-  }, []);
+    if (s && area) {
+      supabase.from('user_profiles').upsert([{ phone: s, pincode: pickup.pincode || '', address: area }]);
+    }
+  }, [area, pickup.pincode]);
 
   function setOtherLoc() {
     const val = prompt('Enter Pincode, Village or City (e.g. 360530 Satapar Jamjodhpur):');
     if (!val?.trim()) return;
     const p = extractPinAndArea(val);
-    setCity(p.pin || val.trim());
-    setArea(p.pin ? `${p.area}${p.rest ? ' • ' + p.rest : ''}` : val.trim());
-    setMapUrl('');
+    setManual({
+      text: p.pin ? `${p.pin} • ${p.area}${p.rest ? ' • ' + p.rest : ''}` : val.trim(),
+      pincode: p.pin || ''
+    });
   }
 
   function onSearch(v) {
     setQ(v);
     const p = extractPinAndArea(v);
-    if (p.pin) { setCity(p.pin); setArea(`${p.pin} • ${p.area}`); }
+    if (p.pin) {
+      setManual({ text: `${p.pin} • ${p.area}`, pincode: p.pin });
+    }
   }
 
   const LIVE_QUICK = [
     { t: '🛵 Rider Govind (Bike • Auto • Cab • Parcel • Truck)', href: '/rider' },
     { t: '🏛️ Morbi Tiles & Sanitaryware (3D Room Designer)', href: '/tiles' },
     { t: '🏭 Morbi Ceramic Partner (Factory Portal)', href: '/tiles/partner' },
-    { t: '📊 i-Hub Srujan Pitch Deck (03:15 PM)', href: '/pitch' },
     { t: '✈️ Govind Travels (Flight • Bus • Hotel)', href: '/tickets' },
     { t: '🚘 Captain Govind (0% Commission Partner)', href: '/captain' },
     { t: '📜 Terms, Privacy & Refund Policy', href: '/terms' }
@@ -105,7 +67,6 @@ export default function HomePage() {
     { icon: '🛵', label: 'Rider Govind (Live)', href: '/rider' },
     { icon: '🏛️', label: 'Morbi Tiles & 3D Designer (Live)', href: '/tiles' },
     { icon: '🏭', label: 'Morbi Ceramic Partner (Live)', href: '/tiles/partner' },
-    { icon: '📊', label: 'i-Hub Srujan Pitch Deck', href: '/pitch' },
     { icon: '✈️', label: 'Govind Travels (Live)', href: '/tickets' },
     { icon: '🚘', label: 'Captain Govind (Live)', href: '/captain' },
     { icon: '⚙️', label: 'Service Zones Admin', href: '/admin/zones' },
@@ -124,12 +85,11 @@ export default function HomePage() {
             {tab !== 'home' ? <span onClick={() => { setTab('home'); setSlide(0); }} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 8px', fontWeight: 'bold' }}>←</span> : null}
             <span onClick={() => setMenu(true)} style={{ background: '#111', color: '#fff', borderRadius: 8, padding: '4px 8px' }}>☰</span>
             <GovindLogo size={24} />
-            <button type="button" onClick={runGps} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 8px', fontSize: 10.5, fontWeight: 700, border: 0, display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
-              <LocateIcon size={13} color="#FACC15" /> {gpsBusy && !city ? 'GPS...' : city || 'Live GPS'}
+            <button type="button" onClick={locate} style={{ background: '#111', color: '#FACC15', borderRadius: 8, padding: '4px 8px', fontSize: 10.5, fontWeight: 700, border: 0, display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
+              <LocateIcon size={13} color="#FACC15" /> {gpsBusy ? 'GPS...' : city || 'Live GPS'}
             </button>
           </span>
           <span style={{ display: 'flex', gap: 5 }}>
-            <a href="/pitch" style={{ background: '#DC2626', color: '#fff', padding: '5px 8px', borderRadius: 12, fontSize: 10, textDecoration: 'none', fontWeight: 800 }}>📊 Pitch Deck</a>
             <a href="/terms" style={{ background: '#fff', padding: '5px 8px', borderRadius: 12, fontSize: 10, textDecoration: 'none', color: '#111', fontWeight: 700 }}>📜 Terms</a>
             <a href="mailto:support@govind.shop" style={{ background: '#111', color: '#FACC15', padding: '5px 8px', borderRadius: 12, fontSize: 10, textDecoration: 'none', fontWeight: 700 }}>🎧 Help</a>
           </span>
@@ -153,8 +113,8 @@ export default function HomePage() {
         <>
           <div style={{ margin: '10px 12px 0', padding: 12, borderRadius: 16, background: '#0F172A', color: '#fff', display: 'grid', gap: 8 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <b style={{ fontSize: 12.5, color: '#FACC15' }}>NEW LIVE MODULES (BY GOVIND)</b>
-              <a href="/pitch" style={{ padding: '4px 10px', borderRadius: 99, background: '#DC2626', color: '#fff', fontSize: 10.5, fontWeight: 800, textDecoration: 'none' }}>i-Hub Pitch →</a>
+              <b style={{ fontSize: 12.5, color: '#FACC15' }}>MORBI CERAMIC &amp; 3D SHOWROOM</b>
+              <a href="/tiles" style={{ padding: '4px 10px', borderRadius: 99, background: '#E23744', color: '#fff', fontSize: 10.5, fontWeight: 800, textDecoration: 'none' }}>Open 3D →</a>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <a href="/tiles" style={{ padding: '10px', borderRadius: 12, background: '#1E293B', color: '#fff', textDecoration: 'none', border: '1px solid #334155' }}>
@@ -167,7 +127,7 @@ export default function HomePage() {
               </a>
             </div>
           </div>
-          <SlideRouter slide={slide} setSlide={setSlide} onGps={runGps} onOtherLoc={setOtherLoc} gpsBusy={gpsBusy && !area} areaLabel={area} mapUrl={mapUrl} />
+          <SlideRouter slide={slide} setSlide={setSlide} onGps={locate} onOtherLoc={setOtherLoc} gpsBusy={gpsBusy} areaLabel={area} mapUrl={mapUrl} />
         </>
       ) : null}
 
