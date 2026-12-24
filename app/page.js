@@ -19,6 +19,7 @@ export default function HomePage() {
   const [menu, setMenu] = useState(false);
   const [ph, setPh] = useState('');
   const [inPh, setInPh] = useState('');
+  const [prof, setProf] = useState({ wallet_balance: 0, pincode: '' });
   const [q, setQ] = useState('');
 
   async function resolveCoords(lat, lon) {
@@ -26,15 +27,15 @@ export default function HomePage() {
     try {
       const r = await fetch(`/api/geo/reverse?lat=${lat}&lon=${lon}`, { cache: 'no-store' });
       const d = await r.json();
-      const label = d?.displayName || d?.address || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-      const pin = d?.pincode || d?.city || label.split(',')[0];
+      const label = d?.label || d?.displayName || d?.name || (d?.pincode ? `PIN ${d.pincode}, Gujarat` : 'Gujarat, India');
+      const pin = d?.pincode || d?.city || d?.name || 'Live GPS';
       setCity(pin);
       setArea(label);
       const savedPh = localStorage.getItem('govind_phone') || '';
       if (savedPh && d?.pincode) supabase.from('user_profiles').upsert([{ phone: savedPh, pincode: d.pincode, address: label }]);
     } catch {
       setCity('Live GPS');
-      setArea(`${lat.toFixed(4)}, ${lon.toFixed(4)}`);
+      setArea('Gujarat, India');
     } finally {
       setGpsBusy(false);
     }
@@ -42,7 +43,6 @@ export default function HomePage() {
 
   async function runGps() {
     setGpsBusy(true);
-    // Step 1: Instant 1-second network/IP location so it never hangs
     fetch('/api/geo/ip', { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => {
@@ -51,7 +51,6 @@ export default function HomePage() {
       })
       .catch(() => {});
 
-    // Step 2: Upgrade to exact device GPS in parallel
     if (typeof navigator !== 'undefined' && navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => resolveCoords(pos.coords.latitude, pos.coords.longitude),
@@ -70,7 +69,8 @@ export default function HomePage() {
   }
 
   useEffect(() => {
-    setPh(localStorage.getItem('govind_phone') || '');
+    const s = localStorage.getItem('govind_phone') || '';
+    setPh(s);
     runGps();
   }, []);
 
