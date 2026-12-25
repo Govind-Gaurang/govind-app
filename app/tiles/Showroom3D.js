@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { supabase } from '../../lib/supabase';
 import * as TX from './textures';
 import * as LIB from './lib';
-import { DEMO_RACKS, SLAB_ITEMS, BATH_ITEMS, safeArr, aspectFor, kindFor, flattenPanels, racksFromSupabase } from './demoPanels';
+import { DEMO_RACKS, SIZE_FILTERS, SLAB_ITEMS, BATH_ITEMS, safeArr, aspectFor, kindFor, flattenPanels, racksFromSupabase } from './demoPanels';
 
 const GREET = {
   en: { text: 'Welcome to the Morbi Ceramic showroom. Tap any tile on the panel to check price or order.', lang: 'en-IN' },
@@ -184,7 +184,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
   const mountRef = useRef(null);
   const api = useRef({});
   const [racks, setRacks] = useState(Array.isArray(propRacks) && propRacks.length ? propRacks : DEMO_RACKS);
-  const [filter, setFilter] = useState('All Sizes');
+  const [filter, setFilter] = useState('600x1200 mm (2x4 ft)');
   const [lightMode, setLightMode] = useState('daylight');
   const [panelIdx, setPanelIdx] = useState(0);
   const [selKey, setSelKey] = useState('');
@@ -203,7 +203,10 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       .eq('factory_id', factory.id)
       .then(({ data }) => {
         const mapped = racksFromSupabase(data);
-        if (mapped.length) setRacks(mapped);
+        if (mapped.length) {
+          setRacks(mapped);
+          setFilter(mapped.at(0).size_key);
+        }
       });
   }, [factory?.id]);
 
@@ -216,7 +219,9 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
   const availableSizes = useMemo(() => {
     const set = new Set();
     safeArr(racks).forEach((r) => { if (r.size_key) set.add(r.size_key); });
-    return new Array('All Sizes').concat(Array.from(set));
+    const list = Array.from(set);
+    list.push('All Sizes');
+    return list;
   }, [racks]);
 
   const flat = useMemo(() => flattenPanels(racks, filter), [racks, filter]);
@@ -352,7 +357,12 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       if (disposed || !t) { if (t) t.dispose(); return; }
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 7); floor.material.map = t; floor.material.color.set('#fff'); floor.material.needsUpdate = true;
     })();
-      ring.scale.set(p.width + 0.04, p.height + 0.04, 1);
+    const selectTile = (key) => {
+      const m = tileMeshes.find((t) => t.userData.item && t.userData.item.key === key && t.userData.panelIdx === activeRef.current);
+      if (!m) { ring.visible = false; return; }
+      m.add(ring);
+      const pr = m.geometry.parameters;
+      ring.scale.set(pr.width + 0.04, pr.height + 0.04, 1);
       ring.position.set(0, 0, 0.005);
       ring.visible = true;
     };
@@ -362,10 +372,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
     let yaw = 0, pitch = 0, drag = false, moved = 0, lx = 0, ly = 0;
     const kd = (e) => { keys[e.key.toLowerCase()] = true; };
     const ku = (e) => { keys[e.key.toLowerCase()] = false; };
-    const blur = () => {
-      const ks = Object.keys(keys);
-      for (let i = 0; i < ks.length; i++) keys[ks.at(i)] = false;
-    };
+    const blur = () => { const ks = Object.keys(keys); for (let i = 0; i < ks.length; i++) keys[ks.at(i)] = false; };
     const pd = (e) => { drag = true; moved = 0; lx = e.clientX; ly = e.clientY; };
     const pm = (e) => {
       if (!drag) return;
@@ -411,7 +418,6 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       setTimeout(() => { if (!disposed) setSub(''); }, 7000);
     };
     api.current.greet = speak;
-
     let doorK = 0, standT = 0, standing = false, greeted = false, last = performance.now();
     const lw = new THREE.Vector3();
     const loop = (now) => {
@@ -550,7 +556,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
         {activePanel && (
           <div style={{ position: 'absolute', top: 8, right: 8, background: 'rgba(0,0,0,.72)', color: '#fff', padding: '5px 10px', borderRadius: 8, fontSize: 11.5, textAlign: 'right' }}>
             <div style={{ fontWeight: 700, color: LIB.GOLD }}>{activePanel.size_key} • Panel {safeIdx + 1}/{flat.length}</div>
-            <div>Tap any tile to select</div>
+            <div>{activePanel.is_slab ? 'Full Single Slab Display' : 'Tap any tile to select'}</div>
           </div>
         )}
         {sub && <div style={{ position: 'absolute', top: 54, left: '50%', transform: 'translateX(-50%)', background: 'rgba(0,0,0,.82)', color: '#fff', padding: '8px 14px', borderRadius: 12, maxWidth: '88%', textAlign: 'center', fontSize: 12.5 }}>{sub}</div>}
@@ -587,6 +593,3 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
     </div>
   );
 }
-
-
-
