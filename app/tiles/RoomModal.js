@@ -1,321 +1,365 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-import { GOLD, faceUrl } from './lib';
-import { proceduralTexture } from './textures';
-import { kindFor } from './demoPanels';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { supabase } from '../../lib/supabase';
+import * as LIB from './lib';
+import { buildShell, buildDecorGroups } from './showroomScene';
+import { buildRackFrame, populateRackPanels, createSelectionRing, updateSelectionRing, updatePopOut } from './showroomRacks';
+import RoomModal from './RoomModal';
+import {
+  DEMO_RACKS, SIZE_FILTERS, ROOM_TYPES, DEFAULT_SQFT_PER_BOX, WASTAGE_PCT,
+  safeArr, flattenPanels, racksFromSupabase, calcBoxes, bestFor,
+  sizeLabelOf, sizeKeyOf, SIZE_INFO, itemTitle, toRoomProduct,
+} from './demoPanels';
 
-export default function RoomModal({ product, onClose }) {
-  const [tab, setTab] = useState('photo');
-  const [photo, setPhoto] = useState(null);
-  const [photoName, setPhotoName] = useState('');
-  const [room, setRoom] = useState('kitchen');
-  const [roomL, setRoomL] = useState(12);
-  const [roomW, setRoomW] = useState(10);
-  const [tilesAcross, setTilesAcross] = useState(5);
-  const [groutPx, setGroutPx] = useState(3);
-  const [texUrl, setTexUrl] = useState(faceUrl(product) || product?.image_url || product?.url || '');
-  const [pts, setPts] = useState(new Array(
-    { x: 0.15, y: 0.22 },
-    { x: 0.85, y: 0.22 },
-    { x: 0.85, y: 0.85 },
-    { x: 0.15, y: 0.85 }
-  ));
-  const [drag, setDrag] = useState(-1);
-  const cv = useRef(null);
-  const threeBox = useRef(null);
+const GREET = {
+  en: { text: 'Welcome to the Morbi Ceramic showroom. Tap any tile to pull it out, fit in your room, or calculate boxes.', lang: 'en-IN' },
+  gu: { text: 'નમસ્તે! મોરબી સિરામિક શોરૂમમાં આપનું સ્વાગત છે. કોઈ પણ ટાઇલ પર ટચ કરીને બહાર ઉતારો, રૂમમાં જુઓ અને બોક્સ ગણો.', lang: 'gu-IN' },
+  hi: { text: 'नमस्ते! मोरबी सिरेमिक शोरूम में आपका स्वागत है। किसी भी टाइल को छूकर बाहर निकालें, रूम में देखें और बॉक्स गिनें।', lang: 'hi-IN' },
+};
 
-  const handleFile = (e) => {
-    const f = e.target.files?.at(0);
-    if (!f) return;
-    setPhotoName(f.name || 'Camera Photo');
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') setPhoto(reader.result);
-    };
-    reader.readAsDataURL(f);
-  };
+const LIGHTS = {
+  daylight: { label: 'Cool White Daylight', bg: '#e8eef2', hemi: 1.35, dir: 1.8, color: '#ffffff' },
+  warm: { label: 'Warm Yellow 3000K', bg: '#f2e5d2', hemi: 1.15, dir: 1.4, color: '#ffd296' },
+  spot: { label: 'Showroom Spotlight', bg: '#2b2520', hemi: 0.65, dir: 2.2, color: '#fff2d6' },
+};
+
+const normLang = (l) => (/gu|ગુ/i.test(String(l)) ? 'gu' : /hi|हि/i.test(String(l)) ? 'hi' : 'en');
+const fmt = (n, cur) => (n == null || !isFinite(n) ? '-' : cur === 'USD' ? '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 }));
+
+function buildOrderUrl(factoryName, item, qty, info, isExport, extra) {
+  const ex = extra || {};
+  const lines = new Array(
+    `Order from ${factoryName}: ${itemTitle(item)} (${item.design_code || '-'})`,
+    `Size: ${sizeLabelOf(sizeKeyOf(item.size))} | Finish: ${item.finish || '-'}`,
+    `Boxes: ${qty}` + (ex.area ? ` | Room: ${ex.roomType}, ${Math.round(ex.area)} sq ft` : ''),
+    info && info.total ? `Total: ${fmt(info.total, info.cur)}${isExport ? ' (Export USD)' : ' (incl. 18% GST)'}` : 'Price on request'
+  );
+  const text = lines.join('\n');
+  if (typeof LIB.orderLink === 'function') return LIB.orderLink(text);
+  return `https://wa.me{encodeURIComponent(text)}`;
+}
+
+export default function Showroom3D({ factory, racks: propRacks, lang = 'en', country = 'IN', onClose }) {
+  const isExport = !/in/i.test(String(country));
+  const mountRef = useRef(null);
+  const api = useRef({});
+  const [racks, setRacks] = useState(Array.isArray(propRacks) && propRacks.length ? propRacks : DEMO_RACKS);
+  const [filter, setFilter] = useState('2x4 ft');
+  const [lightMode, setLightMode] = useState('daylight');
+  const [panelIdx, setPanelIdx] = useState(0);
+  const [selKey, setSelKey] = useState('');
+  const [popOn, setPopOn] = useState(true);
+  const [qty, setQty] = useState(10);
+  const [sub, setSub] = useState('');
+  const [gLang, setGLang] = useState(normLang(lang));
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [roomType, setRoomType] = useState('Living Hall');
+  const [lenFt, setLenFt] = useState(ROOM_TYPES['Living Hall'].len);
+  const [widFt, setWidFt] = useState(ROOM_TYPES['Living Hall'].wid);
+  const [roomOpen, setRoomOpen] = useState(false);
+
+  const factoryName = factory?.name || factory?.business_name || 'Govind Morbi Showroom';
 
   useEffect(() => {
-    const direct = faceUrl(product) || product?.image_url || product?.url || product?.texture_url;
-    if (direct) {
-      setTexUrl(direct);
-      return;
-    }
-    let alive = true;
-    proceduralTexture(kindFor(product), 101).then((t) => {
-      if (!alive || !t || !t.image) return;
+    if (!factory?.id) return;
+    supabase.from('tile_racks')
+      .select('*, tile_rack_panels(*, tile_rack_panel_items(*, tile_products(*, tile_skus(*), tile_media(*))))')
+      .eq('factory_id', factory.id)
+      .then(({ data }) => {
+        const mapped = racksFromSupabase(data);
+        if (mapped.length) setRacks(mapped);
+      });
+  }, [factory?.id]);
+
+  const flat = useMemo(() => flattenPanels(racks, filter), [racks, filter]);
+  const safeIdx = Math.min(panelIdx, Math.max(0, flat.length - 1));
+  const activePanel = flat.at(safeIdx) || null;
+  const items = safeArr(activePanel && activePanel.items);
+  const selected = items.find((i) => i.key === selKey) || items.at(0) || null;
+
+  const activeRef = useRef(0); activeRef.current = safeIdx;
+  const popRef = useRef(''); popRef.current = popOn && selKey ? selKey : '';
+  const gLangRef = useRef(gLang); gLangRef.current = gLang;
+  const keysRef = useRef({});
+  useEffect(() => { setPanelIdx(0); setSelKey(''); }, [filter]);
+  useEffect(() => { setSelKey(''); }, [safeIdx]);
+  useEffect(() => {
+    const el = mountRef.current;
+    if (!el) return undefined;
+    let disposed = false, raf = 0;
+    const W = el.clientWidth || 360, H = el.clientHeight || 480;
+    const ren = new THREE.WebGLRenderer({ antialias: true });
+    ren.setSize(W, H);
+    ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    ren.toneMapping = THREE.ACESFilmicToneMapping;
+    el.appendChild(ren.domElement);
+
+    const scene = new THREE.Scene();
+    const pmrem = new THREE.PMREMGenerator(ren);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const cam = new THREE.PerspectiveCamera(62, W / H, 0.1, 100);
+    cam.position.set(0, 1.75, 17.5);
+
+    const hemi = new THREE.HemisphereLight('#ffffff', '#c8c0b0', 1.35);
+    const dir = new THREE.DirectionalLight('#ffffff', 1.8);
+    dir.position.set(4, 8, 6);
+    const rackSpot = new THREE.PointLight('#ffffff', 45, 14);
+    rackSpot.position.set(4.2, 3.2, 0.5);
+    scene.add(hemi, dir, rackSpot);
+
+    api.current.applyLight = (mode) => {
+      const L = LIGHTS[mode] || LIGHTS.daylight;
+      hemi.intensity = L.hemi;
+      dir.intensity = L.dir;
+      dir.color.set(L.color);
+      rackSpot.color.set(L.color);
+      scene.background = new THREE.Color(L.bg);
+    };
+    api.current.applyLight(lightMode);
+
+    const { doorL, doorR, lady, chair } = buildShell(scene);
+    const slabGroup = new THREE.Group();
+    const bathGroup = new THREE.Group();
+    const rackGroup = new THREE.Group();
+    scene.add(slabGroup, bathGroup, rackGroup);
+
+    const content = buildRackFrame(rackGroup);
+    const panelObjs = new Array();
+    const tileMeshes = new Array();
+    const ring = createSelectionRing(scene);
+
+    api.current.buildDecor = (r) => buildDecorGroups(slabGroup, bathGroup, r);
+    api.current.buildRack = (f) => populateRackPanels(content, f, activeRef.current, panelObjs, tileMeshes);
+    api.current.select = (k) => updateSelectionRing(ring, tileMeshes, k, activeRef.current);
+
+    const speak = () => {
+      const g = GREET[gLangRef.current] || GREET.en;
+      setSub(g.text);
       try {
-        setTexUrl(t.image.toDataURL('image/png'));
+        if (window.speechSynthesis) {
+          const u = new SpeechSynthesisUtterance(g.text);
+          u.lang = g.lang;
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(u);
+        }
       } catch {}
-      t.dispose?.();
-    });
-    return () => { alive = false; };
-  }, [product]);
-
-  useEffect(() => {
-    if (tab !== 'photo' || !photo || !cv.current) return;
-    const c = cv.current;
-    const ctx = c.getContext('2d');
-    const bg = new Image();
-    const tile = new Image();
-
-    bg.onload = () => {
-      c.width = 720;
-      c.height = Math.round((bg.height / bg.width) * 720);
-      ctx.drawImage(bg, 0, 0, c.width, c.height);
-
-      const draw = () => {
-        const p = pts.map((v) => ({ x: v.x * c.width, y: v.y * c.height }));
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(p.at(0).x, p.at(0).y);
-        p.slice(1).forEach((q) => ctx.lineTo(q.x, q.y));
-        ctx.closePath();
-        ctx.clip();
-
-        if (tile.complete && tile.naturalWidth) {
-          const minX = Math.min(p.at(0).x, p.at(1).x, p.at(2).x, p.at(3).x);
-          const maxX = Math.max(p.at(0).x, p.at(1).x, p.at(2).x, p.at(3).x);
-          const boxW = Math.max(120, maxX - minX);
-          const tileSize = Math.max(36, Math.round(boxW / Math.max(2, tilesAcross)));
-          const off = document.createElement('canvas');
-          off.width = tileSize + groutPx;
-          off.height = tileSize + groutPx;
-          const octx = off.getContext('2d');
-          octx.fillStyle = '#e5e0d6';
-          octx.fillRect(0, 0, off.width, off.height);
-          octx.drawImage(tile, 0, 0, tileSize, tileSize);
-          const pat = ctx.createPattern(off, 'repeat');
-          if (pat) {
-            ctx.globalAlpha = 0.94;
-            ctx.fillStyle = pat;
-            ctx.fillRect(0, 0, c.width, c.height);
-            ctx.globalAlpha = 1.0;
-          }
-        }
-        ctx.restore();
-
-        ctx.strokeStyle = GOLD;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(p.at(0).x, p.at(0).y);
-        p.slice(1).forEach((q) => ctx.lineTo(q.x, q.y));
-        ctx.closePath();
-        ctx.stroke();
-
-        p.forEach((q) => {
-          ctx.fillStyle = GOLD;
-          ctx.beginPath();
-          ctx.arc(q.x, q.y, 15, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#111';
-          ctx.lineWidth = 2.5;
-          ctx.stroke();
-        });
-      };
-
-      if (texUrl) {
-        tile.onload = draw;
-        tile.onerror = draw;
-        tile.src = texUrl;
-      } else {
-        draw();
-      }
+      setTimeout(() => { if (!disposed) setSub(''); }, 6000);
     };
-    bg.src = photo;
-  }, [tab, photo, pts, texUrl, tilesAcross, groutPx]);
-  useEffect(() => {
-    if (tab !== '3d' || !threeBox.current) return;
-    let stop = false;
-    let renderer;
-    let raf;
-    (async () => {
-      const THREE = await import('three');
-      if (stop || !threeBox.current) return;
-      const el = threeBox.current;
-      el.innerHTML = '';
-      renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(el.clientWidth, 320);
-      el.appendChild(renderer.domElement);
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x1b1a17);
+    api.current.greet = speak;
 
-      const wScale = Math.max(3.5, Math.min(9, (Number(roomW) || 10) * 0.45));
-      const lScale = Math.max(3.5, Math.min(9, (Number(roomL) || 12) * 0.45));
+    const keys = keysRef.current;
+    let yaw = 0, pitch = 0, drag = false, moved = 0, lx = 0, ly = 0, introT = 0, manual = false, greeted = false, standT = 0, doorK = 0, last = performance.now();
+    const pd = (e) => { drag = true; moved = 0; lx = e.clientX; ly = e.clientY; };
+    const pm = (e) => { if (!drag) return; const dx = e.clientX - lx, dy = e.clientY - ly; moved += Math.abs(dx) + Math.abs(dy); if (moved > 8) { manual = true; yaw -= dx * 0.004; pitch = Math.max(-0.8, Math.min(0.8, pitch - dy * 0.004)); } lx = e.clientX; ly = e.clientY; };
+    const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+    const pu = (e) => {
+      const was = drag; drag = false;
+      if (!was || moved > 8) return;
+      const r = ren.domElement.getBoundingClientRect();
+      mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(mouse, cam);
+      const hit = ray.intersectObjects(tileMeshes.filter((t) => t.userData.panelIdx === activeRef.current), false).at(0);
+      if (hit && hit.object.userData.item) { setSelKey(hit.object.userData.item.key); setPopOn(true); }
+    };
+    ren.domElement.addEventListener('pointerdown', pd);
+    window.addEventListener('pointermove', pm);
+    window.addEventListener('pointerup', pu);
 
-      const cam = new THREE.PerspectiveCamera(56, el.clientWidth / 320, 0.1, 50);
-      cam.position.set(0, 1.55, lScale * 0.85);
-      cam.lookAt(0, 1.1, 0);
-      scene.add(new THREE.AmbientLight(0xffffff, 1.15));
-      const dl = new THREE.DirectionalLight(0xffffff, 1.35);
-      dl.position.set(2, 4, 3);
-      scene.add(dl);
+    const loop = (now) => {
+      raf = requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      introT += dt;
+      const sp = 3.5 * dt, fx = Math.sin(yaw), fz = Math.cos(yaw);
+      if (keys.w) { manual = true; cam.position.x -= fx * sp; cam.position.z -= fz * sp; }
+      if (keys.s) { manual = true; cam.position.x += fx * sp; cam.position.z += fz * sp; }
+      if (keys.a) { manual = true; cam.position.x -= fz * sp; cam.position.z += fx * sp; }
+      if (keys.d) { manual = true; cam.position.x += fz * sp; cam.position.z -= fx * sp; }
 
-      let tex = null;
-      if (texUrl) {
-        tex = new THREE.TextureLoader().load(texUrl);
-        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(Math.max(2, Math.round(wScale)), Math.max(2, Math.round(lScale)));
+      if (!manual && introT < 2.6) {
+        const p = Math.min(1, introT / 2.3);
+        const e = p * p * (3 - 2 * p);
+        cam.position.x = 4.2 * e;
+        cam.position.z = 17.5 - 16.2 * e;
       }
-      const tileMat = new THREE.MeshStandardMaterial({
-        map: tex,
-        color: tex ? 0xffffff : 0xd8cfc0,
-        roughness: /glossy|polish|crystal/i.test(product?.finish || '') ? 0.08 : 0.65,
-      });
-      const wallMat = new THREE.MeshStandardMaterial({
-        map: tex,
-        color: tex ? 0xffffff : 0xebe6dc,
-        roughness: 0.25,
-      });
-      const plainFloorMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c7, roughness: 0.7 });
-      const plainWallMat = new THREE.MeshStandardMaterial({ color: 0xf2eee6, roughness: 0.85 });
+      cam.rotation.set(pitch, yaw, 0, 'YXZ');
 
-      const isStair = room === 'staircase';
-      const floor = new THREE.Mesh(new THREE.PlaneGeometry(wScale, lScale), isStair ? plainFloorMat : tileMat);
-      floor.rotation.x = -Math.PI / 2;
-      scene.add(floor);
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(wScale, 3), isStair ? plainWallMat : wallMat);
-      back.position.set(0, 1.5, -lScale / 2);
-      scene.add(back);
+      doorK += ((introT < 2.4 ? 1 : 0) - doorK) * Math.min(1, dt * 4);
+      doorL.rotation.y = doorK * 1.55;
+      doorR.rotation.y = -doorK * 1.55;
 
-      if (room === 'bathroom') {
-        const tub = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 0.75), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1 }));
-        tub.position.set(-wScale * 0.25, 0.28, -lScale / 2 + 0.5);
-        scene.add(tub);
-        const mirror = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.9), new THREE.MeshStandardMaterial({ color: 0xcfe8f5, metalness: 0.85, roughness: 0.05 }));
-        mirror.position.set(wScale * 0.2, 1.6, -lScale / 2 + 0.03);
-        scene.add(mirror);
-      } else if (room === 'kitchen') {
-        const cw = Math.min(wScale * 0.8, 3.6);
-        const counter = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.9, 0.75), new THREE.MeshStandardMaterial({ color: 0x3a2e25 }));
-        counter.position.set(0, 0.45, -lScale / 2 + 0.45);
-        scene.add(counter);
-        const top = new THREE.Mesh(new THREE.BoxGeometry(cw + 0.1, 0.06, 0.82), new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.08 }));
-        top.position.set(0, 0.93, -lScale / 2 + 0.45);
-        scene.add(top);
-        const cab = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.65, 0.4), new THREE.MeshStandardMaterial({ color: 0x4b3b2f }));
-        cab.position.set(0, 2.2, -lScale / 2 + 0.25);
-        scene.add(cab);
-      } else if (room === 'hall') {
-        const sofa = new THREE.Mesh(new THREE.BoxGeometry(Math.min(wScale * 0.65, 2.5), 0.65, 0.9), new THREE.MeshStandardMaterial({ color: 0x5c4738 }));
-        sofa.position.set(0, 0.33, -lScale / 2 + 0.7);
-        scene.add(sofa);
-      } else {
-        const stepW = Math.min(wScale * 0.65, 2.4);
-        for (let i = 0; i < 7; i++) {
-          const step = new THREE.Mesh(new THREE.BoxGeometry(stepW, 0.2, 0.36), tileMat);
-          step.position.set(0, 0.1 + i * 0.2, 0.6 - i * 0.36);
-          scene.add(step);
-        }
+      if (introT > 1.2 && !greeted) { greeted = true; setTimeout(() => { if (!disposed) speak(); }, 400); }
+      standT += ((greeted ? 1 : 0) - standT) * Math.min(1, dt * 3);
+      lady.userData.torso.position.y = -0.35 + 0.35 * standT;
+      chair.position.z = -1.0 - 0.3 * standT;
+
+      const a = activeRef.current;
+      for (let k = 0; k < panelObjs.length; k++) {
+        const po = panelObjs.at(k);
+        if (!po) continue;
+        const d = po.idx - a;
+        const tx = d === 0 ? 0 : d * 0.12 + (d > 0 ? 1.05 : -1.05);
+        const tz = d === 0 ? 1.15 : -0.1;
+        po.group.position.x += (tx - po.group.position.x) * Math.min(1, dt * 7);
+        po.group.position.z += (tz - po.group.position.z) * Math.min(1, dt * 7);
       }
-      const loop = () => {
-        if (stop) return;
-        raf = requestAnimationFrame(loop);
-        renderer.render(scene, cam);
-      };
-      loop();
-    })();
+      updatePopOut(tileMeshes, popRef.current, a, dt);
+      ren.render(scene, cam);
+    };
+    raf = requestAnimationFrame(loop);
+
     return () => {
-      stop = true;
+      disposed = true;
       cancelAnimationFrame(raf);
-      renderer?.dispose();
+      window.removeEventListener('pointermove', pm);
+      window.removeEventListener('pointerup', pu);
+      ren.dispose();
+      el.innerHTML = '';
     };
-  }, [tab, room, roomL, roomW, texUrl, product]);
-  const onMove = (e) => {
-    if (drag < 0 || !cv.current) return;
-    const r = cv.current.getBoundingClientRect();
-    const t = e.touches ? e.touches.at(0) : e;
-    const x = Math.min(0.98, Math.max(0.02, (t.clientX - r.left) / r.width));
-    const y = Math.min(0.98, Math.max(0.02, (t.clientY - r.top) / r.height));
-    setPts((p) => p.map((v, i) => (i === drag ? { x, y } : v)));
+  }, new Array());
+
+  useEffect(() => { api.current.buildDecor?.(racks); }, new Array(racks));
+  useEffect(() => { api.current.buildRack?.(flat); }, new Array(flat));
+  useEffect(() => { api.current.applyLight?.(lightMode); }, new Array(lightMode));
+  useEffect(() => { if (selected) api.current.select?.(selected.key); }, new Array(selected && selected.key, safeIdx, flat));
+  const unit = selected ? Number(isExport ? selected.price_usd : selected.price_inr) : null;
+  const subTotal = unit ? unit * qty : null;
+  const gst = subTotal && !isExport ? Math.round(subTotal * 0.18 * 100) / 100 : 0;
+  const total = subTotal ? subTotal + gst : null;
+  const cur = isExport ? 'USD' : 'INR';
+  const info = { unit, sub: subTotal, gst, total, cur };
+
+  const sizeKey = sizeKeyOf(selected && selected.size);
+  const sizeInfo = SIZE_INFO[sizeKey] || null;
+  const sqftPerBox = Number(selected && selected.sqft_per_box) > 0 ? Number(selected.sqft_per_box) : DEFAULT_SQFT_PER_BOX;
+  const calc = calcBoxes({ lengthFt: lenFt, widthFt: widFt, sqftPerBox, wastagePct: WASTAGE_PCT });
+
+  const pullOut = () => {
+    if (!selected) return;
+    if (!selKey) { setSelKey(selected.key); setPopOn(true); return; }
+    setPopOn((v) => !v);
+  };
+  const applyCalc = () => { if (calc.boxes > 0) setQty(Math.min(9999, calc.boxes)); };
+  const pickRoom = (name) => { setRoomType(name); const r = ROOM_TYPES[name]; if (r) { setLenFt(r.len); setWidFt(r.wid); } };
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : 0; };
+  const order = () => {
+    if (!selected) return;
+    window.open(buildOrderUrl(factoryName, selected, qty, info, isExport, { roomType, area: calc.area }), '_blank', 'noopener');
   };
 
-  const down = (e) => {
-    if (!cv.current) return;
-    const r = cv.current.getBoundingClientRect();
-    const t = e.touches ? e.touches.at(0) : e;
-    const x = (t.clientX - r.left) / r.width;
-    const y = (t.clientY - r.top) / r.height;
-    const idx = pts.findIndex((p) => Math.hypot(p.x - x, p.y - y) < 0.09);
-    if (idx >= 0) setDrag(idx);
-  };
+  const chip = (on) => ({ padding: '6px 11px', borderRadius: 20, border: '1px solid #d4a84b', background: on ? '#d4a84b' : '#262117', color: on ? '#111' : '#eee', cursor: 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' });
+  const nb = (dis) => ({ padding: '8px 12px', borderRadius: 10, border: 0, background: dis ? '#555' : '#d4a84b', color: dis ? '#ccc' : '#111', fontWeight: 800, cursor: dis ? 'default' : 'pointer', opacity: dis ? 0.6 : 1, fontSize: 12 });
+  const hold = (k, v) => () => { keysRef.current[k] = v; };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(0,0,0,.94)', color: '#fff', display: 'flex', flexDirection: 'column', fontFamily: 'system-ui, sans-serif' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 10, background: '#14110c' }}>
-        <button type="button" onClick={() => setTab('photo')} style={{ flex: 1, padding: 9, border: 'none', borderRadius: 8, fontWeight: 700, background: tab === 'photo' ? GOLD : '#2a2a2a', color: tab === 'photo' ? '#111' : '#fff' }}>My Room Photo</button>
-        <button type="button" onClick={() => setTab('3d')} style={{ flex: 1, padding: 9, border: 'none', borderRadius: 8, fontWeight: 700, background: tab === '3d' ? GOLD : '#2a2a2a', color: tab === '3d' ? '#111' : '#fff' }}>3D Room</button>
-        <button type="button" onClick={onClose} style={{ border: 'none', background: 'none', color: '#fff', fontSize: 22, padding: '0 8px' }}>✕</button>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: '#14110c', display: 'flex', flexDirection: 'column', color: '#fff', fontFamily: 'system-ui, sans-serif', overflowY: 'auto' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', background: '#14110c' }}>
+        {onClose && <button type="button" onClick={onClose} style={{ border: 'none', background: 'none', color: LIB.GOLD, fontSize: 22, cursor: 'pointer', fontWeight: 900 }}>←</button>}
+        <b style={{ flex: 1, color: LIB.GOLD, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{factoryName}</b>
+        <select value={gLang} onChange={(e) => setGLang(e.target.value)} style={{ padding: '5px 8px', borderRadius: 8, background: '#262117', color: '#fff', border: '1px solid #554830', fontSize: 12 }}>
+          <option value="en">EN</option><option value="gu">ગુજ</option><option value="hi">हिं</option>
+        </select>
+        <button type="button" style={chip(false)} onClick={() => api.current.greet?.()}>Voice</button>
       </div>
 
-      {tab === 'photo' ? (
-        <div style={{ flex: 1, overflow: 'auto', padding: 12, textAlign: 'center' }}>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-            <div onClick={() => document.getElementById('govind-cam-inp')?.click()} style={{ flex: 1, padding: '11px 8px', borderRadius: 10, background: GOLD, color: '#111', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>
-              Take Live Photo (Camera)
-            </div>
-            <div onClick={() => document.getElementById('govind-gal-inp')?.click()} style={{ flex: 1, padding: '11px 8px', borderRadius: 10, border: `1px solid ${GOLD}`, color: GOLD, fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>
-              Choose From Gallery
-            </div>
-            <input id="govind-cam-inp" type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={handleFile} />
-            <input id="govind-gal-inp" type="file" accept="image/*" style={{ display: 'none' }} onChange={handleFile} />
+      <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '6px 10px', background: '#1c1810' }}>
+        {SIZE_FILTERS.map((s) => <button key={s} type="button" style={chip(filter === s)} onClick={() => setFilter(s)}>{sizeLabelOf(s)}</button>)}
+      </div>
+
+      <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '4px 10px 6px', background: '#1c1810' }}>
+        {Object.keys(LIGHTS).map((k) => <button key={k} type="button" style={chip(lightMode === k)} onClick={() => setLightMode(k)}>{LIGHTS[k].label}</button>)}
+      </div>
+
+      <div style={{ position: 'relative', flex: 1, minHeight: 300 }}>
+        <div ref={mountRef} style={{ width: '100%', height: '100%', background: '#222', touchAction: 'none' }} />
+        {sizeInfo && sizeInfo.note ? (
+          <div style={{ position: 'absolute', top: 8, left: 8, background: '#8a5a12', color: '#fff', padding: '6px 10px', borderRadius: 8, fontSize: 11.5, fontWeight: 700 }}>{sizeInfo.note}</div>
+        ) : null}
+        {activePanel && (
+          <div style={{ position: 'absolute', top: 8, right: 8, background: 'rgba(0,0,0,.76)', padding: '5px 10px', borderRadius: 8, fontSize: 11.5, textAlign: 'right' }}>
+            <div style={{ fontWeight: 700, color: LIB.GOLD }}>{sizeLabelOf(activePanel.size_key)} • Panel {safeIdx + 1}/{flat.length}</div>
+            <div>Tap any tile to pull out &amp; inspect</div>
           </div>
+        )}
+        {sub && <div style={{ position: 'absolute', top: 54, left: '50%', transform: 'translateX(-50%)', background: 'rgba(0,0,0,.84)', padding: '8px 14px', borderRadius: 12, maxWidth: '88%', textAlign: 'center', fontSize: 12.5 }}>{sub}</div>}
 
-          {photoName && <div style={{ fontSize: 12, color: '#4ade80', fontWeight: 700, marginBottom: 8 }}>Photo Ready: {photoName}</div>}
-
-          {photo ? (
-            <canvas ref={cv} onMouseDown={down} onMouseMove={onMove} onMouseUp={() => setDrag(-1)}
-              onTouchStart={down} onTouchMove={onMove} onTouchEnd={() => setDrag(-1)}
-              style={{ width: '100%', maxWidth: 480, borderRadius: 10, touchAction: 'none', border: '1px solid #444' }} />
-          ) : (
-            <div style={{ padding: 26, background: '#1c1810', borderRadius: 10, color: '#bbb', fontSize: 13 }}>
-              Tap Camera to snap your wall/floor or choose a photo from Gallery
-            </div>
-          )}
-
-          <div style={{ textAlign: 'left', maxWidth: 480, margin: '10px auto 0' }}>
-            <div style={{ fontSize: 12, color: '#bbb', marginBottom: 8 }}>Drag the 4 gold pins to match your wall or floor corners.</div>
-            <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Tiles across: {tilesAcross}</div>
-            <input type="range" min="2" max="14" value={tilesAcross} onChange={(e) => setTilesAcross(Number(e.target.value))} style={{ width: '100%', marginBottom: 8 }} />
-            <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Grout: {groutPx}px</div>
-            <input type="range" min="0" max="12" value={groutPx} onChange={(e) => setGroutPx(Number(e.target.value))} style={{ width: '100%', marginBottom: 10 }} />
-          </div>
-
-          {photo && (
-            <a download="govind-tile-preview.png" href={cv.current?.toDataURL()}
-              onClick={(e) => { if (cv.current) e.currentTarget.href = cv.current.toDataURL(); }}
-              style={{ display: 'block', maxWidth: 480, margin: '0 auto', padding: '12px', borderRadius: 10, background: '#1f8f4a', color: '#fff', textDecoration: 'none', fontWeight: 800 }}>
-              Save Preview Photo
-            </a>
-          )}
+        <div style={{ position: 'absolute', left: 8, bottom: 8, display: 'grid', gridTemplateColumns: '38px 38px 38px', gap: 3 }}>
+          <span /><button type="button" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('w', true)} onPointerUp={hold('w', false)}>W</button><span />
+          <button type="button" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('a', true)} onPointerUp={hold('a', false)}>A</button>
+          <button type="button" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('s', true)} onPointerUp={hold('s', false)}>S</button>
+          <button type="button" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('d', true)} onPointerUp={hold('d', false)}>D</button>
         </div>
-      ) : (
-        <div style={{ flex: 1, overflow: 'auto', padding: 12 }}>
-          <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-            {new Array('bathroom', 'kitchen', 'hall', 'staircase').map((r) => (
-              <button key={r} type="button" onClick={() => setRoom(r)}
-                style={{ flex: 1, padding: '8px 4px', borderRadius: 8, border: 'none', fontWeight: 700, textTransform: 'capitalize', background: room === r ? GOLD : '#2a2a2a', color: room === r ? '#111' : '#fff' }}>
-                {r}
-              </button>
-            ))}
-          </div>
 
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', background: '#1c1810', padding: '8px 10px', borderRadius: 8, marginBottom: 8, fontSize: 12 }}>
-            <span style={{ color: GOLD, fontWeight: 700 }}>Room Size:</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <span>L (ft):</span>
-              <input type="number" min="4" max="60" value={roomL} onChange={(e) => setRoomL(Number(e.target.value) || 10)} style={{ width: 48, padding: 4, borderRadius: 5, border: 0 }} />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <span>W (ft):</span>
-              <input type="number" min="4" max="60" value={roomW} onChange={(e) => setRoomW(Number(e.target.value) || 10)} style={{ width: 48, padding: 4, borderRadius: 5, border: 0 }} />
-            </div>
-            <span style={{ marginLeft: 'auto', color: '#4ade80', fontWeight: 700 }}>{(Number(roomL) || 0) * (Number(roomW) || 0)} sq.ft</span>
-          </div>
-
-          <div ref={threeBox} style={{ width: '100%', height: 320, borderRadius: 12, overflow: 'hidden' }} />
+        <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'flex', gap: 6, background: 'rgba(0,0,0,.7)', padding: '6px 8px', borderRadius: 12 }}>
+          <button type="button" style={nb(safeIdx <= 0)} disabled={safeIdx <= 0} onClick={() => setPanelIdx((i) => Math.max(0, i - 1))}>← Prev</button>
+          <button type="button" style={nb(safeIdx >= flat.length - 1)} disabled={safeIdx >= flat.length - 1} onClick={() => setPanelIdx((i) => Math.min(flat.length - 1, i + 1))}>Next →</button>
         </div>
-      )}
+      </div>
+      <div style={{ background: '#fff', color: '#14110c', padding: 10 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 8 }}>
+          <div style={{ flex: '1 1 200px' }}>
+            <div style={{ fontSize: 10.5, color: '#6b6354', fontWeight: 700 }}>SELECTED TILE</div>
+            <div style={{ fontSize: 15, fontWeight: 800 }}>{selected ? itemTitle(selected) : 'Tap a tile to inspect it'}</div>
+            {selected && (
+              <div style={{ fontSize: 11.5, color: '#3d3526', lineHeight: 1.45 }}>
+                <div>Code: <b>{selected.design_code || '-'}</b> | Finish: <b>{selected.finish || '-'}</b></div>
+                <div>Size: <b>{sizeLabelOf(sizeKey)}</b></div>
+                <div>Best for: <b style={{ color: '#0b6b4f' }}>{bestFor(selected, sizeKey)}</b></div>
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <button type="button" style={nb(qty <= 1)} onClick={() => setQty((q) => Math.max(1, q - 1))}>-</button>
+            <span style={{ minWidth: 74, textAlign: 'center', fontWeight: 800, fontSize: 13 }}>{qty} Boxes</span>
+            <button type="button" style={nb(false)} onClick={() => setQty((q) => Math.min(9999, q + 1))}>+</button>
+          </div>
+          <div style={{ flex: '1 1 180px', fontSize: 12 }}>
+            {info && info.unit ? (
+              <div>
+                <div>{fmt(info.unit, info.cur)}/box × {qty} = <b>{fmt(info.sub, info.cur)}</b></div>
+                {!isExport ? <div style={{ color: '#6b6354' }}>GST 18%: {fmt(info.gst, info.cur)} | Total: <b>{fmt(info.total, info.cur)}</b></div> : <div style={{ color: '#6b6354' }}>Export USD</div>}
+                <div style={{ color: '#6b6354' }}>Coverage: {(sqftPerBox * qty).toFixed(1)} sq ft</div>
+              </div>
+            ) : <div style={{ color: '#6b6354' }}>Price on request</div>}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <button type="button" style={nb(!selected)} disabled={!selected} onClick={pullOut}>{popOn && selKey ? 'Push Back Tile' : 'Pull Out Tile'}</button>
+          <button type="button" style={{ ...nb(!selected), background: selected ? '#1a56db' : '#777', color: '#fff' }} disabled={!selected} onClick={() => setRoomOpen(true)}>Fit in Room / Wall</button>
+          <button type="button" style={{ ...nb(false), background: calcOpen ? '#444' : '#6b4e1d', color: '#fff' }} onClick={() => setCalcOpen((v) => !v)}>{calcOpen ? 'Close Box Calculator' : 'Box Calculator'}</button>
+          <button type="button" style={{ ...nb(!selected), background: selected ? '#1f8f4a' : '#777', color: '#fff', padding: '8px 16px' }} disabled={!selected} onClick={order}>Order on WhatsApp</button>
+        </div>
+
+        {calcOpen && (
+          <div style={{ borderTop: '1px solid #e5e0d6', marginTop: 10, background: '#faf7f0', borderRadius: 8, padding: 10 }}>
+            <div style={{ fontWeight: 800, marginBottom: 6, fontSize: 13 }}>Box Calculator</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+              {Object.keys(ROOM_TYPES).map((r) => <button key={r} type="button" style={chip(roomType === r)} onClick={() => pickRoom(r)}>{r}</button>)}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+              <div style={{ fontSize: 12, fontWeight: 700 }}>
+                <div>Length (ft)</div>
+                <input type="number" min="0" value={lenFt} onChange={(e) => setLenFt(num(e.target.value))} style={{ width: 76, padding: 6, borderRadius: 6, border: '1px solid #cfc8b8' }} />
+              </div>
+              <span style={{ fontWeight: 800, marginTop: 14 }}>×</span>
+              <div style={{ fontSize: 12, fontWeight: 700 }}>
+                <div>Width (ft)</div>
+                <input type="number" min="0" value={widFt} onChange={(e) => setWidFt(num(e.target.value))} style={{ width: 76, padding: 6, borderRadius: 6, border: '1px solid #cfc8b8' }} />
+              </div>
+              <div style={{ fontSize: 12, lineHeight: 1.5 }}>
+                <div>Area: <b>{calc.area.toFixed(1)} sq ft</b> (+{WASTAGE_PCT}% = <b>{calc.withWaste.toFixed(1)} sq ft</b>)</div>
+                <div>Required boxes ({calc.per} sq ft/box): <b>{calc.boxes}</b></div>
+              </div>
+              <button type="button" style={{ ...nb(calc.boxes <= 0), background: calc.boxes > 0 ? '#1f8f4a' : '#777', color: '#fff' }} disabled={calc.boxes <= 0} onClick={applyCalc}>Use {calc.boxes} boxes</button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {roomOpen && selected ? <RoomModal product={toRoomProduct(selected)} onClose={() => setRoomOpen(false)} /> : null}
     </div>
   );
 }
