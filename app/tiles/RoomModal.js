@@ -1,7 +1,9 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { GOLD, faceUrl } from './lib';
-import Room3D from './Room3D';
+
+const Room3D = dynamic(() => import('./Room3D'), { ssr: false });
 
 const loadImg = (src) => new Promise((res, rej) => {
   const i = new Image();
@@ -12,7 +14,7 @@ const loadImg = (src) => new Promise((res, rej) => {
 });
 
 function sq2quad(q) {
-  const [p0, p1, p2, p3] = q;
+  const p0 = q.at(0), p1 = q.at(1), p2 = q.at(2), p3 = q.at(3);
   const dx1 = p1.x - p2.x, dx2 = p3.x - p2.x, dx3 = p0.x - p1.x + p2.x - p3.x;
   const dy1 = p1.y - p2.y, dy2 = p3.y - p2.y, dy3 = p0.y - p1.y + p2.y - p3.y;
   const den = dx1 * dy2 - dy1 * dx2;
@@ -29,8 +31,8 @@ function sq2quad(q) {
 }
 
 function tri(ctx, img, s, d) {
-  const [s0, s1, s2] = s;
-  const [d0, d1, d2] = d;
+  const s0 = s.at(0), s1 = s.at(1), s2 = s.at(2);
+  const d0 = d.at(0), d1 = d.at(1), d2 = d.at(2);
   const cx = (d0.x + d1.x + d2.x) / 3;
   const cy = (d0.y + d1.y + d2.y) / 3;
   const ex = (p) => ({ x: cx + (p.x - cx) * 1.03, y: cy + (p.y - cy) * 1.03 });
@@ -91,12 +93,12 @@ export default function RoomModal({ product, onClose }) {
     setBg(img);
     const W = img.width;
     const H = img.height;
-    setQuad([
+    setQuad(new Array(
       { x: W * 0.22, y: H * 0.58 },
       { x: W * 0.78, y: H * 0.58 },
       { x: W * 0.97, y: H * 0.95 },
       { x: W * 0.03, y: H * 0.95 }
-    ]);
+    ));
   };
 
   useEffect(() => {
@@ -116,8 +118,8 @@ export default function RoomModal({ product, onClose }) {
         const u0 = i / N, u1 = (i + 1) / N, v0 = j / N, v1 = (j + 1) / N;
         const d00 = f(u0, v0), d10 = f(u1, v0), d11 = f(u1, v1), d01 = f(u0, v1);
         const s00 = { x: u0 * S, y: v0 * S }, s10 = { x: u1 * S, y: v0 * S }, s11 = { x: u1 * S, y: v1 * S }, s01 = { x: u0 * S, y: v1 * S };
-        tri(ctx, pat, [s00, s10, s11], [d00, d10, d11]);
-        tri(ctx, pat, [s00, s11, s01], [d00, d11, d01]);
+        tri(ctx, pat, new Array(s00, s10, s11), new Array(d00, d10, d11));
+        tri(ctx, pat, new Array(s00, s11, s01), new Array(d00, d11, d01));
       }
     }
     const r = Math.max(10, c.width / 45);
