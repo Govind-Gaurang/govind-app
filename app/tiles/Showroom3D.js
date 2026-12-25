@@ -4,13 +4,17 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { supabase } from '../../lib/supabase';
 import * as LIB from './lib';
-import { DEMO_RACKS, safeArr, flattenPanels, racksFromSupabase, usageFor } from './demoPanels';
 import { buildShell, buildDecorGroups } from './showroomScene';
-import { buildRackFrame, populateRackPanels, createSelectionRing, updateSelectionRing } from './showroomRacks';
+import { buildRackFrame, populateRackPanels, createSelectionRing, updateSelectionRing, updatePopOut } from './showroomRacks';
 import RoomModal from './RoomModal';
+import {
+  DEMO_RACKS, SIZE_FILTERS, ROOM_TYPES, DEFAULT_SQFT_PER_BOX, WASTAGE_PCT,
+  safeArr, flattenPanels, racksFromSupabase, calcBoxes, bestFor,
+  sizeLabelOf, sizeKeyOf, SIZE_INFO, itemTitle, toRoomProduct,
+} from './demoPanels';
 
 const GREET = {
-  en: { text: 'Welcome to the Morbi Ceramic showroom. Tap any tile on the panel to pull it out, check room view, or calculate boxes.', lang: 'en-IN' },
+  en: { text: 'Welcome to the Morbi Ceramic showroom. Tap any tile to pull it out, fit in your room, or calculate boxes.', lang: 'en-IN' },
   gu: { text: 'નમસ્તે! મોરબી સિરામિક શોરૂમમાં આપનું સ્વાગત છે. કોઈ પણ ટાઇલ પર ટચ કરીને બહાર ઉતારો, રૂમમાં જુઓ અને બોક્સ ગણો.', lang: 'gu-IN' },
   hi: { text: 'नमस्ते! मोरबी सिरेमिक शोरूम में आपका स्वागत है। किसी भी टाइल को छूकर बाहर निकालें, रूम में देखें और बॉक्स गिनें।', lang: 'hi-IN' },
 };
@@ -24,25 +28,36 @@ const LIGHTS = {
 const normLang = (l) => (/gu|ગુ/i.test(String(l)) ? 'gu' : /hi|हि/i.test(String(l)) ? 'hi' : 'en');
 const fmt = (n, cur) => (n == null || !isFinite(n) ? '-' : cur === 'USD' ? '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 }));
 
+function buildOrderUrl(factoryName, item, qty, info, isExport, extra) {
+  const ex = extra || {};
+  const lines = new Array(
+    `Order from ${factoryName}: ${itemTitle(item)} (${item.design_code || '-'})`,
+    `Size: ${sizeLabelOf(sizeKeyOf(item.size))} | Finish: ${item.finish || '-'}`,
+    `Boxes: ${qty}` + (ex.area ? ` | Room: ${ex.roomType}, ${Math.round(ex.area)} sq ft` : ''),
+    info && info.total ? `Total: ${fmt(info.total, info.cur)}${isExport ? ' (Export USD)' : ' (incl. 18% GST)'}` : 'Price on request'
+  );
+  const text = lines.join('\n');
+  if (typeof LIB.orderLink === 'function') return LIB.orderLink(text);
+  return `https://wa.me{encodeURIComponent(text)}`;
+}
 export default function Showroom3D({ factory, racks: propRacks, lang = 'en', country = 'IN', onClose }) {
   const isExport = !/in/i.test(String(country));
   const mountRef = useRef(null);
   const api = useRef({});
   const [racks, setRacks] = useState(Array.isArray(propRacks) && propRacks.length ? propRacks : DEMO_RACKS);
-  const [filter, setFilter] = useState('600x1200 mm (2x4 ft)');
+  const [filter, setFilter] = useState('2x4 ft');
   const [lightMode, setLightMode] = useState('daylight');
   const [panelIdx, setPanelIdx] = useState(0);
   const [selKey, setSelKey] = useState('');
-  const [pulledOut, setPulledOut] = useState(false);
+  const [popOn, setPopOn] = useState(true);
   const [qty, setQty] = useState(10);
   const [sub, setSub] = useState('');
   const [gLang, setGLang] = useState(normLang(lang));
-  const [countdown, setCountdown] = useState(0);
-  const [showCalc, setShowCalc] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
   const [roomType, setRoomType] = useState('Living Hall');
-  const [roomL, setRoomL] = useState(12);
-  const [roomW, setRoomW] = useState(14);
-  const [tryRoomProd, setTryRoomProd] = useState(null);
+  const [lenFt, setLenFt] = useState(ROOM_TYPES['Living Hall'].len);
+  const [widFt, setWidFt] = useState(ROOM_TYPES['Living Hall'].wid);
+  const [roomOpen, setRoomOpen] = useState(false);
 
   const factoryName = factory?.name || factory?.business_name || 'Govind Morbi Showroom';
 
@@ -53,24 +68,9 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       .eq('factory_id', factory.id)
       .then(({ data }) => {
         const mapped = racksFromSupabase(data);
-        if (mapped.length) {
-          const extra = DEMO_RACKS.filter((d) => !mapped.some((m) => m.size_key === d.size_key));
-          setRacks(mapped.concat(extra));
-        }
+        if (mapped.length) setRacks(mapped);
       });
   }, [factory?.id]);
-
-  useEffect(() => {
-    if (countdown <= 0) return;
-    const t = setInterval(() => setCountdown((c) => Math.max(0, c - 1)), 1000);
-    return () => clearInterval(t);
-  }, [countdown]);
-
-  const availableSizes = useMemo(() => {
-    const list = Array.from(new Set(safeArr(racks).map((r) => r.size_key).filter(Boolean)));
-    list.push('All Sizes');
-    return list;
-  }, [racks]);
 
   const flat = useMemo(() => flattenPanels(racks, filter), [racks, filter]);
   const safeIdx = Math.min(panelIdx, Math.max(0, flat.length - 1));
@@ -79,11 +79,12 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
   const selected = items.find((i) => i.key === selKey) || items.at(0) || null;
 
   const activeRef = useRef(0); activeRef.current = safeIdx;
-  const pullRef = useRef(false); pullRef.current = pulledOut;
+  const popRef = useRef(''); popRef.current = popOn && selKey ? selKey : '';
   const gLangRef = useRef(gLang); gLangRef.current = gLang;
   const keysRef = useRef({});
-  useEffect(() => { setPanelIdx(0); setSelKey(''); setPulledOut(false); }, [filter]);
-  useEffect(() => { setPulledOut(false); }, [safeIdx]);
+  useEffect(() => { setPanelIdx(0); setSelKey(''); }, [filter]);
+  useEffect(() => { setSelKey(''); }, [safeIdx]);
+
   useEffect(() => {
     const el = mountRef.current;
     if (!el) return undefined;
@@ -160,7 +161,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(mouse, cam);
       const hit = ray.intersectObjects(tileMeshes.filter((t) => t.userData.panelIdx === activeRef.current), false).at(0);
-      if (hit && hit.object.userData.item) setSelKey(hit.object.userData.item.key);
+      if (hit && hit.object.userData.item) { setSelKey(hit.object.userData.item.key); setPopOn(true); }
     };
     ren.domElement.addEventListener('pointerdown', pd);
     window.addEventListener('pointermove', pm);
@@ -195,16 +196,16 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       chair.position.z = -1.0 - 0.3 * standT;
 
       const a = activeRef.current;
-      const pullZ = pullRef.current ? 2.55 : 1.15;
       for (let k = 0; k < panelObjs.length; k++) {
         const po = panelObjs.at(k);
         if (!po) continue;
         const d = po.idx - a;
         const tx = d === 0 ? 0 : d * 0.12 + (d > 0 ? 1.05 : -1.05);
-        const tz = d === 0 ? pullZ : -0.1;
+        const tz = d === 0 ? 1.15 : -0.1;
         po.group.position.x += (tx - po.group.position.x) * Math.min(1, dt * 7);
         po.group.position.z += (tz - po.group.position.z) * Math.min(1, dt * 7);
       }
+      updatePopOut(tileMeshes, popRef.current, a, dt);
       ren.render(scene, cam);
     };
     raf = requestAnimationFrame(loop);
@@ -218,32 +219,42 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       el.innerHTML = '';
     };
   }, new Array());
-
   useEffect(() => { api.current.buildDecor?.(racks); }, new Array(racks));
   useEffect(() => { api.current.buildRack?.(flat); }, new Array(flat));
   useEffect(() => { api.current.applyLight?.(lightMode); }, new Array(lightMode));
   useEffect(() => { if (selected) api.current.select?.(selected.key); }, new Array(selected && selected.key, safeIdx, flat));
+
   const unit = selected ? Number(isExport ? selected.price_usd : selected.price_inr) : null;
   const subTotal = unit ? unit * qty : null;
-  const total = subTotal ? (isExport ? subTotal : Math.round(subTotal * 1.18)) : null;
+  const gst = subTotal && !isExport ? Math.round(subTotal * 0.18 * 100) / 100 : 0;
+  const total = subTotal ? subTotal + gst : null;
   const cur = isExport ? 'USD' : 'INR';
+  const info = { unit, sub: subTotal, gst, total, cur };
+
+  const sizeKey = sizeKeyOf(selected && selected.size);
+  const sizeInfo = SIZE_INFO[sizeKey] || null;
+  const sqftPerBox = Number(selected && selected.sqft_per_box) > 0 ? Number(selected.sqft_per_box) : DEFAULT_SQFT_PER_BOX;
+  const calc = calcBoxes({ lengthFt: lenFt, widthFt: widFt, sqftPerBox, wastagePct: WASTAGE_PCT });
+
+  const pullOut = () => {
+    if (!selected) return;
+    if (!selKey) { setSelKey(selected.key); setPopOn(true); return; }
+    setPopOn((v) => !v);
+  };
+  const applyCalc = () => { if (calc.boxes > 0) setQty(Math.min(9999, calc.boxes)); };
+  const pickRoom = (name) => { setRoomType(name); const r = ROOM_TYPES[name]; if (r) { setLenFt(r.len); setWidFt(r.wid); } };
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : 0; };
   const order = () => {
     if (!selected) return;
-    setCountdown(900);
-    const txt = `Order from ${factoryName}: ${selected.name || selected.design_code} (${selected.design_code}) | ${selected.size} | ${selected.finish} | ${qty} boxes | Total ${fmt(total, cur)}`;
-    window.open(typeof LIB.orderLink === 'function' ? LIB.orderLink(txt) : `https://wa.me{encodeURIComponent(txt)}`, '_blank', 'noopener');
+    window.open(buildOrderUrl(factoryName, selected, qty, info, isExport, { roomType, area: calc.area }), '_blank', 'noopener');
   };
-
-  const areaSqft = Math.max(1, Number(roomL) || 0) * Math.max(1, Number(roomW) || 0);
-  const perBox = Number(selected?.sqft_per_box) || 15.5;
-  const calcBoxes = Math.ceil((areaSqft * 1.1) / perBox);
 
   const chip = (on) => ({ padding: '6px 11px', borderRadius: 20, border: '1px solid #d4a84b', background: on ? '#d4a84b' : '#262117', color: on ? '#111' : '#eee', cursor: 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' });
   const nb = (dis) => ({ padding: '8px 12px', borderRadius: 10, border: 0, background: dis ? '#555' : '#d4a84b', color: dis ? '#ccc' : '#111', fontWeight: 800, cursor: dis ? 'default' : 'pointer', opacity: dis ? 0.6 : 1, fontSize: 12 });
   const hold = (k, v) => () => { keysRef.current[k] = v; };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: '#14110c', display: 'flex', flexDirection: 'column', color: '#fff', fontFamily: 'system-ui, sans-serif' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: '#14110c', display: 'flex', flexDirection: 'column', color: '#fff', fontFamily: 'system-ui, sans-serif', overflowY: 'auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', background: '#14110c' }}>
         {onClose && <button type="button" onClick={onClose} style={{ border: 'none', background: 'none', color: LIB.GOLD, fontSize: 22, cursor: 'pointer', fontWeight: 900 }}>←</button>}
         <b style={{ flex: 1, color: LIB.GOLD, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{factoryName}</b>
@@ -256,25 +267,27 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       </div>
 
       <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '6px 10px', background: '#1c1810' }}>
-        {availableSizes.map((s) => <button key={s} type="button" style={chip(filter === s)} onClick={() => setFilter(s)}>{s}</button>)}
+        {SIZE_FILTERS.map((s) => <button key={s} type="button" style={chip(filter === s)} onClick={() => setFilter(s)}>{sizeLabelOf(s)}</button>)}
       </div>
 
       <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '4px 10px 6px', background: '#1c1810' }}>
         {Object.keys(LIGHTS).map((k) => <button key={k} type="button" style={chip(lightMode === k)} onClick={() => setLightMode(k)}>{LIGHTS[k].label}</button>)}
       </div>
 
-      {countdown > 0 && (
-        <div style={{ background: '#14532d', color: '#fff', padding: '6px 12px', fontSize: 12, fontWeight: 800, display: 'flex', justifyContent: 'space-between' }}>
-          <span>Factory Dispatch Lock: {String(Math.floor(countdown / 60)).padStart(2, '0')}:{String(countdown % 60).padStart(2, '0')}</span>
-          <button type="button" onClick={() => setCountdown(0)} style={{ background: 'none', border: 'none', color: '#bbf7d0', fontWeight: 800 }}>✕</button>
-        </div>
-      )}
-      <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
+      <div style={{ position: 'relative', flex: 1, minHeight: 300 }}>
         <div ref={mountRef} style={{ width: '100%', height: '100%', background: '#222', touchAction: 'none' }} />
+        {flat.length === 0 && (
+          <div style={{ position: 'absolute', top: '45%', left: '50%', transform: 'translateX(-50%)', background: 'rgba(0,0,0,.78)', color: '#fff', padding: '10px 16px', borderRadius: 10, fontSize: 13, textAlign: 'center' }}>
+            This showroom has no tiles in this size yet. Choose another size tab.
+          </div>
+        )}
+        {sizeInfo && sizeInfo.note ? (
+          <div style={{ position: 'absolute', top: 8, left: 8, background: '#8a5a12', color: '#fff', padding: '6px 10px', borderRadius: 8, fontSize: 11.5, fontWeight: 700 }}>{sizeInfo.note}</div>
+        ) : null}
         {activePanel && (
           <div style={{ position: 'absolute', top: 8, right: 8, background: 'rgba(0,0,0,.76)', padding: '5px 10px', borderRadius: 8, fontSize: 11.5, textAlign: 'right' }}>
-            <div style={{ fontWeight: 700, color: LIB.GOLD }}>{activePanel.size_key} • Panel {safeIdx + 1}/{flat.length}</div>
-            <div>{activePanel.is_slab ? 'Full Single Slab Display' : 'Tap any tile to select'}</div>
+            <div style={{ fontWeight: 700, color: LIB.GOLD }}>{sizeLabelOf(activePanel.size_key)} • Panel {safeIdx + 1}/{flat.length}</div>
+            <div>Tap any tile to pull out &amp; inspect</div>
           </div>
         )}
         {sub && <div style={{ position: 'absolute', top: 54, left: '50%', transform: 'translateX(-50%)', background: 'rgba(0,0,0,.84)', padding: '8px 14px', borderRadius: 12, maxWidth: '88%', textAlign: 'center', fontSize: 12.5 }}>{sub}</div>}
@@ -286,54 +299,74 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
           <button type="button" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('d', true)} onPointerUp={hold('d', false)}>D</button>
         </div>
 
-        <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'flex', gap: 5, background: 'rgba(0,0,0,.7)', padding: '6px 8px', borderRadius: 12 }}>
-          <button type="button" style={nb(false)} onClick={() => setPulledOut((p) => !p)}>{pulledOut ? 'Push Back' : 'Pull Out Tile'}</button>
-          <button type="button" style={nb(safeIdx <= 0)} disabled={safeIdx <= 0} onClick={() => setPanelIdx((i) => Math.max(0, i - 1))}>←</button>
-          <button type="button" style={nb(safeIdx >= flat.length - 1)} disabled={safeIdx >= flat.length - 1} onClick={() => setPanelIdx((i) => Math.min(flat.length - 1, i + 1))}>→</button>
+        <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'flex', gap: 6, background: 'rgba(0,0,0,.7)', padding: '6px 8px', borderRadius: 12 }}>
+          <button type="button" style={nb(safeIdx <= 0)} disabled={safeIdx <= 0} onClick={() => setPanelIdx((i) => Math.max(0, i - 1))}>← Prev</button>
+          <button type="button" style={nb(safeIdx >= flat.length - 1)} disabled={safeIdx >= flat.length - 1} onClick={() => setPanelIdx((i) => Math.min(flat.length - 1, i + 1))}>Next →</button>
         </div>
       </div>
-
-      {showCalc && selected && (
-        <div style={{ background: '#1c1810', color: '#fff', padding: '10px 12px', borderTop: `1px solid ${LIB.GOLD}` }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <b style={{ color: LIB.GOLD, fontSize: 13 }}>Room &amp; Box Calculator ({selected.name || selected.design_code})</b>
-            <button type="button" onClick={() => setShowCalc(false)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: 16, fontWeight: 800 }}>✕</button>
+      <div style={{ background: '#fff', color: '#14110c', padding: 10 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 8 }}>
+          <div style={{ flex: '1 1 200px' }}>
+            <div style={{ fontSize: 10.5, color: '#6b6354', fontWeight: 700 }}>SELECTED TILE</div>
+            <div style={{ fontSize: 15, fontWeight: 800 }}>{selected ? itemTitle(selected) : 'Tap a tile to inspect it'}</div>
+            {selected && (
+              <div style={{ fontSize: 11.5, color: '#3d3526', lineHeight: 1.45 }}>
+                <div>Code: <b>{selected.design_code || '-'}</b> | Finish: <b>{selected.finish || '-'}</b></div>
+                <div>Size: <b>{sizeLabelOf(sizeKey)}</b></div>
+                <div>Best for: <b style={{ color: '#0b6b4f' }}>{bestFor(selected, sizeKey)}</b></div>
+              </div>
+            )}
           </div>
-          <div style={{ display: 'flex', gap: 6, overflowX: 'auto', marginBottom: 8 }}>
-            {new Array('Living Hall', 'Kitchen', 'Bathroom', 'Bedroom', 'Parking').map((rm) => (
-              <button key={rm} type="button" onClick={() => setRoomType(rm)} style={chip(roomType === rm)}>{rm}</button>
-            ))}
-          </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <label style={{ fontSize: 12 }}>Length (ft): <input type="number" value={roomL} onChange={(e) => setRoomL(e.target.value)} style={{ width: 52, padding: 4, borderRadius: 6, border: 0 }} /></label>
-            <label style={{ fontSize: 12 }}>Width (ft): <input type="number" value={roomW} onChange={(e) => setRoomW(e.target.value)} style={{ width: 52, padding: 4, borderRadius: 6, border: 0 }} /></label>
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#bbf7d0' }}>{roomType}: {areaSqft} sq.ft = {calcBoxes} Boxes (+10% wastage)</span>
-            <button type="button" style={nb(false)} onClick={() => { setQty(calcBoxes); setShowCalc(false); }}>Apply {calcBoxes} Boxes</button>
-            <button type="button" style={{ ...nb(false), background: '#2563eb', color: '#fff' }} onClick={() => setTryRoomProd({ name: selected.name || selected.design_code, finish: selected.finish, size_label: selected.size, tile_media: selected.texture_url ? new Array({ url: selected.texture_url }) : new Array() })}>Try in {roomType}</button>
-          </div>
-        </div>
-      )}
-
-      <div style={{ padding: '8px 10px', background: '#fff', color: '#14110c' }}>
-        {selected && (
-          <div style={{ marginBottom: 6 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 900 }}>{selected.name || selected.design_code} ({selected.design_code}) • {selected.role}</div>
-            <div style={{ fontSize: 11.5, color: '#0b6b4f', fontWeight: 700 }}>Best For: {selected.usage || usageFor(selected.size, selected.role)}</div>
-            <div style={{ fontSize: 11.5, color: '#555' }}>{selected.size} • {selected.finish} {total ? `• Total: ${fmt(total, cur)}` : ''}</div>
-          </div>
-        )}
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <button type="button" style={{ ...nb(false), background: '#14110c', color: LIB.GOLD }} onClick={() => setShowCalc((s) => !s)}>Room &amp; Box Calc</button>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginLeft: 'auto' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <button type="button" style={nb(qty <= 1)} onClick={() => setQty((q) => Math.max(1, q - 1))}>-</button>
-            <span style={{ fontWeight: 800, fontSize: 12.5 }}>{qty} Box</span>
+            <span style={{ minWidth: 74, textAlign: 'center', fontWeight: 800, fontSize: 13 }}>{qty} Boxes</span>
             <button type="button" style={nb(false)} onClick={() => setQty((q) => Math.min(9999, q + 1))}>+</button>
           </div>
-          <button type="button" style={{ ...nb(!selected), background: selected ? '#1f8f4a' : '#777', color: '#fff', padding: '9px 14px' }} disabled={!selected} onClick={order}>Order</button>
+          <div style={{ flex: '1 1 180px', fontSize: 12 }}>
+            {info && info.unit ? (
+              <div>
+                <div>{fmt(info.unit, info.cur)}/box × {qty} = <b>{fmt(info.sub, info.cur)}</b></div>
+                {!isExport ? <div style={{ color: '#6b6354' }}>GST 18%: {fmt(info.gst, info.cur)} | Total: <b>{fmt(info.total, info.cur)}</b></div> : <div style={{ color: '#6b6354' }}>Export USD</div>}
+                <div style={{ color: '#6b6354' }}>Coverage: {(sqftPerBox * qty).toFixed(1)} sq ft</div>
+              </div>
+            ) : <div style={{ color: '#6b6354' }}>Price on request</div>}
+          </div>
         </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <button type="button" style={nb(!selected)} disabled={!selected} onClick={pullOut}>{popOn && selKey ? 'Push Back Tile' : 'Pull Out Tile'}</button>
+          <button type="button" style={{ ...nb(!selected), background: selected ? '#1a56db' : '#777', color: '#fff' }} disabled={!selected} onClick={() => setRoomOpen(true)}>Fit in Room / Wall</button>
+          <button type="button" style={{ ...nb(false), background: calcOpen ? '#444' : '#6b4e1d', color: '#fff' }} onClick={() => setCalcOpen((v) => !v)}>{calcOpen ? 'Close Box Calculator' : 'Box Calculator'}</button>
+          <button type="button" style={{ ...nb(!selected), background: selected ? '#1f8f4a' : '#777', color: '#fff', padding: '8px 16px' }} disabled={!selected} onClick={order}>Order on WhatsApp</button>
+        </div>
+
+        {calcOpen && (
+          <div style={{ borderTop: '1px solid #e5e0d6', marginTop: 10, background: '#faf7f0', borderRadius: 8, padding: 10 }}>
+            <div style={{ fontWeight: 800, marginBottom: 6, fontSize: 13 }}>Box Calculator</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+              {Object.keys(ROOM_TYPES).map((r) => <button key={r} type="button" style={chip(roomType === r)} onClick={() => pickRoom(r)}>{r}</button>)}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+              <div style={{ fontSize: 12, fontWeight: 700 }}>
+                <div>Length (ft)</div>
+                <input type="number" min="0" value={lenFt} onChange={(e) => setLenFt(num(e.target.value))} style={{ width: 76, padding: 6, borderRadius: 6, border: '1px solid #cfc8b8' }} />
+              </div>
+              <span style={{ fontWeight: 800, marginTop: 14 }}>×</span>
+              <div style={{ fontSize: 12, fontWeight: 700 }}>
+                <div>Width (ft)</div>
+                <input type="number" min="0" value={widFt} onChange={(e) => setWidFt(num(e.target.value))} style={{ width: 76, padding: 6, borderRadius: 6, border: '1px solid #cfc8b8' }} />
+              </div>
+              <div style={{ fontSize: 12, lineHeight: 1.5 }}>
+                <div>Area: <b>{calc.area.toFixed(1)} sq ft</b> (+{WASTAGE_PCT}% = <b>{calc.withWaste.toFixed(1)} sq ft</b>)</div>
+                <div>Required boxes ({calc.per} sq ft/box): <b>{calc.boxes}</b></div>
+              </div>
+              <button type="button" style={{ ...nb(calc.boxes <= 0), background: calc.boxes > 0 ? '#1f8f4a' : '#777', color: '#fff' }} disabled={calc.boxes <= 0} onClick={applyCalc}>Use {calc.boxes} boxes</button>
+            </div>
+          </div>
+        )}
       </div>
 
-      {tryRoomProd && <RoomModal product={tryRoomProd} onClose={() => setTryRoomProd(null)} />}
+      {roomOpen && selected ? <RoomModal product={toRoomProduct(selected)} onClose={() => setRoomOpen(false)} /> : null}
     </div>
   );
 }
