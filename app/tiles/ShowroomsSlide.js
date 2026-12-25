@@ -2,10 +2,18 @@
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { supabase } from '../../lib/supabase';
-import { CLUSTERS, CLUSTER_LABELS, GOLD, T } from './lib';
+import { GOLD, T } from './lib';
 
 const Showroom3D = dynamic(() => import('./Showroom3D'), { ssr: false });
 const PAGE = 30;
+const CLUSTERS = new Array('NH_8A', 'JETPAR_ROAD', 'LAKHDHIRPUR_ROAD', 'RAFALESHWAR', 'THANGADH');
+const CLUSTER_LABELS = {
+  NH_8A: '8A National Highway',
+  JETPAR_ROAD: 'Jetpar Road',
+  LAKHDHIRPUR_ROAD: 'Lakhdhirpur Road',
+  RAFALESHWAR: 'Rafaleshwar',
+  THANGADH: 'Thangadh'
+};
 
 export default function ShowroomsSlide({ lang, country }) {
   const t = T[lang] || T.en;
