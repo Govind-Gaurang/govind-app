@@ -12,6 +12,14 @@ const S = {
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(160px,1fr))', gap: 10, marginTop: 14 },
 };
 
+const GRIDS = {
+  auto: null,
+  one:,
+  two:,
+  four:,
+  six:,
+};
+
 export default function PdfImporter({ factoryId }) {
   const [file, setFile] = useState(null);
   const [def, setDef] = useState({ size: SIZES[3], body: BODIES[1], finish: FINISHES[0], inr: '680', usd: '8.5', layout: 'auto' });
@@ -26,7 +34,7 @@ export default function PdfImporter({ factoryId }) {
     setBusy(true);
     setTiles([]);
     abort.current = new AbortController();
-    const grid = { auto: null, '1':, '2':, '4':, '6': [3, 2] }[def.layout];
+    const grid = GRIDS[def.layout] || null;
     try {
       const res = await extractCatalog(file, {
         grid,
@@ -146,10 +154,10 @@ export default function PdfImporter({ factoryId }) {
           <label style={S.lb}>Tiles per page</label>
           <select style={S.in} value={def.layout} onChange={(e) => set('layout', e.target.value)}>
             <option value="auto">Auto-detect</option>
-            <option value="1">1 per page</option>
-            <option value="2">2 (side by side)</option>
-            <option value="4">4 (2x2)</option>
-            <option value="6">6 (3x2)</option>
+            <option value="one">1 per page</option>
+            <option value="two">2 (side by side)</option>
+            <option value="four">4 (2x2)</option>
+            <option value="six">6 (3x2)</option>
           </select>
         </div>
         <div><label style={S.lb}>Price / Box (INR ₹)</label><input style={S.in} type="number" value={def.inr} onChange={(e) => set('inr', e.target.value)} /></div>
