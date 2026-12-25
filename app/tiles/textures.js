@@ -1,4 +1,8 @@
-import * as THREE from 'three';
+let _THREE = null;
+async function getThree() {
+  if (!_THREE) _THREE = await import('three');
+  return _THREE;
+}
 
 function rng(seed) {
   let s = seed >>> 0 || 1;
@@ -12,7 +16,8 @@ function mk(w = 1024, h = 1024) {
   return new Array(c, c.getContext('2d'));
 }
 
-function finish(c, aniso = 8) {
+async function finish(c, aniso = 8) {
+  const THREE = await getThree();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = aniso;
@@ -52,7 +57,7 @@ const MARBLE_BASE = {
   beige: new Array('#e9dcc6', '#cdb99a')
 };
 
-export function marble(seed = 1, tone = 'light') {
+export async function marble(seed = 1, tone = 'light') {
   const r = rng(seed);
   const pair = mk();
   const c = pair.at(0);
@@ -83,7 +88,7 @@ const CORNERS = new Array(
   new Array(1024, 1024)
 );
 
-export function goldCarving(seed = 2) {
+export async function goldCarving(seed = 2) {
   const r = rng(seed);
   const pair = mk();
   const c = pair.at(0);
@@ -129,164 +134,168 @@ export function goldCarving(seed = 2) {
   x.globalAlpha = 1;
   return finish(c);
 }
-const T = (kind, code, finish, size, role, priceInr = 680) => ({
-  kind,
-  design_code: code,
-  finish,
-  size,
-  role,
-  tile_products: {
-    name: `${code} ${finish}`,
-    design_code: code,
-    finish,
-    tile_skus: new Array({ price_inr: priceInr, price_usd: Number((priceInr / 84.5).toFixed(2)) })
-  }
-});
-
-export const DEMO_RACKS = new Array(
-  {
-    id: 'r1',
-    size_key: '2x4 ft',
-    panels: new Array(
-      {
-        id: 'p1',
-        panel_no: 1,
-        label: '2x4 ft Carving Concept',
-        items: new Array(
-          T('marble-light', 'D-101', 'High-Glossy', '2x4 ft', 'LIGHT', 680),
-          T('gold', 'D-102', 'Carving', '2x4 ft', 'HIGHLIGHTER', 760),
-          T('marble-dark', 'D-103', 'High-Glossy', '2x4 ft', 'DARK', 710),
-          T('marble-beige', 'D-104', 'Polished', '2x4 ft', 'FLOOR', 620)
-        )
-      },
-      {
-        id: 'p2',
-        panel_no: 2,
-        label: '2x4 ft Emerald Concept',
-        items: new Array(
-          T('marble-green', 'D-105', 'High-Glossy', '2x4 ft', 'LIGHT', 720),
-          T('gold', 'D-106', 'Carving', '2x4 ft', 'HIGHLIGHTER', 790),
-          T('marble-dark', 'D-107', 'Polished', '2x4 ft', 'DARK', 700),
-          T('stone', 'D-108', 'Matt', '2x4 ft', 'FLOOR', 610)
-        )
-      }
-    )
-  },
-  {
-    id: 'r2',
-    size_key: '2x2 ft',
-    panels: new Array(
-      {
-        id: 'p3',
-        panel_no: 1,
-        label: '2x2 ft Double Charge',
-        items: new Array(
-          T('marble-light', 'S-201', 'Polished', '2x2 ft', 'LIGHT', 540),
-          T('moroccan', 'S-202', 'Matt', '2x2 ft', 'HIGHLIGHTER', 610),
-          T('stone', 'S-203', 'Rustic', '2x2 ft', 'DARK', 580),
-          T('marble-beige', 'S-204', 'Crystal Polished', '2x2 ft', 'FLOOR', 590)
-        )
-      }
-    )
-  },
-  {
-    id: 'r3',
-    size_key: '12x18 in',
-    panels: new Array(
-      {
-        id: 'p4',
-        panel_no: 1,
-        label: '12x18 in Bathroom Concept',
-        items: new Array(
-          T('marble-light', 'W-301', 'Matt', '12x18 in', 'LIGHT', 340),
-          T('moroccan', 'W-302', 'Carving', '12x18 in', 'HIGHLIGHTER', 390),
-          T('stone', 'W-303', '3D Elevation', '12x18 in', 'DARK', 360),
-          T('wood', 'W-304', 'Matt', '12x18 in', 'FLOOR', 330)
-        )
-      }
-    )
-  },
-  {
-    id: 'r4',
-    size_key: '4x2 ft',
-    panels: new Array(
-      {
-        id: 'p5',
-        panel_no: 1,
-        label: '4x2 ft Wooden Plank Series',
-        items: new Array(
-          T('wood', 'WP-401', 'Matt', '4x2 ft', 'LIGHT', 740),
-          T('wood', 'WP-402', 'Matt', '4x2 ft', 'HIGHLIGHTER', 760),
-          T('wood', 'WP-403', 'Rustic', '4x2 ft', 'DARK', 780),
-          T('wood', 'WP-404', 'Rustic', '4x2 ft', 'FLOOR', 750)
-        )
-      }
-    )
-  },
-  {
-    id: 'r5',
-    size_key: '16x16 in',
-    panels: new Array(
-      {
-        id: 'p6',
-        panel_no: 1,
-        label: '16x16 in Heavy Parking',
-        items: new Array(
-          T('moroccan', 'P-501', 'Matt', '16x16 in', 'LIGHT', 460),
-          T('moroccan', 'P-502', 'Matt', '16x16 in', 'HIGHLIGHTER', 490),
-          T('stone', 'P-503', 'Rustic', '16x16 in', 'DARK', 510),
-          T('stone', 'P-504', 'Cleft', '16x16 in', 'FLOOR', 530)
-        )
-      }
-    )
-  },
-  {
-    id: 'r6',
-    size_key: '4x6 Slabs',
-    panels: new Array(
-      {
-        id: 'p7',
-        panel_no: 1,
-        label: '4x6 ft 15mm Full-Body Slabs',
-        items: new Array(
-          T('marble-light', 'SL-601', 'High-Glossy', '4x6 ft', 'LIGHT', 1450),
-          T('marble-green', 'SL-602', 'High-Glossy', '4x6 ft', 'HIGHLIGHTER', 1550),
-          T('marble-dark', 'SL-603', 'Polished', '4x6 ft', 'DARK', 1490),
-          T('marble-beige', 'SL-604', 'Polished', '4x6 ft', 'FLOOR', 1420)
-        )
-      }
-    )
-  }
+const WOOD_TONES = new Array(
+  new Array('#a9763f', '#8a5a2b'),
+  new Array('#c49a63', '#a47a45'),
+  new Array('#7b5230', '#5f3d22'),
+  new Array('#b88a55', '#96683a')
 );
 
-export const SIZE_FILTERS = new Array('All Sizes', '12x18 in', '2x2 ft', '2x4 ft', '4x2 ft', '16x16 in', '4x6 Slabs');
+export async function woodPlank(seed = 3, faces = 4) {
+  const r = rng(seed);
+  const pair = mk(1024, 1024);
+  const c = pair.at(0);
+  const x = pair.at(1);
+  const t = WOOD_TONES.at((seed % faces) % WOOD_TONES.length) || WOOD_TONES.at(0);
+  const g = x.createLinearGradient(0, 0, 0, 1024);
+  g.addColorStop(0, t.at(0));
+  g.addColorStop(1, t.at(1));
+  x.fillStyle = g;
+  x.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 260; i++) {
+    const y = r() * 1024;
+    x.beginPath();
+    x.moveTo(0, y);
+    for (let k = 0; k <= 1024; k += 32) x.lineTo(k, y + Math.sin(k * 0.01 + i) * (2 + r() * 3));
+    x.strokeStyle = r() > 0.5 ? 'rgba(40,20,5,.28)' : 'rgba(255,225,170,.18)';
+    x.lineWidth = 0.6 + r() * 1.6;
+    x.stroke();
+  }
+  for (let i = 0; i < 3; i++) {
+    const kx = r() * 900 + 60;
+    const ky = r() * 900 + 60;
+    for (let k = 1; k < 6; k++) {
+      x.beginPath();
+      x.ellipse(kx, ky, k * 9, k * 4, 0, 0, 7);
+      x.strokeStyle = 'rgba(40,20,5,.35)';
+      x.lineWidth = 1.2;
+      x.stroke();
+    }
+  }
+  return finish(c);
+}
 
-export function racksFromSupabase(rows = new Array()) {
-  return rows.map((r) => ({
-    id: r.id,
-    size_key: r.size_key || r.title || r.name || '2x4 ft',
-    panels: (r.tile_rack_panels || new Array())
-      .sort((a, b) => (a.panel_no ?? a.position ?? 0) - (b.panel_no ?? b.position ?? 0))
-      .map((p, idx) => ({
-        id: p.id,
-        panel_no: p.panel_no || idx + 1,
-        label: `${r.size_key || r.title || 'Morbi'} Concept`,
-        items: (p.tile_rack_panel_items || new Array())
-          .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
-          .map((i) => {
-            const pr = i.tile_products || {};
-            const media = pr.tile_media || new Array();
-            return {
-              id: i.id,
-              kind: 'stone',
-              role: i.role,
-              design_code: pr.design_code || pr.name,
-              finish: pr.finish || 'High-Glossy',
-              size: r.size_key || pr.size_code || '2x4 ft',
-              texture_url: media.at(0)?.url || media.at(0)?.image_url || '',
-              tile_products: pr
-            };
-          })
-      }))
-  }));
+const MOR_PAL = new Array(
+  new Array('#0f4c81', '#f2e9d8', '#c9a227'),
+  new Array('#7a1f2b', '#f2e9d8', '#2c6e6a'),
+  new Array('#1b6b6b', '#f7f1e3', '#d98c2b')
+);
+
+export async function moroccan(seed = 4) {
+  const pair = mk();
+  const c = pair.at(0);
+  const x = pair.at(1);
+  const p = MOR_PAL.at(seed % MOR_PAL.length);
+  x.fillStyle = p.at(1);
+  x.fillRect(0, 0, 1024, 1024);
+  const N = 4;
+  const s = 1024 / N;
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const cx = i * s + s / 2;
+      const cy = j * s + s / 2;
+      x.save();
+      x.translate(cx, cy);
+      x.fillStyle = p.at(0);
+      x.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        const rr = k % 2 ? s * 0.22 : s * 0.46;
+        x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      x.closePath();
+      x.fill();
+      x.fillStyle = p.at(1);
+      x.beginPath();
+      x.arc(0, 0, s * 0.14, 0, 7);
+      x.fill();
+      x.fillStyle = p.at(2);
+      x.beginPath();
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2 + Math.PI / 4;
+        x.lineTo(Math.cos(a) * s * 0.09, Math.sin(a) * s * 0.09);
+      }
+      x.fill();
+      x.strokeStyle = p.at(2);
+      x.lineWidth = 3;
+      x.strokeRect(-s / 2 + 6, -s / 2 + 6, s - 12, s - 12);
+      x.restore();
+    }
+  }
+  return finish(c);
+}
+
+const STONE_TONES = new Array('slate', 'sand', 'rust');
+
+export async function naturalStone(seed = 5, tone = 'slate') {
+  const r = rng(seed);
+  const pair = mk();
+  const c = pair.at(0);
+  const x = pair.at(1);
+  const b = { slate: '#585c60', sand: '#bfae8d', rust: '#8e5a3c' }[tone] || '#585c60';
+  x.fillStyle = b;
+  x.fillRect(0, 0, 1024, 1024);
+  const img = x.getImageData(0, 0, 1024, 1024);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const n = (r() - 0.5) * 46;
+    d[i] += n;
+    d[i + 1] += n;
+    d[i + 2] += n;
+  }
+  x.putImageData(img, 0, 0);
+  for (let i = 0; i < 70; i++) {
+    const w = 40 + r() * 140;
+    const h = 20 + r() * 80;
+    const px = r() * 1024;
+    const py = r() * 1024;
+    x.fillStyle = `rgba(${r() > 0.5 ? '255,255,255' : '0,0,0'},${0.04 + r() * 0.08})`;
+    x.beginPath();
+    x.ellipse(px, py, w, h, r() * 3, 0, 7);
+    x.fill();
+  }
+  veins(x, r, 18, 'rgba(0,0,0,.45)', 1.5, 1024, 1024);
+  return finish(c);
+}
+
+export async function proceduralTexture(kind = 'stone', seed = 1) {
+  if (kind.startsWith('marble')) return marble(seed, kind.split('-').at(1) || 'light');
+  if (kind === 'gold') return goldCarving(seed);
+  if (kind === 'wood') return woodPlank(seed);
+  if (kind === 'moroccan') return moroccan(seed);
+  return naturalStone(seed, STONE_TONES.at(seed % 3));
+}
+
+export async function loadTileTexture(item, seed) {
+  const THREE = await getThree();
+  if (!item.texture_url) return proceduralTexture(item.kind || 'stone', seed);
+  const loader = new THREE.TextureLoader();
+  loader.setCrossOrigin('anonymous');
+  return new Promise((res) => loader.load(
+    item.texture_url,
+    (t) => {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+      res(t);
+    },
+    undefined,
+    async () => res(await proceduralTexture(item.kind || 'stone', seed))
+  ));
+}
+
+export async function stickerTexture(text) {
+  const pair = mk(512, 96);
+  const c = pair.at(0);
+  const x = pair.at(1);
+  x.fillStyle = 'rgba(15,12,8,.92)';
+  x.fillRect(0, 0, 512, 96);
+  x.strokeStyle = '#d9b45a';
+  x.lineWidth = 4;
+  x.strokeRect(2, 2, 508, 92);
+  x.fillStyle = '#fff';
+  x.font = 'bold 26px Arial';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillText(String(text || '').toUpperCase(), 256, 50, 490);
+  return finish(c, 4);
 }
