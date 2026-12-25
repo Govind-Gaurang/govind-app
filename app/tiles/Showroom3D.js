@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { supabase } from '../../lib/supabase';
 import * as TX from './textures';
 import * as LIB from './lib';
-import { DEMO_RACKS, SIZE_FILTERS, SLAB_ITEMS, BATH_ITEMS, safeArr, aspectFor, kindFor, flattenPanels, racksFromSupabase } from './demoPanels';
+import { DEMO_RACKS, SLAB_ITEMS, BATH_ITEMS, safeArr, aspectFor, kindFor, flattenPanels, racksFromSupabase } from './demoPanels';
 
 const GREET = {
   en: { text: 'Welcome to the Morbi Ceramic showroom. Tap any tile on the panel to check price or order.', lang: 'en-IN' },
@@ -357,6 +357,129 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       if (disposed || !t) { if (t) t.dispose(); return; }
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 7); floor.material.map = t; floor.material.color.set('#fff'); floor.material.needsUpdate = true;
     })();
+    api.current.buildDecor = async (list) => {
+      const myId = ++decorBuild;
+      clearGroup(slabGroup); clearGroup(bathGroup);
+      const real = new Array();
+      safeArr(list).forEach((r) => { if (/slab|2x4/i.test(r.size_key)) safeArr(r.panels).forEach((p) => safeArr(p.items).forEach((i) => real.push(i))); });
+      const slabs = real.length >= 4 ? real.slice(0, 6).map((i, k) => ({ ...i, w: k < 3 ? 1.2 : 0.6, h: k < 3 ? 1.8 : 1.2 })) : SLAB_ITEMS;
+
+      const grassT = (() => {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d');
+        x.fillStyle = '#2f7a2f'; x.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 4000; i++) { x.strokeStyle = `hsl(${95 + Math.random() * 30},60%,${22 + Math.random() * 22}%)`; const a = Math.random() * 256, b = Math.random() * 256; x.beginPath(); x.moveTo(a, b); x.lineTo(a + (Math.random() - 0.5) * 4, b - 4 - Math.random() * 5); x.stroke(); }
+        const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 10); t.colorSpace = THREE.SRGBColorSpace; return t;
+      })();
+      box(2.4, 0.1, 16.5, mat('#fff', { map: grassT, roughness: 1 }), -10.6, 0.05, 0.5, slabGroup);
+      box(2.5, 0.12, 0.08, mat('#222'), -10.6, 0.06, -7.8, slabGroup); box(2.5, 0.12, 0.08, mat('#222'), -10.6, 0.06, 8.8, slabGroup);
+
+      for (let i = 0; i < slabs.length; i++) {
+        if (disposed || myId !== decorBuild) return;
+        const s = slabs.at(i), w = s.w || 1.2, h = s.h || 1.8;
+        const tex = await getTex(s, 200 + i); const st = await getSticker(s);
+        if (disposed || myId !== decorBuild) { if (tex) tex.dispose(); if (st) st.dispose(); return; }
+        const g = new THREE.Group(); g.position.set(-10.5, 0.1, -6.5 + i * 2.6); g.rotation.y = Math.PI / 4; slabGroup.add(g);
+        const edge = mat('#e9e6df', { roughness: 0.4 });
+        const face = tileMaterial(tex, s.finish);
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), new Array(edge, edge, edge, edge, face, edge));
+        slab.position.y = h / 2 + 0.03; slab.castShadow = true; g.add(slab);
+        box(w * 0.9, 0.05, 0.3, mat('#2a2a2a', { metalness: 0.6, roughness: 0.4 }), 0, 0.025, -0.05, g);
+        if (st) {
+          const sw = Math.min(0.5, w * 0.85), sh = sw * 96 / 512;
+          const sm = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: st, transparent: true }));
+          sm.position.set(w / 2 - sw / 2 - 0.03, 0.12 + sh / 2, 0.025); g.add(sm);
+        }
+      }
+
+      const pick = (role) => { const f = real.find((i) => i.role === role); return f ? { ...f } : { ...BATH_ITEMS[role], role }; };
+      const txArr = await Promise.all(new Array(getTex(pick('LIGHT'), 301), getTex(pick('HIGHLIGHTER'), 302), getTex(pick('DARK'), 303), getTex(pick('FLOOR'), 304), getTex({ kind: 'wood' }, 305)));
+      if (disposed || myId !== decorBuild) { for (let i = 0; i < txArr.length; i++) if (txArr.at(i)) txArr.at(i).dispose(); return; }
+      const rep = (t, a, b) => { if (!t) return t; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(a, b); return t; };
+      const tL = rep(txArr.at(0), 4, 2), tH = rep(txArr.at(1), 4, 1), tD = rep(txArr.at(2), 5, 3), tF = rep(txArr.at(3), 3, 3), tW = rep(txArr.at(4), 2, 1);
+      const tm = (t) => tileMaterial(t, 'High-Glossy');
+      const B = bathGroup; B.position.set(-9, 0, -12);
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), tm(tF)); fl.rotation.x = -Math.PI / 2; fl.position.y = 0.02; B.add(fl);
+      const backLow = new THREE.Mesh(new THREE.PlaneGeometry(6, 2.2), tm(tL)); backLow.position.set(0, 1.1, -2.95); B.add(backLow);
+      const backHi = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.0), tm(tH)); backHi.position.set(0, 2.7, -2.95); B.add(backHi);
+      const backTop = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.0), tm(tL)); backTop.position.set(0, 3.7, -2.95); B.add(backTop);
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.2), tm(tD)); side.rotation.y = Math.PI / 2; side.position.set(-2.95, 2.1, 0); B.add(side);
+      box(0.1, 3.4, 3, mat('#e9e3d4', { roughness: 0.3 }), 3, 1.7, -1.5, B);
+      box(3, 3.4, 0.1, mat('#e9e3d4', { roughness: 0.3 }), -1.5, 1.7, 3, B);
+      box(1.7, 0.78, 0.55, mat('#fff', { map: tW || null, roughness: 0.35 }), 0.3, 0.42, -2.65, B);
+      box(1.8, 0.05, 0.6, mat('#ffffff', { roughness: 0.05, metalness: 0.05 }), 0.3, 0.84, -2.65, B);
+      const basin = new THREE.Mesh(new THREE.SphereGeometry(0.28, 28, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat('#ffffff', { roughness: 0.04, side: THREE.DoubleSide }));
+      basin.position.set(0.3, 0.98, -2.62); basin.scale.y = 0.55; basin.rotation.x = Math.PI; B.add(basin);
+      const chrome = mat('#e6e6ea', { metalness: 1, roughness: 0.08 });
+      const fv = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.26, 14), chrome); fv.position.set(0.3, 1.0, -2.85); B.add(fv);
+      const fh = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.16, 12), chrome); fh.rotation.x = Math.PI / 2; fh.position.set(0.3, 1.13, -2.78); B.add(fh);
+      const mirror = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.0), mat('#e8f6ff', { metalness: 0.9, roughness: 0.03, emissive: '#cfe9ff', emissiveIntensity: 0.35 })); mirror.position.set(0.3, 1.95, -2.93); B.add(mirror);
+      const ledM = mat('#ffffff', { emissive: '#e6f4ff', emissiveIntensity: 2.2 });
+      box(1.4, 0.04, 0.03, ledM, 0.3, 2.47, -2.92, B); box(1.4, 0.04, 0.03, ledM, 0.3, 1.43, -2.92, B); box(0.04, 1.08, 0.03, ledM, -0.4, 1.95, -2.92, B); box(0.04, 1.08, 0.03, ledM, 1.0, 1.95, -2.92, B);
+      const bl = new THREE.PointLight('#dff0ff', 4, 4); bl.position.set(0.3, 1.9, -2.5); B.add(bl);
+      const wcM = mat('#ffffff', { roughness: 0.04 });
+      box(0.22, 0.9, 0.5, mat('#e9e9e9', { roughness: 0.5 }), -2.88, 0.9, 0.2, B);
+      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.26, 24, 16), wcM); bowl.scale.set(1.5, 0.75, 0.95); bowl.position.set(-2.6, 0.5, 0.2); B.add(bowl);
+      box(0.03, 0.2, 0.34, chrome, -2.77, 1.22, 0.2, B);
+      const btn = new THREE.Mesh(new THREE.CircleGeometry(0.05, 20), chrome); btn.rotation.y = Math.PI / 2; btn.position.set(-2.755, 1.22, 0.2); B.add(btn);
+      const sign = await getSticker({ size: 'L-SHAPE BATH', finish: 'LIGHT + HIGHLIGHTER + DARK', design_code: 'MOCKUP' });
+      if (sign && !disposed && myId === decorBuild) {
+        const sp = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.3), new THREE.MeshBasicMaterial({ map: sign, transparent: true })); sp.position.set(-1.5, 3.1, 3.07); B.add(sp);
+      } else if (sign) sign.dispose();
+    };
+
+    rackGroup.position.set(4.5, 0, -4);
+    const panelObjs = new Array();
+    const tileMeshes = new Array();
+    const iron = mat('#111113', { metalness: 0.8, roughness: 0.35 });
+    const frame = new THREE.Group(); rackGroup.add(frame);
+    box(0.14, 3.4, 0.5, iron, -2.0, 1.7, 0, frame); box(0.14, 3.4, 0.5, iron, 2.0, 1.7, 0, frame);
+    box(4.14, 0.14, 0.55, iron, 0, 3.4, 0, frame); box(4.14, 0.14, 0.55, iron, 0, 0.07, 0, frame); box(4.14, 0.1, 0.55, iron, 0, 0.38, 0, frame);
+    box(4.0, 0.05, 0.7, mat('#222', { metalness: 0.7, roughness: 0.4 }), 0, 0.03, 0.15, frame);
+    const content = new THREE.Group(); rackGroup.add(content);
+
+    api.current.buildRack = async (flatList) => {
+      const myId = ++rackBuild;
+      clearGroup(content); panelObjs.length = 0; tileMeshes.length = 0;
+      const arr = safeArr(flatList);
+      const order = arr.map((_, i) => i).sort((a, b) => Math.abs(a - activeRef.current) - Math.abs(b - activeRef.current));
+      let seed = 500;
+      for (let oi = 0; oi < order.length; oi++) {
+        const pi = order.at(oi);
+        const p = arr.at(pi);
+        const g = new THREE.Group(); g.position.set(0, 1.9, -0.1);
+        const plate = box(1.8, 2.7, 0.05, mat('#18181b', { metalness: 0.6, roughness: 0.4 }), 0, 0, 0, g);
+        plate.castShadow = true;
+        const isSlab = Boolean(p.is_slab || /slab/i.test(p.size_key));
+        const parts = safeArr(p.items).slice(0, isSlab ? 1 : 4);
+        for (let k = 0; k < parts.length; k++) {
+          const it = parts.at(k);
+          const tex = await getTex(it, seed++); const st = await getSticker(it);
+          if (disposed || myId !== rackBuild) { if (tex) tex.dispose(); if (st) st.dispose(); disposeTree(g); return; }
+          let tw, th, cx, cy;
+          if (isSlab) { tw = 1.56; th = 2.42; cx = 0; cy = -0.02; }
+          else {
+            const a = aspectFor(it.size);
+            tw = Math.min(0.8, 1.1 * a); th = tw / a;
+            if (th > 1.1) { th = 1.1; tw = th * a; }
+            cx = k % 2 === 0 ? -0.42 : 0.42; cy = k < 2 ? 0.62 : -0.66;
+          }
+          const tile = new THREE.Mesh(new THREE.PlaneGeometry(tw, th), tileMaterial(tex, it.finish));
+          tile.position.set(cx, cy, 0.03); tile.userData = { item: it, panelIdx: pi }; g.add(tile); tileMeshes.push(tile);
+          if (st) {
+            const sw = Math.min(isSlab ? 0.85 : 0.42, tw - 0.06), sh = sw * 96 / 512;
+            const sm = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: st, transparent: true }));
+            sm.position.set(cx + tw / 2 - sw / 2 - 0.02, cy - th / 2 + sh / 2 + 0.02, 0.035); g.add(sm);
+          }
+        }
+        box(0.5, 0.05, 0.08, mat('#d4af37', { metalness: 1, roughness: 0.25 }), 0, 1.33, 0.06, g);
+        content.add(g); panelObjs.push({ idx: pi, group: g });
+      }
+    };
+    const ringGeo = new THREE.BufferGeometry().setFromPoints(new Array(new THREE.Vector3(-0.5, -0.5, 0), new THREE.Vector3(0.5, -0.5, 0), new THREE.Vector3(0.5, 0.5, 0), new THREE.Vector3(-0.5, 0.5, 0)));
+    const ring = new THREE.LineLoop(ringGeo, new THREE.LineBasicMaterial({ color: '#ffd24a' }));
+    ring.visible = false;
+    scene.add(ring);
+
     const selectTile = (key) => {
       const m = tileMeshes.find((t) => t.userData.item && t.userData.item.key === key && t.userData.panelIdx === activeRef.current);
       if (!m) { ring.visible = false; return; }
@@ -374,19 +497,10 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
     const ku = (e) => { keys[e.key.toLowerCase()] = false; };
     const blur = () => { const ks = Object.keys(keys); for (let i = 0; i < ks.length; i++) keys[ks.at(i)] = false; };
     const pd = (e) => { drag = true; moved = 0; lx = e.clientX; ly = e.clientY; };
-    const pm = (e) => {
-      if (!drag) return;
-      const dx = e.clientX - lx, dy = e.clientY - ly;
-      moved += Math.abs(dx) + Math.abs(dy);
-      yaw -= dx * 0.004;
-      pitch = Math.max(-1, Math.min(1, pitch - dy * 0.004));
-      lx = e.clientX;
-      ly = e.clientY;
-    };
+    const pm = (e) => { if (!drag) return; const dx = e.clientX - lx, dy = e.clientY - ly; moved += Math.abs(dx) + Math.abs(dy); yaw -= dx * 0.004; pitch = Math.max(-1, Math.min(1, pitch - dy * 0.004)); lx = e.clientX; ly = e.clientY; };
     const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
     const pu = (e) => {
-      const was = drag;
-      drag = false;
+      const was = drag; drag = false;
       if (!was || moved > 6) return;
       const r = ren.domElement.getBoundingClientRect();
       mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -394,36 +508,28 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       const hit = ray.intersectObjects(tileMeshes.filter((t) => t.userData.panelIdx === activeRef.current), false).at(0);
       if (hit && hit.object.userData.item) setSelKey(hit.object.userData.item.key);
     };
-    window.addEventListener('keydown', kd);
-    window.addEventListener('keyup', ku);
-    window.addEventListener('blur', blur);
-    ren.domElement.addEventListener('pointerdown', pd);
-    window.addEventListener('pointermove', pm);
-    window.addEventListener('pointerup', pu);
+    window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('blur', blur);
+    ren.domElement.addEventListener('pointerdown', pd); window.addEventListener('pointermove', pm); window.addEventListener('pointerup', pu);
 
     const speak = () => {
-      const g = GREET[gLangRef.current] || GREET.en;
-      setSub(g.text);
+      const g = GREET[gLangRef.current] || GREET.en; setSub(g.text);
       try {
         if (typeof window !== 'undefined' && window.speechSynthesis && typeof SpeechSynthesisUtterance !== 'undefined') {
-          const u = new SpeechSynthesisUtterance(g.text);
-          u.lang = g.lang;
-          u.rate = 0.95;
+          const u = new SpeechSynthesisUtterance(g.text); u.lang = g.lang; u.rate = 0.95;
           const v = safeArr(window.speechSynthesis.getVoices()).find((x) => x.lang && x.lang.toLowerCase().startsWith(g.lang.slice(0, 2).toLowerCase()));
           if (v) u.voice = v;
-          window.speechSynthesis.cancel();
-          window.speechSynthesis.speak(u);
+          window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
         }
       } catch {}
       setTimeout(() => { if (!disposed) setSub(''); }, 7000);
     };
     api.current.greet = speak;
+
     let doorK = 0, standT = 0, standing = false, greeted = false, last = performance.now();
     const lw = new THREE.Vector3();
     const loop = (now) => {
       raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
       const sp = (keys.shift ? 6 : 3) * dt, fx = Math.sin(yaw), fz = Math.cos(yaw);
       if (keys.w || keys.arrowup) { cam.position.x -= fx * sp; cam.position.z -= fz * sp; }
       if (keys.s || keys.arrowdown) { cam.position.x += fx * sp; cam.position.z += fz * sp; }
@@ -437,27 +543,19 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
 
       const dd = Math.hypot(cam.position.x, cam.position.z - 15);
       doorK += ((dd < 5.5 ? 1 : 0) - doorK) * Math.min(1, dt * 2.5);
-      doorL.rotation.y = doorK * 1.55;
-      doorR.rotation.y = -doorK * 1.55;
+      doorL.rotation.y = doorK * 1.55; doorR.rotation.y = -doorK * 1.55;
 
       lady.getWorldPosition(lw);
       const dl = Math.hypot(cam.position.x - lw.x, cam.position.z - lw.z);
-      if (dl < 7.5 && cam.position.z < 15 && !greeted) {
-        greeted = true;
-        standing = true;
-        setTimeout(() => { if (!disposed) speak(); }, 900);
-      }
+      if (dl < 7.5 && cam.position.z < 15 && !greeted) { greeted = true; standing = true; setTimeout(() => { if (!disposed) speak(); }, 900); }
       if (dl > 12) { greeted = false; standing = false; }
       standT += ((standing ? 1 : 0) - standT) * Math.min(1, dt * 2.5);
-      U.torso.position.y = -0.35 + 0.35 * standT;
-      U.skirt.scale.y = 0.55 + 0.45 * standT;
-      U.skirt.position.y = 0.52 - 0.12 * standT;
+      U.torso.position.y = -0.35 + 0.35 * standT; U.skirt.scale.y = 0.55 + 0.45 * standT; U.skirt.position.y = 0.52 - 0.12 * standT;
       chair.position.z = -1.0 - 0.3 * standT;
       const face = Math.max(-1.1, Math.min(1.1, Math.atan2(cam.position.x - lw.x, cam.position.z - lw.z)));
       lady.rotation.y += (face * standT - lady.rotation.y) * Math.min(1, dt * 4);
       const wave = standing && standT > 0.9 ? Math.sin(now / 170) * 0.22 : 0;
-      U.armR.rotation.z = standT * 2.55 + wave;
-      U.armL.rotation.z = -0.05 - standT * 0.05;
+      U.armR.rotation.z = standT * 2.55 + wave; U.armL.rotation.z = -0.05 - standT * 0.05;
 
       const a = activeRef.current;
       for (let k = 0; k < panelObjs.length; k++) {
@@ -473,29 +571,16 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
     };
     raf = requestAnimationFrame(loop);
 
-    const onResize = () => {
-      const w = el.clientWidth, h = el.clientHeight || 480;
-      ren.setSize(w, h);
-      cam.aspect = w / h;
-      cam.updateProjectionMatrix();
-    };
+    const onResize = () => { const w = el.clientWidth, h = el.clientHeight || 480; ren.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); };
     window.addEventListener('resize', onResize);
 
     return () => {
-      disposed = true;
-      cancelAnimationFrame(raf);
+      disposed = true; cancelAnimationFrame(raf);
       try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {}
-      window.removeEventListener('keydown', kd);
-      window.removeEventListener('keyup', ku);
-      window.removeEventListener('blur', blur);
-      window.removeEventListener('pointermove', pm);
-      window.removeEventListener('pointerup', pu);
-      window.removeEventListener('resize', onResize);
+      window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur);
+      window.removeEventListener('pointermove', pm); window.removeEventListener('pointerup', pu); window.removeEventListener('resize', onResize);
       ren.domElement.removeEventListener('pointerdown', pd);
-      disposeTree(scene);
-      envRT.dispose();
-      pmrem.dispose();
-      ren.dispose();
+      disposeTree(scene); envRT.dispose(); pmrem.dispose(); ren.dispose();
       if (ren.domElement.parentNode === el) el.removeChild(ren.domElement);
       api.current = {};
     };
