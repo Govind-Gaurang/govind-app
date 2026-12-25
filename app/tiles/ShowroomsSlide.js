@@ -1,15 +1,16 @@
 'use client';
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { supabase } from '../../lib/supabase';
 import { CLUSTERS, CLUSTER_LABELS, GOLD, T } from './lib';
-import Showroom3D from './Showroom3D';
 
+const Showroom3D = dynamic(() => import('./Showroom3D'), { ssr: false });
 const PAGE = 30;
 
 export default function ShowroomsSlide({ lang, country }) {
   const t = T[lang] || T.en;
   const [feat, setFeat] = useState(null);
-  const [list, setList] = useState([]);
+  const [list, setList] = useState(new Array());
   const [cluster, setCluster] = useState('');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(0);
@@ -26,11 +27,11 @@ export default function ShowroomsSlide({ lang, country }) {
       let qy = supabase.from('tile_factories').select('*').eq('is_featured', false).order('business_name').range(page * PAGE, page * PAGE + PAGE - 1);
       if (cluster) qy = qy.eq('cluster', cluster);
       const s = q.trim();
-      if (/^\d+(\.\d+)?x\d+(\.\d+)?$/i.test(s)) qy = qy.contains('sizes', [s.toLowerCase()]);
+      if (/^\d+(\.\d+)?x\d+(\.\d+)?$/i.test(s)) qy = qy.contains('sizes', new Array(s.toLowerCase()));
       else if (s) qy = qy.or(`name.ilike.%${s}%,business_name.ilike.%${s}%`);
       const { data } = await qy;
-      setList((prev) => (page === 0 ? data || [] : [...prev, ...(data || [])]));
-      setMore((data || []).length === PAGE);
+      setList((prev) => (page === 0 ? data || new Array() : prev.concat(data || new Array())));
+      setMore((data || new Array()).length === PAGE);
     }, 250);
     return () => clearTimeout(t0);
   }, [cluster, q, page]);
