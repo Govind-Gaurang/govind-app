@@ -22,7 +22,9 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
   const t = T[lang] || T.en;
   const mount = useRef(null);
   const api = useRef({});
-  const [racks, setRacks] = useState(DEMO_RACKS);
+  const safeDemo = Array.isArray(DEMO_RACKS) && DEMO_RACKS.length ? DEMO_RACKS : new Array();
+  const safeFilters = Array.isArray(SIZE_FILTERS) ? SIZE_FILTERS : new Array('All Sizes');
+  const [racks, setRacks] = useState(safeDemo);
   const [sizeFilter, setSizeFilter] = useState('All Sizes');
   const [idx, setIdx] = useState(0);
   const [light, setLight] = useState('cool');
@@ -38,7 +40,7 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
     u.lang = SPEECH[lang] || 'en-IN';
     u.pitch = 1.15;
     u.rate = 0.95;
-    const voices = window.speechSynthesis.getVoices();
+    const voices = window.speechSynthesis.getVoices() || new Array();
     const v = voices.find((x) => x.lang === u.lang && /female|woman|neerja|heera|swara|google/i.test(x.name)) || voices.find((x) => x.lang === u.lang);
     if (v) u.voice = v;
     window.speechSynthesis.speak(u);
@@ -50,10 +52,10 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
       .select('*, tile_rack_panels(*, tile_rack_panel_items(*, tile_products(*, tile_skus(*), tile_media(*))))')
       .eq('factory_id', factory.id)
       .then(({ data }) => {
-        if (data?.length) {
-          const liveRacks = racksFromSupabase(data).filter((r) => r.panels.length > 0);
+        if (Array.isArray(data) && data.length) {
+          const liveRacks = (racksFromSupabase(data) || new Array()).filter((r) => Array.isArray(r.panels) && r.panels.length > 0);
           if (liveRacks.length) {
-            const extraDemo = DEMO_RACKS.filter((d) => !liveRacks.some((lr) => lr.size_key === d.size_key));
+            const extraDemo = safeDemo.filter((d) => !liveRacks.some((lr) => lr.size_key === d.size_key));
             setRacks(liveRacks.concat(extraDemo));
           }
         }
@@ -61,14 +63,15 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
   }, [factory?.id]);
 
   const panels = useMemo(() => {
-    const chosen = sizeFilter === 'All Sizes' ? racks : racks.filter((r) => r.size_key === sizeFilter);
+    const base = Array.isArray(racks) ? racks : new Array();
+    const chosen = sizeFilter === 'All Sizes' ? base : base.filter((r) => r.size_key === sizeFilter);
     const out = new Array();
-    chosen.forEach((r) => {
+    (chosen || new Array()).forEach((r) => {
       (r.panels || new Array()).forEach((p) => {
         out.push({ ...p, size_key: r.size_key });
       });
     });
-    return out.length ? out : DEMO_RACKS.at(0).panels;
+    return out.length ? out : (safeDemo.at(0)?.panels || new Array());
   }, [racks, sizeFilter]);
 
   useEffect(() => {
@@ -129,12 +132,10 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
       const ex = new THREE.Group();
       ex.position.set(-2.2, -0.35, 1.9);
       scene.add(ex);
-      const saree = M(0x9b1b30, 0.55);
-      const pallu = M(0xd4af37, 0.35, 0.4);
-      const skin = M(0xd9a47c, 0.65);
-      add(new THREE.CylinderGeometry(0.24, 0.34, 1.15, 20), saree, 0, 0.68, 0, ex);
-      const sash = add(B(0.14, 0.72, 0.38), pallu, -0.05, 1.0, 0.02, ex);
+      add(new THREE.CylinderGeometry(0.24, 0.34, 1.15, 20), M(0x9b1b30, 0.55), 0, 0.68, 0, ex);
+      const sash = add(B(0.14, 0.72, 0.38), M(0xd4af37, 0.35, 0.4), -0.05, 1.0, 0.02, ex);
       sash.rotation.z = 0.35;
+      const skin = M(0xd9a47c, 0.65);
       add(new THREE.SphereGeometry(0.15, 24, 24), skin, 0, 1.46, 0, ex);
       add(new THREE.SphereGeometry(0.165, 24, 24), M(0x120a08, 0.8), 0, 1.49, -0.04, ex);
       const armL = add(new THREE.CylinderGeometry(0.04, 0.035, 0.48, 8), skin, -0.3, 1.05, 0.08, ex);
@@ -151,7 +152,6 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
       add(new THREE.PlaneGeometry(1.1, 1.0), new THREE.MeshStandardMaterial({ color: 0xdff6ff, metalness: 0.95, roughness: 0.05 }), 1.0, 1.75, -2.14, bath);
       add(new THREE.CylinderGeometry(0.2, 0.16, 0.38, 18), M(0xffffff, 0.06), -0.9, 0.22, -1.75, bath);
       add(B(0.45, 0.45, 0.18), M(0xffffff, 0.06), -0.9, 0.62, -2.05, bath);
-
       const rack = new THREE.Group();
       rack.position.set(1.5, 0, -1.4);
       rack.rotation.y = -0.32;
@@ -180,7 +180,7 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
 
       const panelGroups = new Array();
       let buildToken = 0;
-      api.current.build = async (list) => {
+      api.current.build = async (list = new Array()) => {
         const myToken = ++buildToken;
         panelGroups.forEach((g) => {
           rack.remove(g);
@@ -192,45 +192,35 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
         });
         panelGroups.length = 0;
         let seed = 1;
-        for (let i = 0; i < list.length; i++) {
+        const safeList = Array.isArray(list) ? list : new Array();
+        for (let i = 0; i < safeList.length; i++) {
           if (myToken !== buildToken) return;
-          const p = list.at(i);
+          const p = safeList.at(i);
           const g = new THREE.Group();
           g.position.set(0, 1.85, 0.85 - i * 0.22);
           add(B(1.95, 3.35, 0.06), iron, 0, 0, 0, g);
           add(B(0.06, 0.45, 0.14), M(GOLD, 0.3, 0.9), -1.0, 0, 0.05, g);
 
-          for (let k = 0; k < (p.items || new Array()).length; k++) {
-            const it = p.items.at(k);
-            const roleKey = String(it.role || '').toUpperCase();
+          const items = Array.isArray(p?.items) ? p.items : new Array();
+          for (let k = 0; k < items.length; k++) {
+            const it = items.at(k);
+            const roleKey = String(it?.role || '').toUpperCase();
             const s = SLOTS[roleKey];
             if (!s) continue;
-            const prod = it.tile_products || {};
-            const texItem = {
-              kind: it.kind || 'marble-light',
-              texture_url: it.texture_url || faceUrl(prod)
-            };
+            const prod = it?.tile_products || {};
+            const texItem = { kind: it?.kind || 'marble-light', texture_url: it?.texture_url || faceUrl(prod) };
             const tex = await loadTileTexture(texItem, seed++);
             if (myToken !== buildToken) return;
-            const fin = prod.finish || it.finish || 'High-Glossy';
+            const fin = prod.finish || it?.finish || 'High-Glossy';
             const glossy = /glossy|double|carv|polish|crystal/i.test(fin);
-            const m = new THREE.MeshPhysicalMaterial({
-              map: tex,
-              color: 0xffffff,
-              roughness: glossy ? 0.08 : 0.62,
-              clearcoat: glossy ? 1 : 0,
-              metalness: 0.05
-            });
+            const m = new THREE.MeshPhysicalMaterial({ map: tex, color: 0xffffff, roughness: glossy ? 0.08 : 0.62, clearcoat: glossy ? 1 : 0, metalness: 0.05 });
             add(new THREE.PlaneGeometry(s.at(2), s.at(3)), m, s.at(0), s.at(1), 0.04, g);
 
-            const code = prod.design_code || it.design_code || `D-${100 + seed}`;
-            const sz = p.size_key || it.size || '2x4 ft';
+            const code = prod.design_code || it?.design_code || `D-${100 + seed}`;
+            const sz = p?.size_key || it?.size || '2x4 ft';
             const stTex = await stickerTexture(`${sz} • ${fin} • ${code}`);
             if (myToken !== buildToken) return;
-            const stMesh = new THREE.Mesh(
-              new THREE.PlaneGeometry(0.76, 0.14),
-              new THREE.MeshBasicMaterial({ map: stTex, transparent: true })
-            );
+            const stMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.14), new THREE.MeshBasicMaterial({ map: stTex, transparent: true }));
             stMesh.position.set(s.at(0), s.at(1) - s.at(3) * 0.5 + 0.1, 0.055);
             g.add(stMesh);
           }
@@ -238,16 +228,14 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
           panelGroups.push(g);
         }
       };
+
       api.current.light = (mode) => {
         const c = mode === 'warm' ? 0xffb45a : mode === 'spot' ? 0xffffff : 0xeaf4ff;
         amb.color.set(c);
         dir.color.set(c);
         amb.intensity = mode === 'spot' ? 0.2 : mode === 'warm' ? 0.75 : 1.05;
         dir.intensity = mode === 'spot' ? 0.12 : mode === 'warm' ? 1.0 : 1.6;
-        ceiling.forEach((s) => {
-          s.intensity = mode === 'spot' ? 150 : 0;
-          s.color.set(0xfff6e0);
-        });
+        ceiling.forEach((s) => { s.intensity = mode === 'spot' ? 150 : 0; s.color.set(0xfff6e0); });
       };
       api.current.active = 0;
       api.current.light('cool');
@@ -277,7 +265,6 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
       };
       loop();
       setReady(true);
-
       let sx = null;
       renderer.domElement.addEventListener('pointerdown', (e) => { sx = e.clientX; });
       renderer.domElement.addEventListener('pointerup', (e) => {
@@ -298,42 +285,24 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
         window.removeEventListener('resize', onResize);
         scene.traverse((o) => {
           o.geometry?.dispose();
-          new Array().concat(o.material || new Array()).forEach((m) => {
-            m.map?.dispose?.();
-            m.dispose?.();
-          });
+          new Array().concat(o.material || new Array()).forEach((m) => { m.map?.dispose?.(); m.dispose?.(); });
         });
         renderer.dispose();
         el.innerHTML = '';
       };
     };
     run();
-    return () => {
-      stop = true;
-      cleanup();
-      window.speechSynthesis?.cancel();
-    };
+    return () => { stop = true; cleanup(); window.speechSynthesis?.cancel(); };
   }, []);
 
-  useEffect(() => {
-    if (ready) api.current.build?.(panels);
-  }, [ready, panels]);
-
-  useEffect(() => {
-    if (api.current) api.current.active = idx;
-  }, [idx]);
-
-  useEffect(() => {
-    api.current.light?.(light);
-  }, [light, ready]);
-
-  useEffect(() => {
-    api.current.swipe = (d) => setIdx((i) => Math.min(panels.length - 1, Math.max(0, i + d)));
-  }, [panels.length]);
-
+  useEffect(() => { if (ready) api.current.build?.(panels); }, [ready, panels]);
+  useEffect(() => { if (api.current) api.current.active = idx; }, [idx]);
+  useEffect(() => { api.current.light?.(light); }, [light, ready]);
+  useEffect(() => { api.current.swipe = (d) => setIdx((i) => Math.min(panels.length - 1, Math.max(0, i + d))); }, [panels.length]);
   useEffect(() => {
     if (!ready) return;
-    const id = setTimeout(() => speak(GREET[lang](factoryName)), 1800);
+    const fn = GREET[lang] || GREET.en;
+    const id = setTimeout(() => speak(fn(factoryName)), 1800);
     return () => clearTimeout(id);
   }, [ready, lang, factoryName]);
 
@@ -350,14 +319,14 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', background: '#14110c' }}>
         <button type="button" onClick={onClose} style={{ border: 'none', background: 'none', color: GOLD, fontSize: 22, cursor: 'pointer', fontWeight: 900 }}>←</button>
         <b style={{ flex: 1, color: GOLD, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{factoryName}</b>
-        <button type="button" onClick={() => speak(GREET[lang](factoryName))}
+        <button type="button" onClick={() => speak((GREET[lang] || GREET.en)(factoryName))}
           style={{ border: 'none', borderRadius: 14, padding: '6px 11px', background: '#2a2418', color: '#fff', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>
           Executive Voice
         </button>
       </div>
 
       <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '6px 10px', background: '#1c1810' }}>
-        {SIZE_FILTERS.map((sz) => (
+        {safeFilters.map((sz) => (
           <button key={sz} type="button" onClick={() => setSizeFilter(sz)}
             style={{ whiteSpace: 'nowrap', border: `1px solid ${sizeFilter === sz ? GOLD : '#444'}`, background: sizeFilter === sz ? GOLD : '#262117', color: sizeFilter === sz ? '#111' : '#eee', borderRadius: 16, padding: '4px 11px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>
             {sz}
