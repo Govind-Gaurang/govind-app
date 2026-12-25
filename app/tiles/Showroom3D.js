@@ -5,21 +5,22 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { supabase } from '../../lib/supabase';
 import * as TX from './textures';
 import * as LIB from './lib';
-import { DEMO_RACKS, SIZE_FILTERS, SLAB_ITEMS, BATH_ITEMS, safeArr, aspectFor, kindFor, flattenPanels, racksFromSupabase } from './demoPanels';
+import { DEMO_RACKS, SLAB_ITEMS, BATH_ITEMS, safeArr, aspectFor, kindFor, flattenPanels, racksFromSupabase } from './demoPanels';
 
 const GREET = {
-  en: { text: 'Welcome to the Morbi Ceramic showroom. How may I help you today?', lang: 'en-IN' },
-  gu: { text: 'નમસ્તે! મોરબી સિરામિક શોરૂમમાં આપનું સ્વાગત છે. હું આપને કેવી રીતે મદદ કરી શકું?', lang: 'gu-IN' },
-  hi: { text: 'नमस्ते! मोरबी सिरेमिक शोरूम में आपका स्वागत है। मैं आपकी क्या मदद कर सकती हूँ?', lang: 'hi-IN' },
+  en: { text: 'Welcome to the Morbi Ceramic showroom. Tap any tile on the panel to check price or order.', lang: 'en-IN' },
+  gu: { text: 'નમસ્તે! મોરબી સિરામિક શોરૂમમાં આપનું સ્વાગત છે. પેનલ પર કોઈ પણ ટાઇલ પર ટચ કરીને ભાવ અને ઓર્ડર જુઓ.', lang: 'gu-IN' },
+  hi: { text: 'नमस्ते! मोरबी सिरेमिक शोरूम में आपका स्वागत है। पैनल पर किसी भी टाइल को छूकर रेट और ऑर्डर देखें।', lang: 'hi-IN' },
 };
 
 const LIGHTS = {
-  daylight: { label: 'Cool White Daylight', bg: '#dfe8ee', hemi: new Array(1.1, '#eef5ff', '#b9b4a8'), dir: new Array(1.4, '#f4f8ff'), point: new Array(30, '#ffffff'), spot: new Array(20, '#ffffff'), beam: 0.04, exposure: 1.0 },
-  warm: { label: 'Warm Yellow 3000K', bg: '#efe2cf', hemi: new Array(0.8, '#ffd9a8', '#8a6a40'), dir: new Array(0.5, '#ffb46b'), point: new Array(38, '#ffb46b'), spot: new Array(60, '#ffc78a'), beam: 0.07, exposure: 1.0 },
-  spot: { label: 'Showroom Spotlight', bg: '#2a2622', hemi: new Array(0.22, '#ffffff', '#40382c'), dir: new Array(0.12, '#ffffff'), point: new Array(6, '#fff3da'), spot: new Array(220, '#fff0cf'), beam: 0.16, exposure: 1.15 },
+  daylight: { label: 'Cool White Daylight', bg: '#dfe8ee', hemi: new Array(1.15, '#eef5ff', '#b9b4a8'), dir: new Array(1.5, '#f4f8ff'), point: new Array(34, '#ffffff'), spot: new Array(35, '#ffffff'), beam: 0.04, exposure: 1.05 },
+  warm: { label: 'Warm Yellow 3000K', bg: '#efe2cf', hemi: new Array(0.85, '#ffd9a8', '#8a6a40'), dir: new Array(0.6, '#ffb46b'), point: new Array(42, '#ffb46b'), spot: new Array(75, '#ffc78a'), beam: 0.07, exposure: 1.05 },
+  spot: { label: 'Showroom Spotlight', bg: '#26221e', hemi: new Array(0.25, '#ffffff', '#40382c'), dir: new Array(0.15, '#ffffff'), point: new Array(8, '#fff3da'), spot: new Array(240, '#fff0cf'), beam: 0.16, exposure: 1.18 },
 };
 
 const mat = (c, o) => new THREE.MeshStandardMaterial({ color: c, ...(o || {}) });
+
 function box(w, h, d, m, x, y, z, parent) {
   const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
   o.position.set(x, y, z);
@@ -28,6 +29,7 @@ function box(w, h, d, m, x, y, z, parent) {
   if (parent) parent.add(o);
   return o;
 }
+
 function disposeTree(root) {
   if (!root) return;
   root.traverse((o) => {
@@ -44,6 +46,7 @@ function disposeTree(root) {
     }
   });
 }
+
 function clearGroup(g) {
   if (!g) return;
   const kids = g.children.slice();
@@ -66,6 +69,7 @@ async function getTex(item, seed) {
     }
   }
 }
+
 async function getSticker(item) {
   const text = `${item.size || ''} • ${item.finish || ''} • ${item.design_code || ''}`.toUpperCase();
   try {
@@ -74,31 +78,76 @@ async function getSticker(item) {
     return null;
   }
 }
-function roughFor(finish) {
-  return /glossy|polish|crystal/i.test(finish || '') ? 0.06 : /rustic|cleft|3d|carv/i.test(finish || '') ? 0.7 : 0.45;
+
+function tileMaterial(tex, finish) {
+  const glossy = /glossy|polish|crystal|double/i.test(finish || '');
+  const rough = glossy ? 0.05 : /rustic|cleft|3d|carv/i.test(finish || '') ? 0.68 : 0.42;
+  return new THREE.MeshPhysicalMaterial({
+    map: tex || null,
+    color: '#ffffff',
+    roughness: rough,
+    metalness: glossy ? 0.08 : 0.03,
+    clearcoat: glossy ? 1.0 : 0.0,
+    clearcoatRoughness: glossy ? 0.04 : 0.5,
+    envMapIntensity: glossy ? 1.6 : 0.6,
+  });
 }
 function buildReceptionist() {
   const g = new THREE.Group();
-  const skin = mat('#d6a079', { roughness: 0.6 }), saree = mat('#8e1730', { roughness: 0.4 });
-  const gold = mat('#d4af37', { roughness: 0.3, metalness: 0.7 }), hair = mat('#120a06', { roughness: 0.5 });
-  const torso = new THREE.Group(); g.add(torso);
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.75, 24), saree); body.position.y = 1.05; torso.add(body);
-  const blouse = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.2, 0.28, 24), mat('#c9a227', { roughness: 0.4 })); blouse.position.y = 1.32; torso.add(blouse);
-  const pallu = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.95, 0.46), gold); pallu.position.set(-0.04, 1.0, 0.0); pallu.rotation.z = 0.32; torso.add(pallu);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.1, 12), skin); neck.position.y = 1.5; torso.add(neck);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 24, 24), skin); head.position.y = 1.64; torso.add(head);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.15, 24, 24, 0, Math.PI * 2, 0, Math.PI / 2), hair); cap.position.set(0, 1.65, -0.01); cap.rotation.x = -0.3; torso.add(cap);
-  const bun = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), hair); bun.position.set(0, 1.7, -0.12); torso.add(bun);
-  const bindi = new THREE.Mesh(new THREE.CircleGeometry(0.013, 12), new THREE.MeshBasicMaterial({ color: '#c40000' })); bindi.position.set(0, 1.68, 0.14); torso.add(bindi);
+  const skin = mat('#d6a079', { roughness: 0.6 });
+  const saree = mat('#8e1730', { roughness: 0.4 });
+  const gold = mat('#d4af37', { roughness: 0.3, metalness: 0.7 });
+  const hair = mat('#120a06', { roughness: 0.5 });
+  const torso = new THREE.Group();
+  g.add(torso);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.75, 24), saree);
+  body.position.y = 1.05;
+  torso.add(body);
+  const blouse = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.2, 0.28, 24), mat('#c9a227', { roughness: 0.4 }));
+  blouse.position.y = 1.32;
+  torso.add(blouse);
+  const pallu = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.95, 0.46), gold);
+  pallu.position.set(-0.04, 1.0, 0.0);
+  pallu.rotation.z = 0.32;
+  torso.add(pallu);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.1, 12), skin);
+  neck.position.y = 1.5;
+  torso.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 24, 24), skin);
+  head.position.y = 1.64;
+  torso.add(head);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.15, 24, 24, 0, Math.PI * 2, 0, Math.PI / 2), hair);
+  cap.position.set(0, 1.65, -0.01);
+  cap.rotation.x = -0.3;
+  torso.add(cap);
+  const bun = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), hair);
+  bun.position.set(0, 1.7, -0.12);
+  torso.add(bun);
+  const bindi = new THREE.Mesh(new THREE.CircleGeometry(0.013, 12), new THREE.MeshBasicMaterial({ color: '#c40000' }));
+  bindi.position.set(0, 1.68, 0.14);
+  torso.add(bindi);
   const mkArm = (x) => {
-    const piv = new THREE.Group(); piv.position.set(x, 1.4, 0.02);
-    const a = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.034, 0.55, 12), skin); a.position.y = -0.27; piv.add(a);
-    const bangle = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.01, 8, 16), gold); bangle.position.y = -0.5; bangle.rotation.x = Math.PI / 2; piv.add(bangle);
-    torso.add(piv); return piv;
+    const piv = new THREE.Group();
+    piv.position.set(x, 1.4, 0.02);
+    const a = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.034, 0.55, 12), skin);
+    a.position.y = -0.27;
+    piv.add(a);
+    const bangle = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.01, 8, 16), gold);
+    bangle.position.y = -0.5;
+    bangle.rotation.x = Math.PI / 2;
+    piv.add(bangle);
+    torso.add(piv);
+    return piv;
   };
-  const armL = mkArm(-0.25), armR = mkArm(0.25);
-  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 0.7, 28), saree); skirt.position.y = 0.4; g.add(skirt);
-  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.018, 8, 36), gold); hem.rotation.x = Math.PI / 2; hem.position.y = 0.06; g.add(hem);
+  const armL = mkArm(-0.25);
+  const armR = mkArm(0.25);
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 0.7, 28), saree);
+  skirt.position.y = 0.4;
+  g.add(skirt);
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.018, 8, 36), gold);
+  hem.rotation.x = Math.PI / 2;
+  hem.position.y = 0.06;
+  g.add(hem);
   g.userData = { torso, armL, armR, skirt, hem };
   return g;
 }
@@ -107,26 +156,29 @@ function priceInfo(item, qty, isExport) {
   if (!item) return null;
   const unit = Number(isExport ? item.price_usd : item.price_inr);
   if (!unit || !isFinite(unit)) return { unit: null };
-  const sub = unit * qty, gst = isExport ? 0 : Math.round(sub * 0.18 * 100) / 100;
+  const sub = unit * qty;
+  const gst = isExport ? 0 : Math.round(sub * 0.18 * 100) / 100;
   return { unit, sub, gst, total: sub + gst, cur: isExport ? 'USD' : 'INR' };
 }
+
 function fmt(n, cur) {
   if (n == null || !isFinite(n)) return '-';
   return cur === 'USD' ? '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 }
-function buildOrderUrl(factoryName, item, qty, info, isExport) {
+
+function buildOrderUrl(factoryName, item, qty, info) {
   const text = `Order from ${factoryName}: ${item.design_code} | ${item.size} | ${item.finish} | ${qty} boxes` + (info && info.total ? ` | Total ${fmt(info.total, info.cur)}` : '');
   if (typeof LIB.orderLink === 'function') return LIB.orderLink(text);
   const wa = process.env.NEXT_PUBLIC_WHATSAPP || '919999999999';
   return `https://wa.me{wa}?text=${encodeURIComponent(text)}`;
 }
+
 function normLang(l) {
   const s = String(l || 'en').toLowerCase();
   if (s.includes('gu') || s.includes('ગુ')) return 'gu';
   if (s.includes('hi') || s.includes('हि')) return 'hi';
   return 'en';
 }
-
 export default function Showroom3D({ factory, racks: propRacks, lang = 'en', country = 'IN', onClose }) {
   const isExport = !/in/i.test(String(country));
   const mountRef = useRef(null);
@@ -140,6 +192,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
   const [sub, setSub] = useState('');
   const [gLang, setGLang] = useState(normLang(lang));
   const [err, setErr] = useState('');
+  const [countdown, setCountdown] = useState(0);
 
   const factoryName = factory?.name || factory?.business_name || 'Govind Morbi Showroom';
 
@@ -150,12 +203,21 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       .eq('factory_id', factory.id)
       .then(({ data }) => {
         const mapped = racksFromSupabase(data);
-        if (mapped.length) {
-          const extra = DEMO_RACKS.filter((d) => !mapped.some((m) => m.size_key === d.size_key));
-          setRacks(mapped.concat(extra));
-        }
+        if (mapped.length) setRacks(mapped);
       });
   }, [factory?.id]);
+
+  useEffect(() => {
+    if (countdown <= 0) return;
+    const t = setInterval(() => setCountdown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearInterval(t);
+  }, [countdown]);
+
+  const availableSizes = useMemo(() => {
+    const set = new Set();
+    safeArr(racks).forEach((r) => { if (r.size_key) set.add(r.size_key); });
+    return new Array('All Sizes').concat(Array.from(set));
+  }, [racks]);
 
   const flat = useMemo(() => flattenPanels(racks, filter), [racks, filter]);
   const safeIdx = Math.min(panelIdx, Math.max(0, flat.length - 1));
@@ -171,6 +233,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
   useEffect(() => { setGLang(normLang(lang)); }, [lang]);
   useEffect(() => { setPanelIdx(0); }, [filter]);
   useEffect(() => { setSelKey(''); }, [safeIdx, filter]);
+
   useEffect(() => {
     const el = mountRef.current;
     if (!el) return undefined;
@@ -178,38 +241,56 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
     const W = el.clientWidth || 360, H = el.clientHeight || 480;
     let ren;
     try { ren = new THREE.WebGLRenderer({ antialias: true }); } catch { setErr('3D is not supported on this device.'); return undefined; }
-    ren.setSize(W, H); ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    ren.shadowMap.enabled = true; ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.0;
+    ren.setSize(W, H);
+    ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    ren.shadowMap.enabled = true;
+    ren.toneMapping = THREE.ACESFilmicToneMapping;
+    ren.toneMappingExposure = 1.05;
     el.appendChild(ren.domElement);
 
-    const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#dfe8ee', 22, 50);
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog('#dfe8ee', 22, 50);
     const pmrem = new THREE.PMREMGenerator(ren);
     const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
     scene.environment = envRT.texture;
-    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.45;
+    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.85;
 
-    const cam = new THREE.PerspectiveCamera(65, W / H, 0.1, 100); cam.position.set(0, 1.65, 19.5);
+    const cam = new THREE.PerspectiveCamera(65, W / H, 0.1, 100);
+    cam.position.set(0, 1.65, 19.5);
 
-    const hemi = new THREE.HemisphereLight('#fff', '#999', 1); scene.add(hemi);
-    const dir = new THREE.DirectionalLight('#fff', 1); dir.position.set(6, 10, 8); scene.add(dir);
+    const hemi = new THREE.HemisphereLight('#fff', '#999', 1.15);
+    scene.add(hemi);
+    const dir = new THREE.DirectionalLight('#fff', 1.5);
+    dir.position.set(6, 10, 8);
+    scene.add(dir);
+
     const points = new Array(), spots = new Array(), beams = new Array();
     for (let i = 0; i < 6; i++) {
-      const p = new THREE.PointLight('#fff', 20, 16);
+      const p = new THREE.PointLight('#fff', 34, 16);
       p.position.set(((i % 3) - 1) * 7, 3.8, i < 3 ? 6 : -5);
       scene.add(p);
       points.push(p);
     }
     const beamMat = new THREE.MeshBasicMaterial({ color: '#fff3d6', transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const addSpot = (x, z, tx, tz) => {
-      const s = new THREE.SpotLight('#fff', 100, 14, 0.5, 0.5, 2); s.position.set(x, 4.05, z);
-      s.target.position.set(tx, 1, tz); scene.add(s); scene.add(s.target); spots.push(s);
+      const s = new THREE.SpotLight('#fff', 100, 14, 0.5, 0.5, 2);
+      s.position.set(x, 4.05, z);
+      s.target.position.set(tx, 1, tz);
+      scene.add(s);
+      scene.add(s.target);
+      spots.push(s);
       const cone = new THREE.Mesh(new THREE.ConeGeometry(0.9, 3.2, 24, 1, true), beamMat);
-      cone.position.set((x + tx) / 2, 2.4, (z + tz) / 2); cone.lookAt(tx, 1, tz); cone.rotateX(Math.PI / 2);
-      scene.add(cone); beams.push(cone);
+      cone.position.set((x + tx) / 2, 2.4, (z + tz) / 2);
+      cone.lookAt(tx, 1, tz);
+      cone.rotateX(Math.PI / 2);
+      scene.add(cone);
+      beams.push(cone);
     };
     const spotZs = new Array(-6.5, -3.9, -1.3, 1.3, 3.9, 6.5);
     for (let i = 0; i < spotZs.length; i++) addSpot(-8.8, spotZs.at(i), -10.9, spotZs.at(i));
-    addSpot(4.5, -1, 4.5, -4.5); addSpot(1.5, -1, 4.2, -4.5); addSpot(7.5, -1, 4.8, -4.5);
+    addSpot(4.5, -1, 4.5, -4.5);
+    addSpot(1.5, -1, 4.2, -4.5);
+    addSpot(7.5, -1, 4.8, -4.5);
 
     api.current.applyLight = (mode) => {
       const L = LIGHTS[mode] || LIGHTS.daylight;
@@ -217,12 +298,14 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       dir.intensity = L.dir.at(0); dir.color.set(L.dir.at(1));
       for (let i = 0; i < points.length; i++) { points.at(i).intensity = L.point.at(0); points.at(i).color.set(L.point.at(1)); }
       for (let i = 0; i < spots.length; i++) { spots.at(i).intensity = L.spot.at(0); spots.at(i).color.set(L.spot.at(1)); }
-      beamMat.opacity = L.beam; ren.toneMappingExposure = L.exposure;
-      scene.background = new THREE.Color(L.bg); if (scene.fog) scene.fog.color.set(L.bg);
+      beamMat.opacity = L.beam;
+      ren.toneMappingExposure = L.exposure;
+      scene.background = new THREE.Color(L.bg);
+      if (scene.fog) scene.fog.color.set(L.bg);
     };
     api.current.applyLight(lightRef.current);
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 30), mat('#d8d2c4', { roughness: 0.12, metalness: 0.1 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 30), mat('#d8d2c4', { roughness: 0.1, metalness: 0.1 }));
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
     const outside = new THREE.Mesh(new THREE.PlaneGeometry(60, 20), mat('#8e8a80', { roughness: 0.9 }));
     outside.rotation.x = -Math.PI / 2; outside.position.set(0, -0.01, 25); scene.add(outside);
@@ -230,7 +313,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
     box(24, 4.2, 0.2, wallM, 0, 2.1, -15, scene); box(0.2, 4.2, 30, wallM, -12, 2.1, 0, scene); box(0.2, 4.2, 30, wallM, 12, 2.1, 0, scene);
     box(24, 0.2, 30, mat('#fbf9f4', { roughness: 0.8 }), 0, 4.3, 0, scene);
     box(10, 4.2, 0.2, wallM, -7, 2.1, 15, scene); box(10, 4.2, 0.2, wallM, 7, 2.1, 15, scene); box(4, 1.0, 0.2, wallM, 0, 3.7, 15, scene);
-    for (let i = 0; i < 4; i++) box(0.12, 0.06, 28, mat('#fff7e0', { emissive: '#fff1c4', emissiveIntensity: 1.2 }), -9 + i * 6, 4.18, 0, scene);
+    for (let i = 0; i < 4; i++) box(0.12, 0.06, 28, mat('#fff7e0', { emissive: '#fff1c4', emissiveIntensity: 1.4 }), -9 + i * 6, 4.18, 0, scene);
 
     const glass = new THREE.MeshPhysicalMaterial({ color: '#cfe8f2', transparent: true, opacity: 0.3, roughness: 0.03, metalness: 0, side: THREE.DoubleSide });
     const goldM = mat('#d4af37', { metalness: 1, roughness: 0.25 });
@@ -269,14 +352,11 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       if (disposed || !t) { if (t) t.dispose(); return; }
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 7); floor.material.map = t; floor.material.color.set('#fff'); floor.material.needsUpdate = true;
     })();
-      const m = tileMeshes.find((t) => t.userData.item && t.userData.item.key === key && t.userData.panelIdx === activeRef.current);
-      if (!m) { ring.visible = false; return; }
-      m.add(ring);
-      const p = m.geometry.parameters;
       ring.scale.set(p.width + 0.04, p.height + 0.04, 1);
       ring.position.set(0, 0, 0.005);
       ring.visible = true;
     };
+    api.current.select = selectTile;
 
     const keys = keysRef.current;
     let yaw = 0, pitch = 0, drag = false, moved = 0, lx = 0, ly = 0;
@@ -413,11 +493,11 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       if (ren.domElement.parentNode === el) el.removeChild(ren.domElement);
       api.current = {};
     };
-  },);
-  useEffect(() => { if (api.current.buildDecor) api.current.buildDecor(racks); }, [racks]);
-  useEffect(() => { if (api.current.buildRack) api.current.buildRack(flat); }, [flat]);
-  useEffect(() => { if (api.current.applyLight) api.current.applyLight(lightMode); }, [lightMode]);
-  useEffect(() => { if (api.current.select && selected) api.current.select(selected.key); }, [selected && selected.key, safeIdx, flat]);
+  }, new Array());
+  useEffect(() => { if (api.current.buildDecor) api.current.buildDecor(racks); }, new Array(racks));
+  useEffect(() => { if (api.current.buildRack) api.current.buildRack(flat); }, new Array(flat));
+  useEffect(() => { if (api.current.applyLight) api.current.applyLight(lightMode); }, new Array(lightMode));
+  useEffect(() => { if (api.current.select && selected) api.current.select(selected.key); }, new Array(selected && selected.key, safeIdx, flat));
 
   const next = () => setPanelIdx((i) => Math.min(Math.max(0, flat.length - 1), i + 1));
   const prev = () => setPanelIdx((i) => Math.max(0, i - 1));
@@ -425,13 +505,16 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
   const info = priceInfo(selected, qty, isExport);
   const order = () => {
     if (!selected) return;
-    window.open(buildOrderUrl(factoryName, selected, qty, info, isExport), '_blank', 'noopener');
+    setCountdown(900);
+    window.open(buildOrderUrl(factoryName, selected, qty, info), '_blank', 'noopener');
   };
   const hold = (k, v) => () => { keysRef.current[k] = v; };
 
   const chip = (on) => ({ padding: '6px 11px', borderRadius: 20, border: '1px solid #d4a84b', background: on ? '#d4a84b' : '#262117', color: on ? '#111' : '#eee', cursor: 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' });
   const nb = (dis) => ({ padding: '8px 14px', borderRadius: 10, border: 0, background: dis ? '#555' : '#d4a84b', color: dis ? '#ccc' : '#111', fontWeight: 800, cursor: dis ? 'default' : 'pointer', opacity: dis ? 0.6 : 1, fontSize: 12.5 });
   const pad = { width: 42, height: 42, borderRadius: 21, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff', fontSize: 15, fontWeight: 800, cursor: 'pointer', touchAction: 'none' };
+  const mins = String(Math.floor(countdown / 60)).padStart(2, '0');
+  const secs = String(countdown % 60).padStart(2, '0');
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: '#14110c', display: 'flex', flexDirection: 'column', color: '#fff', fontFamily: 'system-ui, sans-serif' }}>
@@ -447,12 +530,19 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       </div>
 
       <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '6px 10px', background: '#1c1810' }}>
-        {SIZE_FILTERS.map((s) => <button key={s} type="button" style={chip(filter === s)} onClick={() => setFilter(s)}>{s}</button>)}
+        {availableSizes.map((s) => <button key={s} type="button" style={chip(filter === s)} onClick={() => setFilter(s)}>{s}</button>)}
       </div>
 
       <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '4px 10px 6px', background: '#1c1810' }}>
         {Object.keys(LIGHTS).map((k) => <button key={k} type="button" style={chip(lightMode === k)} onClick={() => setLightMode(k)}>{LIGHTS[k].label}</button>)}
       </div>
+
+      {countdown > 0 && (
+        <div style={{ background: '#14532d', color: '#fff', padding: '6px 12px', fontSize: 12, fontWeight: 800, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span>Factory Order Dispatch Lock Active: {mins}:{secs}</span>
+          <button type="button" onClick={() => setCountdown(0)} style={{ background: 'none', border: 'none', color: '#bbf7d0', fontWeight: 800, cursor: 'pointer' }}>✕</button>
+        </div>
+      )}
 
       <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
         <div ref={mountRef} style={{ width: '100%', height: '100%', background: '#222', cursor: 'grab', touchAction: 'none' }} />
@@ -460,7 +550,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
         {activePanel && (
           <div style={{ position: 'absolute', top: 8, right: 8, background: 'rgba(0,0,0,.72)', color: '#fff', padding: '5px 10px', borderRadius: 8, fontSize: 11.5, textAlign: 'right' }}>
             <div style={{ fontWeight: 700, color: LIB.GOLD }}>{activePanel.size_key} • Panel {safeIdx + 1}/{flat.length}</div>
-            <div>{activePanel.concept}</div>
+            <div>Tap any tile to select</div>
           </div>
         )}
         {sub && <div style={{ position: 'absolute', top: 54, left: '50%', transform: 'translateX(-50%)', background: 'rgba(0,0,0,.82)', color: '#fff', padding: '8px 14px', borderRadius: 12, maxWidth: '88%', textAlign: 'center', fontSize: 12.5 }}>{sub}</div>}
@@ -497,3 +587,6 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
     </div>
   );
 }
+
+
+
