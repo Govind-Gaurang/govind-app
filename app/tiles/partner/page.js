@@ -1,8 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { C, CLUSTERS } from '../../../lib/tiles/theme';
+import { C } from '../../../lib/tiles/theme';
 import PdfImporter from './PdfImporter';
+
+const CLUSTERS = [
+  { id: 'NH_8A', label: '8A National Highway, Morbi' },
+  { id: 'JETPAR_ROAD', label: 'Jetpar Road, Morbi' },
+  { id: 'LAKHDHIRPUR_ROAD', label: 'Lakhdhirpur Road, Morbi' },
+  { id: 'RAFALESHWAR', label: 'Rafaleshwar, Morbi' },
+  { id: 'THANGADH', label: 'Thangadh Sanitaryware Hub' }
+];
 
 const inp = { width: '100%', padding: 10, borderRadius: 10, border: '1.5px solid #CBD5E1', fontSize: 13.5, boxSizing: 'border-box', marginTop: 4 };
 const btn = { width: '100%', padding: 13, borderRadius: 12, border: 0, background: C.red, color: '#fff', fontWeight: 900, fontSize: 14, cursor: 'pointer' };
