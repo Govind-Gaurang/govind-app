@@ -14,15 +14,15 @@ const S = {
 
 const GRIDS = {
   auto: null,
-  one:,
-  two:,
-  four:,
-  six:,
+  one: new Array(1, 1),
+  two: new Array(2, 1),
+  four: new Array(2, 2),
+  six: new Array(3, 2),
 };
 
 export default function PdfImporter({ factoryId }) {
   const [file, setFile] = useState(null);
-  const [def, setDef] = useState({ size: SIZES[3], body: BODIES[1], finish: FINISHES[0], inr: '680', usd: '8.5', layout: 'auto' });
+  const [def, setDef] = useState({ size: SIZES.at(3), body: BODIES.at(1), finish: FINISHES.at(0), inr: '680', usd: '8.5', layout: 'auto' });
   const [tiles, setTiles] = useState([]);
   const [prog, setProg] = useState('');
   const [busy, setBusy] = useState(false);
