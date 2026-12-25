@@ -225,7 +225,8 @@ export default function Showroom3D({ factory, lang, country, onClose }) {
 
             const code = prod.design_code || it.design_code || `D-${100 + seed}`;
             const sz = p.size_key || it.size || '2x4 ft';
-            const stTex = stickerTexture(`${sz} • ${fin} • ${code}`);
+            const stTex = await stickerTexture(`${sz} • ${fin} • ${code}`);
+            if (myToken !== buildToken) return;
             const stMesh = new THREE.Mesh(
               new THREE.PlaneGeometry(0.76, 0.14),
               new THREE.MeshBasicMaterial({ map: stTex, transparent: true })
