@@ -11,18 +11,29 @@ export default function RoomModal({ product, onClose }) {
   const [room, setRoom] = useState('kitchen');
   const [roomL, setRoomL] = useState(12);
   const [roomW, setRoomW] = useState(10);
-  const [tilesAcross, setTilesAcross] = useState(6);
-  const [groutPx, setGroutPx] = useState(4);
+  const [tilesAcross, setTilesAcross] = useState(5);
+  const [groutPx, setGroutPx] = useState(3);
   const [texUrl, setTexUrl] = useState(faceUrl(product) || product?.image_url || product?.url || '');
   const [pts, setPts] = useState(new Array(
-    { x: 0.2, y: 0.5 },
-    { x: 0.8, y: 0.5 },
-    { x: 0.92, y: 0.92 },
-    { x: 0.08, y: 0.92 }
+    { x: 0.15, y: 0.22 },
+    { x: 0.85, y: 0.22 },
+    { x: 0.85, y: 0.85 },
+    { x: 0.15, y: 0.85 }
   ));
   const [drag, setDrag] = useState(-1);
   const cv = useRef(null);
   const threeBox = useRef(null);
+
+  const handleFile = (e) => {
+    const f = e.target.files?.at(0);
+    if (!f) return;
+    setPhotoName(f.name || 'Camera Photo');
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setPhoto(reader.result);
+    };
+    reader.readAsDataURL(f);
+  };
 
   useEffect(() => {
     const direct = faceUrl(product) || product?.image_url || product?.url || product?.texture_url;
@@ -46,9 +57,7 @@ export default function RoomModal({ product, onClose }) {
     const c = cv.current;
     const ctx = c.getContext('2d');
     const bg = new Image();
-    bg.crossOrigin = 'anonymous';
     const tile = new Image();
-    tile.crossOrigin = 'anonymous';
 
     bg.onload = () => {
       c.width = 720;
@@ -65,18 +74,23 @@ export default function RoomModal({ product, onClose }) {
         ctx.clip();
 
         if (tile.complete && tile.naturalWidth) {
-          const tileSize = Math.max(40, Math.round(c.width / Math.max(2, tilesAcross)));
+          const minX = Math.min(p.at(0).x, p.at(1).x, p.at(2).x, p.at(3).x);
+          const maxX = Math.max(p.at(0).x, p.at(1).x, p.at(2).x, p.at(3).x);
+          const boxW = Math.max(120, maxX - minX);
+          const tileSize = Math.max(36, Math.round(boxW / Math.max(2, tilesAcross)));
           const off = document.createElement('canvas');
           off.width = tileSize + groutPx;
           off.height = tileSize + groutPx;
           const octx = off.getContext('2d');
-          octx.fillStyle = '#dcd7cc';
+          octx.fillStyle = '#e5e0d6';
           octx.fillRect(0, 0, off.width, off.height);
           octx.drawImage(tile, 0, 0, tileSize, tileSize);
           const pat = ctx.createPattern(off, 'repeat');
           if (pat) {
+            ctx.globalAlpha = 0.94;
             ctx.fillStyle = pat;
             ctx.fillRect(0, 0, c.width, c.height);
+            ctx.globalAlpha = 1.0;
           }
         }
         ctx.restore();
@@ -92,10 +106,10 @@ export default function RoomModal({ product, onClose }) {
         p.forEach((q) => {
           ctx.fillStyle = GOLD;
           ctx.beginPath();
-          ctx.arc(q.x, q.y, 14, 0, Math.PI * 2);
+          ctx.arc(q.x, q.y, 15, 0, Math.PI * 2);
           ctx.fill();
           ctx.strokeStyle = '#111';
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2.5;
           ctx.stroke();
         });
       };
@@ -132,8 +146,8 @@ export default function RoomModal({ product, onClose }) {
       const cam = new THREE.PerspectiveCamera(56, el.clientWidth / 320, 0.1, 50);
       cam.position.set(0, 1.55, lScale * 0.85);
       cam.lookAt(0, 1.1, 0);
-      scene.add(new THREE.AmbientLight(0xffffff, 1.1));
-      const dl = new THREE.DirectionalLight(0xffffff, 1.3);
+      scene.add(new THREE.AmbientLight(0xffffff, 1.15));
+      const dl = new THREE.DirectionalLight(0xffffff, 1.35);
       dl.position.set(2, 4, 3);
       scene.add(dl);
 
@@ -153,11 +167,14 @@ export default function RoomModal({ product, onClose }) {
         color: tex ? 0xffffff : 0xebe6dc,
         roughness: 0.25,
       });
+      const plainFloorMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c7, roughness: 0.7 });
+      const plainWallMat = new THREE.MeshStandardMaterial({ color: 0xf2eee6, roughness: 0.85 });
 
-      const floor = new THREE.Mesh(new THREE.PlaneGeometry(wScale, lScale), tileMat);
+      const isStair = room === 'staircase';
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(wScale, lScale), isStair ? plainFloorMat : tileMat);
       floor.rotation.x = -Math.PI / 2;
       scene.add(floor);
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(wScale, 3), wallMat);
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(wScale, 3), isStair ? plainWallMat : wallMat);
       back.position.set(0, 1.5, -lScale / 2);
       scene.add(back);
 
@@ -184,9 +201,10 @@ export default function RoomModal({ product, onClose }) {
         sofa.position.set(0, 0.33, -lScale / 2 + 0.7);
         scene.add(sofa);
       } else {
-        for (let i = 0; i < 6; i++) {
-          const step = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.18, 0.34), tileMat);
-          step.position.set(0, 0.09 + i * 0.18, -0.4 - i * 0.34);
+        const stepW = Math.min(wScale * 0.65, 2.4);
+        for (let i = 0; i < 7; i++) {
+          const step = new THREE.Mesh(new THREE.BoxGeometry(stepW, 0.2, 0.36), tileMat);
+          step.position.set(0, 0.1 + i * 0.2, 0.6 - i * 0.36);
           scene.add(step);
         }
       }
@@ -203,7 +221,6 @@ export default function RoomModal({ product, onClose }) {
       renderer?.dispose();
     };
   }, [tab, room, roomL, roomW, texUrl, product]);
-
   const onMove = (e) => {
     if (drag < 0 || !cv.current) return;
     const r = cv.current.getBoundingClientRect();
@@ -233,28 +250,31 @@ export default function RoomModal({ product, onClose }) {
 
       {tab === 'photo' ? (
         <div style={{ flex: 1, overflow: 'auto', padding: 12, textAlign: 'center' }}>
-          <label style={{ display: 'block', padding: '12px 16px', borderRadius: 10, border: `1px dashed ${GOLD}`, color: GOLD, fontWeight: 800, marginBottom: 8, cursor: 'pointer' }}>
-            Snap / Upload Floor or Wall Photo
-            <input type="file" accept="image/*" style={{ display: 'none' }}
-              onChange={(e) => {
-                const f = e.target.files?.at(0);
-                if (f) { setPhoto(URL.createObjectURL(f)); setPhotoName(f.name); }
-              }} />
-          </label>
-          {photoName && <div style={{ fontSize: 12, color: '#4ade80', fontWeight: 700, marginBottom: 8 }}>Photo Uploaded: {photoName}</div>}
+          <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+            <div onClick={() => document.getElementById('govind-cam-inp')?.click()} style={{ flex: 1, padding: '11px 8px', borderRadius: 10, background: GOLD, color: '#111', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>
+              Take Live Photo (Camera)
+            </div>
+            <div onClick={() => document.getElementById('govind-gal-inp')?.click()} style={{ flex: 1, padding: '11px 8px', borderRadius: 10, border: `1px solid ${GOLD}`, color: GOLD, fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>
+              Choose From Gallery
+            </div>
+            <input id="govind-cam-inp" type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={handleFile} />
+            <input id="govind-gal-inp" type="file" accept="image/*" style={{ display: 'none' }} onChange={handleFile} />
+          </div>
+
+          {photoName && <div style={{ fontSize: 12, color: '#4ade80', fontWeight: 700, marginBottom: 8 }}>Photo Ready: {photoName}</div>}
 
           {photo ? (
             <canvas ref={cv} onMouseDown={down} onMouseMove={onMove} onMouseUp={() => setDrag(-1)}
               onTouchStart={down} onTouchMove={onMove} onTouchEnd={() => setDrag(-1)}
               style={{ width: '100%', maxWidth: 480, borderRadius: 10, touchAction: 'none', border: '1px solid #444' }} />
           ) : (
-            <div style={{ padding: 30, background: '#1c1810', borderRadius: 10, color: '#aaa', fontSize: 13 }}>
-              Tap above to take a photo or choose from gallery
+            <div style={{ padding: 26, background: '#1c1810', borderRadius: 10, color: '#bbb', fontSize: 13 }}>
+              Tap Camera to snap your wall/floor or choose a photo from Gallery
             </div>
           )}
 
           <div style={{ textAlign: 'left', maxWidth: 480, margin: '10px auto 0' }}>
-            <div style={{ fontSize: 12, color: '#bbb', marginBottom: 8 }}>Drag the 4 gold pins to the corners of your floor or wall.</div>
+            <div style={{ fontSize: 12, color: '#bbb', marginBottom: 8 }}>Drag the 4 gold pins to match your wall or floor corners.</div>
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Tiles across: {tilesAcross}</div>
             <input type="range" min="2" max="14" value={tilesAcross} onChange={(e) => setTilesAcross(Number(e.target.value))} style={{ width: '100%', marginBottom: 8 }} />
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Grout: {groutPx}px</div>
@@ -264,8 +284,8 @@ export default function RoomModal({ product, onClose }) {
           {photo && (
             <a download="govind-tile-preview.png" href={cv.current?.toDataURL()}
               onClick={(e) => { if (cv.current) e.currentTarget.href = cv.current.toDataURL(); }}
-              style={{ display: 'block', maxWidth: 480, margin: '0 auto', padding: '12px', borderRadius: 10, background: GOLD, color: '#111', textDecoration: 'none', fontWeight: 800 }}>
-              Save Preview
+              style={{ display: 'block', maxWidth: 480, margin: '0 auto', padding: '12px', borderRadius: 10, background: '#1f8f4a', color: '#fff', textDecoration: 'none', fontWeight: 800 }}>
+              Save Preview Photo
             </a>
           )}
         </div>
@@ -282,8 +302,14 @@ export default function RoomModal({ product, onClose }) {
 
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', background: '#1c1810', padding: '8px 10px', borderRadius: 8, marginBottom: 8, fontSize: 12 }}>
             <span style={{ color: GOLD, fontWeight: 700 }}>Room Size:</span>
-            <label>L (ft): <input type="number" min="4" max="60" value={roomL} onChange={(e) => setRoomL(Number(e.target.value) || 10)} style={{ width: 48, padding: 4, borderRadius: 5, border: 0 }} /></label>
-            <label>W (ft): <input type="number" min="4" max="60" value={roomW} onChange={(e) => setRoomW(Number(e.target.value) || 10)} style={{ width: 48, padding: 4, borderRadius: 5, border: 0 }} /></label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <span>L (ft):</span>
+              <input type="number" min="4" max="60" value={roomL} onChange={(e) => setRoomL(Number(e.target.value) || 10)} style={{ width: 48, padding: 4, borderRadius: 5, border: 0 }} />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <span>W (ft):</span>
+              <input type="number" min="4" max="60" value={roomW} onChange={(e) => setRoomW(Number(e.target.value) || 10)} style={{ width: 48, padding: 4, borderRadius: 5, border: 0 }} />
+            </div>
             <span style={{ marginLeft: 'auto', color: '#4ade80', fontWeight: 700 }}>{(Number(roomL) || 0) * (Number(roomW) || 0)} sq.ft</span>
           </div>
 
