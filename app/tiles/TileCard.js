@@ -1,6 +1,10 @@
 'use client';
 import { useState } from 'react';
 import { GOLD, T, faceUrl, money, orderLink } from './lib';
+import TileBadges from './TileBadges';
+
+const BM_POS = new Array('0% 0%', '100% 0%', '0% 100%', '100% 100%');
+const BM_IDX = new Array(0, 1, 2, 3);
 
 export function TileVisual({ p, layout }) {
   const face = faceUrl(p);
@@ -8,31 +12,28 @@ export function TileVisual({ p, layout }) {
   const box = { width: '100%', aspectRatio: '1 / 1', background: '#eee', borderRadius: 10, overflow: 'hidden' };
   if (layout === 'single') return <div style={{ ...box, backgroundImage: `url(${face})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />;
   if (layout === 'bookmatch') {
-    const pos = ['0% 0%', '100% 0%', '0% 100%', '100% 100%'];
     return (
       <div style={{ ...box, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 0 }}>
-        {[0, 1, 2, 3].map((i) => (
+        {BM_IDX.map((i) => (
           <div key={i} style={bm.length >= 4
-            ? { backgroundImage: `url(${bm[i].url || bm[i].image_url})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-            : { backgroundImage: `url(${bm[0]?.url || bm[0]?.image_url || face})`, backgroundSize: '200% 200%', backgroundPosition: pos[i] }} />
+            ? { backgroundImage: `url(${bm.at(i)?.url || bm.at(i)?.image_url})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+            : { backgroundImage: `url(${bm.at(0)?.url || bm.at(0)?.image_url || face})`, backgroundSize: '200% 200%', backgroundPosition: BM_POS.at(i) }} />
         ))}
       </div>
     );
   }
   return <div style={{ ...box, backgroundImage: `url(${face})`, backgroundSize: '25% 25%', backgroundRepeat: 'repeat' }} />;
 }
-
 export default function TileCard({ p, layout, lang, country, onTry }) {
   const t = T[lang] || T.en;
-  const sku = (p.tile_skus || [])[0];
+  const sku = (p.tile_skus || new Array()).at(0);
   const [qty, setQty] = useState(10);
   const sizeText = p.size_label || p.size_code;
-  const info = [
+  const info = new Array(
     sizeText && `Size: ${sizeText}`,
     sku?.sqft_per_box && `${sku.sqft_per_box} sq.ft/box`,
-    sku?.kg_per_box && `${sku.kg_per_box} kg/box`,
-    p.thickness_mm && `${p.thickness_mm} mm`
-  ].filter(Boolean);
+    sku?.kg_per_box && `${sku.kg_per_box} kg/box`
+  ).filter(Boolean);
   const btn = { border: 'none', width: 34, height: 34, fontSize: 18, fontWeight: 800, background: '#f0f0f0', cursor: 'pointer' };
   const factoryName = p.tile_factories?.name || p.tile_factories?.business_name || 'Morbi Ceramic';
 
@@ -41,14 +42,10 @@ export default function TileCard({ p, layout, lang, country, onTry }) {
       <TileVisual p={p} layout={layout} />
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, gap: 6 }}>
         <div style={{ fontWeight: 800, fontSize: 15 }}>{p.name}</div>
-        {p.body_type && (
-          <span style={{ background: '#14110c', color: GOLD, fontSize: 11, padding: '3px 8px', borderRadius: 10, whiteSpace: 'nowrap', height: 'fit-content', fontWeight: 700 }}>
-            {p.body_type}
-          </span>
-        )}
       </div>
       <div style={{ fontSize: 12, color: '#666' }}>{p.finish} · {factoryName}</div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '6px 0' }}>
+      <TileBadges product={p} />
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '4px 0 6px' }}>
         {info.map((v) => <span key={v} style={{ fontSize: 11, background: '#f4f4f6', padding: '3px 8px', borderRadius: 8, fontWeight: 600 }}>{v}</span>)}
       </div>
       <div style={{ fontSize: 18, fontWeight: 800 }}>
