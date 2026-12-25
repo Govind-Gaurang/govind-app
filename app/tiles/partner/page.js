@@ -1,10 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { C, CLUSTERS, ZONES } from '../../../lib/tiles/theme';
+import { C, CLUSTERS } from '../../../lib/tiles/theme';
 import PdfImporter from './PdfImporter';
-import ProductForm from './ProductForm';
-import RackBuilder from './RackBuilder';
 
 const inp = { width: '100%', padding: 10, borderRadius: 10, border: '1.5px solid #CBD5E1', fontSize: 13.5, boxSizing: 'border-box', marginTop: 4 };
 const btn = { width: '100%', padding: 13, borderRadius: 12, border: 0, background: C.red, color: '#fff', fontWeight: 900, fontSize: 14, cursor: 'pointer' };
@@ -13,7 +11,6 @@ export default function PartnerPortalPage() {
   const [phone, setPhone] = useState('');
   const [factory, setFactory] = useState(null);
   const [products, setProducts] = useState([]);
-  const [racks, setRacks] = useState([]);
   const [orders, setOrders] = useState([]);
   const [tab, setTab] = useState('pdf');
   const [busy, setBusy] = useState(false);
@@ -45,7 +42,6 @@ export default function PartnerPortalPage() {
       localStorage.setItem('govind_partner_phone', clean);
       setFactory(d.factory || null);
       setProducts(d.products || []);
-      setRacks(d.racks || []);
       setOrders(d.orders || []);
     } catch {
       setMsg('Could not load factory profile.');
@@ -139,17 +135,15 @@ export default function PartnerPortalPage() {
           </div>
 
           <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-            {[['pdf', 'PDF Importer'], ['upload', 'Single Upload'], ['racks', `3D Racks (${racks.length})`], ['orders', `Orders (${orders.length})`]].map(([k, l]) => (
+            {[['pdf', '1-Click PDF Importer'], ['orders', `Direct Orders (${orders.length})`]].map(([k, l]) => (
               <button key={k} type="button" onClick={() => setTab(k)}
-                style={{ flex: 1, padding: '10px 4px', borderRadius: 10, border: 0, fontWeight: 800, fontSize: 11.5, background: tab === k ? C.red : '#fff', color: tab === k ? '#fff' : C.ink }}>
+                style={{ flex: 1, padding: '10px 6px', borderRadius: 10, border: 0, fontWeight: 800, fontSize: 12.5, background: tab === k ? C.red : '#fff', color: tab === k ? '#fff' : C.ink }}>
                 {l}
               </button>
             ))}
           </div>
 
           {tab === 'pdf' && <PdfImporter factoryId={factory.id} />}
-          {tab === 'upload' && <ProductForm factory={factory} zones={ZONES} onSaved={() => loadFactory(phone)} />}
-          {tab === 'racks' && <RackBuilder factory={factory} products={products} racks={racks} onSaved={() => loadFactory(phone)} />}
           {tab === 'orders' && (
             <div style={{ display: 'grid', gap: 10 }}>
               {orders.length === 0 ? <p style={{ textAlign: 'center', color: C.sub }}>No direct factory orders yet.</p> : orders.map((o) => (
