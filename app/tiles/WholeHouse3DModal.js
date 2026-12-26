@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import { supabase } from '../../lib/supabase';
 import { useCurrency, priceInCurrency, formatMoney } from '../../lib/currency';
 import CurrencySwitcher from './CurrencySwitcher';
-import { G, arr, tileMm, procDataUrl, waLink } from './itemUtils';
+import { G, arr, tileMm, waLink } from './itemUtils';
 import { trackActivity, getBuyer, saveBuyer } from './track';
-import { useHousePlan, SURFACES, TREAD_FT, RISER_FT } from './housePlanStore';
+import { useHousePlan, SURFACES, TREAD_FT, RISER_FT, lookDataUrl, isSlippery, needsAntiSlip, SAFETY_NOTE } from './housePlanStore';
 
 const PRESETS = [
   { key: 'top', label: 'Full House Top View' },
@@ -64,12 +64,24 @@ function goalFrom(bb, pitch, yaw) {
   return { tx: bb.cx, ty: 1.5, tz: bb.cz, yaw: yaw, pitch: pitch, dist: Math.max(12, span * 1.15 + 9) };
 }
 
+function StatusBadge({ status }) {
+  const ok = status === 'confirmed';
+  return (
+    <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 10, fontSize: 10, fontWeight: 700, letterSpacing: 0.5, background: ok ? '#12331a' : '#3a2a08', color: ok ? '#6fdc8c' : '#ffcf70', border: '1px solid ' + (ok ? '#2c7a41' : '#e0a030'), whiteSpace: 'nowrap' }}>
+      {ok ? 'CONFIRMED' : 'PENDING'}
+    </span>
+  );
+}
+
 export default function WholeHouse3DModal({ onClose }) {
   const { code, setCode, rates, live } = useCurrency();
   const hp = useHousePlan();
   const [tab, setTab] = useState(1);
   const [buyer, setBuyer] = useState({ name: '', phone: '', city: '' });
   const [msg, setMsg] = useState('');
+  const [targetId, setTargetId] = useState('');
+  const [toast, setToast] = useState('');
+  const [sampleOpen, setSampleOpen] = useState(true);
   const hostRef = useRef(null);
   const overlayRef = useRef(null);
   const imgCache = useRef({});
@@ -194,8 +206,8 @@ export default function WholeHouse3DModal({ onClose }) {
         const im = new Image();
         im.crossOrigin = 'anonymous';
         im.onload = () => res(im);
-        im.onerror = () => { const f = new Image(); f.onload = () => res(f); f.src = procDataUrl(item, 512, 512); };
-        im.src = item.texture_url || procDataUrl(item, 512, 512);
+        im.onerror = () => { const f = new Image(); f.onload = () => res(f); f.src = lookDataUrl(item); };
+        im.src = item.texture_url || lookDataUrl(item);
       });
       return imgCache.current[key];
     };
@@ -214,8 +226,10 @@ export default function WholeHouse3DModal({ onClose }) {
       });
       return m;
     };
-    const solid = (hex) => reg(new THREE.MeshStandardMaterial({ color: hex, roughness: 0.85 }));
+    const solid = (hex, rough) => reg(new THREE.MeshStandardMaterial({ color: hex, roughness: rough || 0.85 }));
     const wallN = solid(0xe9e5dc), floorN = solid(0xcdc7ba), counterM = solid(0x6b5a48), groundM = solid(0x1c2024), topM = solid(0xf4f1ea);
+    const ceramicM = solid(0xf8fafc, 0.2), chromeM = solid(0x94a3b8, 0.3), bedM = solid(0x8c5a32, 0.7), sheetM = solid(0xf1f5f9, 0.85), sofaM = solid(0x475569, 0.8), tvM = solid(0x0f172a, 0.2);
+
     const add = (geo, mat, x, y, z, rx) => {
       reg(geo);
       const m = new THREE.Mesh(geo, mat);
@@ -226,6 +240,7 @@ export default function WholeHouse3DModal({ onClose }) {
     };
     const pick = (roomId, surface) => arr(entries).find((e) => e.roomId === roomId && e.surface === surface) || null;
     const extFor = (roomId) => pick(roomId, 'exterior_wall') || arr(entries).find((e) => e.surface === 'exterior_wall') || null;
+    const tag = (e) => (e && e.status === 'confirmed' ? ' [CONFIRMED]' : ' [PENDING]');
     const addLabel = (lines, x, y, z) => {
       const div = document.createElement('div');
       div.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;background:rgba(0,0,0,0.72);color:#fff;border:1px solid ' + G + ';border-radius:6px;padding:3px 6px;font:11px/1.3 sans-serif;white-space:nowrap;text-align:center;';
@@ -259,13 +274,28 @@ export default function WholeHouse3DModal({ onClose }) {
         add(new THREE.BoxGeometry(b.w, h, t), [wallN, wallN, topM, topM, intBack, extBack], b.x + b.w / 2, h / 2, b.z + t / 2);
         add(new THREE.BoxGeometry(t, h, b.d), [sideWall(), ex ? tiled(ex, b.d, h) : wallN, topM, topM, wallN, wallN], b.x + t / 2, h / 2, b.z + b.d / 2);
         add(new THREE.BoxGeometry(t, h, b.d), [ex ? tiled(ex, b.d, h) : wallN, sideWall(), topM, topM, wallN, wallN], b.x + b.w - t / 2, h / 2, b.z + b.d / 2);
+
         if (kitchen) {
           add(new THREE.BoxGeometry(b.w - 1, 2.9, 2), counterM, b.x + b.w / 2, 1.45, b.z + t + 1.05);
           if (wl && feature) add(new THREE.PlaneGeometry(b.w - 1, 3), tiled(wl, b.w - 1, 3), b.x + b.w / 2, 4.6, b.z + t + 0.03);
+        } else if (r.roomCategory === 'bathroom') {
+          add(new THREE.BoxGeometry(1.4, 1.5, 2.1), ceramicM, b.x + 1.4, 0.75, b.z + t + 1.1);
+          add(new THREE.BoxGeometry(1.4, 1.3, 0.6), ceramicM, b.x + 1.4, 2.0, b.z + t + 0.35);
+          add(new THREE.BoxGeometry(1.8, 0.6, 1.4), ceramicM, b.x + b.w - 1.6, 2.6, b.z + t + 0.75);
+          add(new THREE.BoxGeometry(0.15, 3.5, 0.15), chromeM, b.x + b.w / 2, 5.2, b.z + t + 0.2);
+        } else if (r.roomCategory === 'bedroom') {
+          const bw = Math.min(6, b.w - 2), bd = Math.min(6.5, b.d - 2);
+          add(new THREE.BoxGeometry(bw, 1.3, bd), bedM, b.x + b.w / 2, 0.65, b.z + t + bd / 2 + 0.2);
+          add(new THREE.BoxGeometry(bw - 0.3, 0.4, bd - 0.3), sheetM, b.x + b.w / 2, 1.5, b.z + t + bd / 2 + 0.2);
+        } else if (r.roomCategory === 'hall') {
+          const sw = Math.min(7, b.w - 2);
+          add(new THREE.BoxGeometry(sw, 1.4, 2.4), sofaM, b.x + b.w / 2, 0.7, b.z + b.d - 1.8);
+          add(new THREE.BoxGeometry(Math.min(5, b.w - 2), 2.5, 0.2), tvM, b.x + b.w / 2, 4.5, b.z + t + 0.15);
         }
-        if (fl) lines.push('Floor: ' + (fl.item.design_code || fl.item.name));
-        if (wl) lines.push((kitchen && feature ? 'Backsplash: ' : 'Wall: ') + (wl.item.design_code || wl.item.name));
-        if (ex) lines.push('Exterior: ' + (ex.item.design_code || ex.item.name));
+
+        if (fl) lines.push('Floor: ' + (fl.item.design_code || fl.item.name) + tag(fl));
+        if (wl) lines.push((kitchen && feature ? 'Backsplash: ' : 'Wall: ') + (wl.item.design_code || wl.item.name) + tag(wl));
+        if (ex) lines.push('Exterior: ' + (ex.item.design_code || ex.item.name) + tag(ex));
         addLabel(lines, b.x + b.w / 2, h + 1.2, b.z + b.d / 2);
       } else if (b.kind === 'stairs') {
         const n = Math.max(2, Math.min(40, Number(r.stepCount) || 18));
@@ -278,11 +308,11 @@ export default function WholeHouse3DModal({ onClose }) {
           add(new THREE.BoxGeometry(b.w, hgt, TREAD_FT), [wallN, wallN, tread, wallN, riser, wallN], b.x + b.w / 2, hgt / 2, zc);
         }
         lines[0] = r.roomName + ' (' + n + ' steps)';
-        if (st2) lines.push('Steps: ' + (st2.item.design_code || st2.item.name));
+        if (st2) lines.push('Steps: ' + (st2.item.design_code || st2.item.name) + tag(st2));
         addLabel(lines, b.x + b.w / 2, n * RISER_FT + 2, b.z + b.d / 2);
       } else {
         add(new THREE.PlaneGeometry(b.w, b.d), fl ? tiled(fl, b.w, b.d) : floorN, b.x + b.w / 2, 0.03, b.z + b.d / 2, -Math.PI / 2);
-        if (fl) lines.push('Tile: ' + (fl.item.design_code || fl.item.name));
+        if (fl) lines.push('Tile: ' + (fl.item.design_code || fl.item.name) + tag(fl));
         addLabel(lines, b.x + b.w / 2, 2, b.z + b.d / 2);
       }
     });
@@ -307,6 +337,29 @@ export default function WholeHouse3DModal({ onClose }) {
       arr(labels).forEach((l) => { if (l.el.parentNode) l.el.parentNode.removeChild(l.el); });
     };
   }, [blocks, entries]);
+  const target = arr(entries).find((e) => e.entryId === targetId) || arr(entries).find((e) => e.status !== 'confirmed') || arr(entries)[0] || null;
+  const samples = arr(hp.shortlist);
+  const pendingCount = arr(entries).filter((e) => e.status !== 'confirmed').length;
+  const targetWarn = !!(target && isSlippery(target.item) && needsAntiSlip(target.roomCategory, target.surface));
+
+  function applySample(sm) {
+    if (!target) return;
+    hp.swapEntryItem(target.entryId, sm);
+    setTargetId(target.entryId);
+    setToast('Showing ' + (sm.design_code || sm.name) + ' on ' + target.roomName + ' - ' + SURFACES[target.surface] + '. Tap Lock to confirm.');
+    trackActivity({ id: sm.factory_id, name: sm.factory_name }, { design_code: sm.design_code, name: sm.name, size_code: sm.size, finish: sm.finish }, 'room_test', { roomType: target.roomCategory, area: target.areaSqft });
+  }
+
+  function lockTarget(entry) {
+    const t = entry || target;
+    if (!t) return;
+    hp.lockEntry(t.entryId);
+    trackActivity({ id: t.item.factory_id, name: t.item.factory_name }, { design_code: t.item.design_code, name: t.item.name, size_code: t.item.size, finish: t.item.finish }, 'lock_tile', { boxes: t.boxes, roomType: t.roomCategory, area: t.areaSqft });
+    const nxt = arr(entries).find((e) => e.entryId !== t.entryId && e.status !== 'confirmed');
+    if (nxt) { setTargetId(nxt.entryId); setToast('Locked ' + t.roomName + ' - ' + SURFACES[t.surface] + '. Next: ' + nxt.roomName + ' - ' + SURFACES[nxt.surface] + '.'); }
+    else { setToast('Locked ' + t.roomName + ' - ' + SURFACES[t.surface] + '. Every surface is confirmed. You can place your order now.'); }
+  }
+
   function goPreset(key) {
     const st = S.current;
     const g = st.presets[key] || st.presets.top;
@@ -325,14 +378,17 @@ export default function WholeHouse3DModal({ onClose }) {
   }, [entries]);
 
   const calc = useMemo(() => {
-    let sub = 0, unpriced = 0, fill = 0;
+    let sub = 0, unpriced = 0, fill = 0, totalKg = 0;
     arr(entries).forEach((e) => {
       const per = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, code, rates);
       if (per > 0) sub += per * e.boxes; else unpriced += 1;
       fill += e.boxes / (Number(e.item.boxes_20ft) || 1000);
+      totalKg += e.boxes * (Number(e.item.kg_per_box) || 27);
     });
     const gst = code === 'INR' ? sub * 0.18 : 0;
-    return { sub, gst, total: sub + gst, unpriced, fill };
+    const tons = Math.round((totalKg / 1000) * 100) / 100;
+    const vehicle = tons <= 10 ? '10-Ton Eicher Truck' : tons <= 16 ? '16-Ton 6-Wheeler Truck' : '28-Ton Trailer / 20ft Container';
+    return { sub, gst, total: sub + gst, unpriced, fill, tons, vehicle };
   }, [entries, code, rates]);
 
   const factories = useMemo(() => {
@@ -347,7 +403,7 @@ export default function WholeHouse3DModal({ onClose }) {
 
   function lineText(e) {
     const per = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, code, rates);
-    return '- ' + e.roomName + (e.roomCategory === 'staircase' ? ' (' + e.stepCount + ' steps)' : '') + ' / ' + SURFACES[e.surface] + ': ' + (e.item.design_code || e.item.name) + ', ' + e.item.size + ' mm, ' + (e.item.finish || '-') + ', ' + e.areaSqft + ' sq.ft, ' + e.boxes + ' boxes' + (e.bookmatch ? ', bookmatch' : '') + (per > 0 ? ', ' + formatMoney(per * e.boxes, code) : ', price on request');
+    return '- [' + (e.status === 'confirmed' ? 'CONFIRMED' : 'PENDING') + '] ' + e.roomName + (e.roomCategory === 'staircase' ? ' (' + e.stepCount + ' steps)' : '') + ' / ' + SURFACES[e.surface] + ': ' + (e.item.design_code || e.item.name) + ', ' + e.item.size + ' mm, ' + (e.item.finish || '-') + ', ' + e.areaSqft + ' sq.ft, ' + e.boxes + ' boxes' + (e.bookmatch ? ', bookmatch' : '') + (per > 0 ? ', ' + formatMoney(per * e.boxes, code) : ', price on request');
   }
 
   function orderFor(f) {
@@ -369,7 +425,7 @@ export default function WholeHouse3DModal({ onClose }) {
       list.map(lineText).join('\n'),
       '',
       'Total area: ' + Math.round(sq * 10) / 10 + ' sq.ft',
-      'Total boxes: ' + bx,
+      'Total boxes: ' + bx + ' (~' + calc.tons + ' Tons - ' + calc.vehicle + ')',
       any ? 'Estimated subtotal: ' + formatMoney(sub, code) + (code === 'INR' ? ' + GST 18% ' + formatMoney(gst, code) + ' = ' + formatMoney(sub + gst, code) : '') : 'Please share live factory rates.',
     ].join('\n');
     try { window.open(waLink(f.whatsapp, text), '_blank'); } catch (er) {}
@@ -417,22 +473,61 @@ export default function WholeHouse3DModal({ onClose }) {
             </div>
           ) : null}
         </div>
+        {arr(entries).length > 0 ? (
+          <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#121212', borderTop: '1px solid ' + G, padding: '6px 10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button onClick={() => setSampleOpen(!sampleOpen)} style={{ flex: '0 0 auto', padding: '8px 10px', minHeight: 40, fontSize: 12, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 8 }}>
+                Samples ({samples.length}) {sampleOpen ? 'Hide' : 'Show'}
+              </button>
+              {target ? (
+                <select value={target.entryId} onChange={(e) => { setTargetId(e.target.value); setToast(''); }} style={{ flex: 1, minWidth: 0, padding: 9, fontSize: 13, borderRadius: 8, border: '1px solid #444', background: '#111', color: '#fff' }}>
+                  {arr(entries).map((e) => <option key={e.entryId} value={e.entryId}>{e.roomName} - {SURFACES[e.surface]} ({e.status === 'confirmed' ? 'CONFIRMED' : 'PENDING'})</option>)}
+                </select>
+              ) : null}
+              <span style={{ fontSize: 11, color: '#bbb', whiteSpace: 'nowrap' }}>{pendingCount} pending</span>
+            </div>
+            {sampleOpen && target ? (
+              <div>
+                <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 0', WebkitOverflowScrolling: 'touch' }}>
+                  {samples.length === 0 ? <div style={{ fontSize: 12, color: '#999' }}>Shortlist samples in the showroom with + Shortlist Sample, then tap them here to try on this surface.</div> : null}
+                  {arr(samples).map((sm, i) => {
+                    const on = String(target.item.id) === String(sm.id) && target.item.design_code === sm.design_code;
+                    return (
+                      <button key={String(sm.id) + sm.design_code + i} onClick={() => applySample(sm)} style={{ flex: '0 0 auto', width: 58, padding: 0, background: 'none', border: 'none', color: '#ddd', textAlign: 'center' }}>
+                        <div style={{ width: 54, height: 54, borderRadius: 8, border: on ? '3px solid ' + G : '1px solid #444', boxSizing: 'border-box', backgroundColor: '#222', backgroundImage: sm.texture_url ? 'url(' + sm.texture_url + ')' : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }} />
+                        <div style={{ fontSize: 9, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(i + 1) + '. ' + (sm.design_code || sm.name)}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+                {targetWarn ? <div style={{ padding: 8, marginBottom: 6, background: '#3a2a08', border: '1px solid #e0a030', borderRadius: 8, color: '#ffd98a', fontSize: 12 }}>{SAFETY_NOTE}</div> : null}
+                {toast ? <div style={{ fontSize: 12, color: '#9fe0ae', marginBottom: 6 }}>{toast}</div> : null}
+                {target.status === 'confirmed' ? (
+                  <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#6fdc8c', padding: '8px 0' }}>Locked / Confirmed. Tap a sample above to try another tile.</div>
+                ) : (
+                  <button onClick={() => lockTarget(null)} style={{ width: '100%', minHeight: 48, padding: 10, fontSize: 14, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 10, marginBottom: 4 }}>
+                    Lock / Confirm This Tile for {target.roomName} - {SURFACES[target.surface]}
+                  </button>
+                )}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '8px 10px calc(10px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid #2a2a2a', background: '#101010' }}>
           {arr(PRESETS).map((p) => <button key={p.key} style={chip(false)} onClick={() => goPreset(p.key)}>{p.label}</button>)}
         </div>
       </div>
-
       <div style={{ display: tab === 2 ? 'block' : 'none', flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 12px 24px' }}>
         {grouped.length === 0 ? <div style={{ color: '#aaa', fontSize: 14, padding: 16 }}>No tiles added yet.</div> : null}
         {arr(grouped).map((g) => (
           <div key={g.roomId} style={{ marginBottom: 12, background: '#151515', border: '1px solid #2c2c2c', borderRadius: 10, padding: 10 }}>
-            <div style={{ color: G, fontWeight: 700, marginBottom: 6 }}>{g.name}{g.category === 'staircase' ? ' (' + g.steps + ' steps)' : ''}</div>
+            <div style={{ color: G, fontWeight: 700, marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><span>{g.name}{g.category === 'staircase' ? ' (' + g.steps + ' steps)' : ''}</span><StatusBadge status={arr(g.list).every((x) => x.status === 'confirmed') ? 'confirmed' : 'pending'} /></div>
             {arr(g.list).map((e) => {
               const per = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, code, rates);
               return (
                 <div key={e.entryId} style={{ padding: '8px 0', borderTop: '1px solid #262626', fontSize: 13 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <span>{SURFACES[e.surface]}: <strong>{e.item.design_code || e.item.name}</strong> - {e.item.size} mm {e.bookmatch ? '- bookmatch' : ''}</span>
+                    <span>{SURFACES[e.surface]}: <strong>{e.item.design_code || e.item.name}</strong> - {e.item.size} mm {e.bookmatch ? '- bookmatch' : ''} <StatusBadge status={e.status} /></span>
                     <button onClick={() => hp.removeEntry(e.entryId)} style={{ background: 'none', border: '1px solid #666', color: '#ddd', borderRadius: 6, padding: '4px 8px', fontSize: 12 }}>Remove</button>
                   </div>
                   <div style={{ color: '#999', fontSize: 12 }}>{e.item.factory_name} - {e.areaSqft} sq.ft</div>
@@ -440,6 +535,7 @@ export default function WholeHouse3DModal({ onClose }) {
                     <button style={small} onClick={() => hp.updateEntry(e.entryId, { boxesManual: Math.max(1, e.boxes - 1) })}>-</button>
                     <strong style={{ minWidth: 60, textAlign: 'center' }}>{e.boxes} boxes</strong>
                     <button style={small} onClick={() => hp.updateEntry(e.entryId, { boxesManual: e.boxes + 1 })}>+</button>
+                    {e.status !== 'confirmed' ? <button onClick={() => lockTarget(e)} style={{ padding: '8px 10px', minHeight: 36, fontSize: 12, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 8 }}>Lock</button> : null}
                     <span style={{ marginLeft: 'auto' }}>{per > 0 ? formatMoney(per * e.boxes, code) : 'On Request'}</span>
                   </div>
                 </div>
@@ -453,17 +549,19 @@ export default function WholeHouse3DModal({ onClose }) {
             <div style={{ background: '#151515', border: '1px solid ' + G, borderRadius: 10, padding: 12, fontSize: 14, marginBottom: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Grand total area</span><strong>{hp.totals.sqft} sq.ft</strong></div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Grand total boxes</span><strong>{hp.totals.boxes}</strong></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Total Weight &amp; Vehicle</span><strong style={{ color: G }}>{calc.tons} Tons ({calc.vehicle})</strong></div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Subtotal</span><span>{calc.sub > 0 ? formatMoney(calc.sub, code) : 'On Request'}</span></div>
               {code === 'INR' && calc.sub > 0 ? <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>GST 18%</span><span>{formatMoney(calc.gst, code)}</span></div> : null}
               {calc.sub > 0 ? <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: G, borderTop: '1px solid #333', marginTop: 4, paddingTop: 4 }}><span>Total</span><span>{formatMoney(calc.total, code)}</span></div> : null}
               {calc.unpriced > 0 ? <div style={{ fontSize: 12, color: '#ffcf70', marginTop: 4 }}>{calc.unpriced} item(s) are price on request. The factory will quote them.</div> : null}
+              {pendingCount > 0 ? <div style={{ fontSize: 12, color: '#ffcf70', marginTop: 6 }}>{pendingCount} surface(s) are still PENDING. You can order now or lock them first.</div> : <div style={{ fontSize: 12, color: '#6fdc8c', marginTop: 6 }}>All surfaces CONFIRMED.</div>}
               <div style={{ marginTop: 10, fontSize: 12, color: '#bbb' }}>Container load (approx): {calc.fill.toFixed(2)} x 20ft container</div>
               <div style={{ height: 10, background: '#2a2a2a', borderRadius: 5, overflow: 'hidden', marginTop: 4 }}>
                 <div style={{ width: Math.min(100, calc.fill * 100) + '%', height: '100%', background: calc.fill >= 1 ? '#25D366' : G }} />
               </div>
-              <div style={{ fontSize: 11, color: '#888', marginTop: 4 }}>
-                {calc.fill >= 1 ? 'A full 20ft container is reached. Export shipping is efficient.' : 'Add about ' + Math.max(1, Math.round((1 - calc.fill) * 1000)) + ' more boxes to fill a 20ft container.'}
-              </div>
+              <a href="/ride" style={{ display: 'block', textAlign: 'center', marginTop: 10, padding: 10, background: '#1e293b', color: G, border: '1px solid ' + G, borderRadius: 8, textDecoration: 'none', fontWeight: 700, fontSize: 13 }}>
+                Book Govind Transport / {calc.vehicle} ({calc.tons} Tons)
+              </a>
             </div>
 
             <div style={{ fontSize: 12, color: '#aaa', marginBottom: 4 }}>Buyer details</div>
