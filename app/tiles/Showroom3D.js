@@ -11,6 +11,9 @@ import RoomModal from './RoomModal';
 import CurrencySwitcher from './CurrencySwitcher';
 import PriceBlock from './PriceBlock';
 import AskAIDrawer from './AskAIDrawer';
+import AddToHouseModal from './AddToHouseModal';
+import WholeHouse3DModal from './WholeHouse3DModal';
+import { useHousePlan } from './housePlanStore';
 import { trackActivity } from './track';
 import {
   DEMO_RACKS, SIZE_FILTERS, ROOM_TYPES, DEFAULT_SQFT_PER_BOX, WASTAGE_PCT,
@@ -19,9 +22,9 @@ import {
 } from './demoPanels';
 
 const GREET = {
-  en: { text: 'Welcome to the Morbi Ceramic showroom. Tap any tile to pull it out, fit in your room, or calculate boxes.', lang: 'en-IN' },
-  gu: { text: 'નમસ્તે! મોરબી સિરામિક શોરૂમમાં આપનું સ્વાગત છે. કોઈ પણ ટાઇલ પર ટચ કરીને બહાર ઉતારો, રૂમમાં જુઓ અને બોક્સ ગણો.', lang: 'gu-IN' },
-  hi: { text: 'नमस्ते! मोरबी सिरेमिक शोरूम में आपका स्वागत है। किसी भी टाइल को छूकर बाहर निकालें, रूम में देखें और बॉक्स गिनें।', lang: 'hi-IN' },
+  en: { text: 'Welcome to the Morbi Ceramic showroom. Tap any tile to pull it out, add to your house plan, or calculate boxes.', lang: 'en-IN' },
+  gu: { text: 'નમસ્તે! મોરબી સિરામિક શોરૂમમાં આપનું સ્વાગત છે. કોઈ પણ ટાઇલ પર ટચ કરીને બહાર ઉતારો, ઘરના પ્લાનમાં ઉમેરો અને બોક્સ ગણો.', lang: 'gu-IN' },
+  hi: { text: 'नमस्ते! मोरबी सिरेमिक शोरूम में आपका स्वागत है। किसी भी टाइल को छूकर बाहर निकालें, घर के प्लान में जोड़ें और बॉक्स गिनें।', lang: 'hi-IN' },
 };
 
 const LIGHTS = {
@@ -34,6 +37,7 @@ const normLang = (l) => (/gu|ગુ/i.test(String(l)) ? 'gu' : /hi|हि/i.test
 
 export default function Showroom3D({ factory, racks: propRacks, lang = 'en', initialDesignCode, initialSize, onClose }) {
   const { code, setCode, rates, live } = useCurrency();
+  const house = useHousePlan();
   const mountRef = useRef(null);
   const api = useRef({});
   const [racks, setRacks] = useState(Array.isArray(propRacks) && propRacks.length ? propRacks : DEMO_RACKS);
@@ -52,6 +56,8 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
   const [roomOpen, setRoomOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [bookView, setBookView] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [houseOpen, setHouseOpen] = useState(false);
 
   const factoryName = factory?.name || factory?.business_name || 'Govind Morbi Showroom';
 
@@ -254,31 +260,31 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
     ? `Factory: ${factoryName}; Design: ${itemTitle(selected)} (${selected.design_code || ''}); Size: ${sizeLabelOf(sizeKey)}; Finish: ${selected.finish || '-'}; Room: ${roomType} ${lenFt}x${widFt} ft; Calculated boxes: ${calc.boxes}`
     : `Factory: ${factoryName}; No tile selected yet.`;
 
-  const chip = (on) => ({ padding: '6px 11px', borderRadius: 20, border: '1px solid #d4a84b', background: on ? '#d4a84b' : '#262117', color: on ? '#111' : '#eee', cursor: 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' });
+  const chip = (on) => ({ flex: '0 0 auto', padding: '6px 11px', borderRadius: 20, border: '1px solid #d4a84b', background: on ? '#d4a84b' : '#262117', color: on ? '#111' : '#eee', cursor: 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' });
   const nb = (dis) => ({ padding: '9px 12px', borderRadius: 10, border: 0, background: dis ? '#555' : '#d4a84b', color: dis ? '#ccc' : '#111', fontWeight: 800, cursor: dis ? 'default' : 'pointer', opacity: dis ? 0.6 : 1, fontSize: 12 });
   const hold = (k, v) => () => { keysRef.current[k] = v; };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 55, background: '#14110c', display: 'flex', flexDirection: 'column', color: '#fff', fontFamily: 'system-ui, sans-serif', overflowY: 'auto' }}>
-      <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', background: '#14110c', flexWrap: 'wrap' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 55, background: '#14110c', display: 'flex', flexDirection: 'column', color: '#fff', fontFamily: 'system-ui, sans-serif', overflow: 'hidden' }}>
+      <div style={{ flexShrink: 0, position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: '#14110c', flexWrap: 'wrap' }}>
         {onClose && <button type="button" onClick={onClose} style={{ border: 'none', background: 'none', color: LIB.GOLD, fontSize: 22, cursor: 'pointer', fontWeight: 900 }}>←</button>}
-        <b style={{ flex: 1, minWidth: 110, color: LIB.GOLD, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{factoryName}</b>
+        <b style={{ flex: 1, minWidth: 100, color: LIB.GOLD, fontSize: 13.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{factoryName}</b>
         <CurrencySwitcher code={code} setCode={setCode} live={live} />
-        <select value={gLang} onChange={(e) => setGLang(e.target.value)} style={{ padding: '5px 8px', borderRadius: 8, background: '#262117', color: '#fff', border: '1px solid #554830', fontSize: 12 }}>
+        <select value={gLang} onChange={(e) => setGLang(e.target.value)} style={{ padding: '5px 7px', borderRadius: 8, background: '#262117', color: '#fff', border: '1px solid #554830', fontSize: 12 }}>
           <option value="en">EN</option><option value="gu">ગુજ</option><option value="hi">हिं</option>
         </select>
         <button type="button" style={chip(false)} onClick={() => api.current.greet?.()}>Voice</button>
-        <button type="button" style={chip(true)} onClick={() => { setAiOpen(true); trackActivity(factory, selected, 'ask_ai'); }}>Ask AI Expert</button>
+        <button type="button" style={chip(true)} onClick={() => { setAiOpen(true); trackActivity(factory, selected, 'ask_ai'); }}>Ask AI</button>
       </div>
 
-      <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '6px 10px', background: '#1c1810' }}>
+      <div style={{ flexShrink: 0, position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '5px 10px', background: '#1c1810', borderTop: '1px solid #2c2518' }}>
         {SIZE_FILTERS.map((s) => <button key={s} type="button" style={chip(filter === s)} onClick={() => setFilter(s)}>{sizeLabelOf(s)}</button>)}
       </div>
 
-      <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '4px 10px 6px', background: '#1c1810' }}>
+      <div style={{ flexShrink: 0, position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '4px 10px 6px', background: '#1c1810' }}>
         {Object.keys(LIGHTS).map((k) => <button key={k} type="button" style={chip(lightMode === k)} onClick={() => setLightMode(k)}>{LIGHTS[k].label}</button>)}
       </div>
-      <div style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 280, overflow: 'hidden' }}>
+      <div style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 200, overflow: 'hidden' }}>
         <div ref={mountRef} style={{ position: 'absolute', inset: 0, background: '#222', touchAction: 'none' }} />
         {sizeInfo && sizeInfo.note ? (
           <div style={{ position: 'absolute', top: 8, left: 8, zIndex: 5, background: '#8a5a12', color: '#fff', padding: '6px 10px', borderRadius: 8, fontSize: 11.5, fontWeight: 700 }}>{sizeInfo.note}</div>
@@ -291,49 +297,54 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
         )}
         {sub && <div style={{ position: 'absolute', top: 54, left: '50%', transform: 'translateX(-50%)', zIndex: 5, background: 'rgba(0,0,0,.84)', padding: '8px 14px', borderRadius: 12, maxWidth: '88%', textAlign: 'center', fontSize: 12.5 }}>{sub}</div>}
 
-        <div style={{ position: 'absolute', left: 8, bottom: 8, zIndex: 10, display: 'grid', gridTemplateColumns: '38px 38px 38px', gap: 3 }}>
-          <span /><button type="button" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('w', true)} onPointerUp={hold('w', false)}>W</button><span />
-          <button type="button" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('a', true)} onPointerUp={hold('a', false)}>A</button>
-          <button type="button" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('s', true)} onPointerUp={hold('s', false)}>S</button>
-          <button type="button" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('d', true)} onPointerUp={hold('d', false)}>D</button>
+        {house.totals.entries > 0 ? (
+          <button type="button" onClick={() => setHouseOpen(true)} style={{ position: 'absolute', right: 8, top: 56, zIndex: 15, pointerEvents: 'auto', padding: '9px 14px', background: '#d4a84b', color: '#111', fontWeight: 900, fontSize: 12.5, border: '2px solid #111', borderRadius: 20, boxShadow: '0 4px 12px rgba(0,0,0,.6)' }}>
+            My House ({house.totals.rooms} {house.totals.rooms === 1 ? 'Room' : 'Rooms'})
+          </button>
+        ) : null}
+
+        <div style={{ position: 'absolute', left: 8, bottom: 8, zIndex: 10, display: 'grid', gridTemplateColumns: '36px 36px 36px', gap: 3 }}>
+          <span /><button type="button" style={{ width: 36, height: 36, borderRadius: 18, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('w', true)} onPointerUp={hold('w', false)}>W</button><span />
+          <button type="button" style={{ width: 36, height: 36, borderRadius: 18, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('a', true)} onPointerUp={hold('a', false)}>A</button>
+          <button type="button" style={{ width: 36, height: 36, borderRadius: 18, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('s', true)} onPointerUp={hold('s', false)}>S</button>
+          <button type="button" style={{ width: 36, height: 36, borderRadius: 18, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('d', true)} onPointerUp={hold('d', false)}>D</button>
         </div>
 
-        <div style={{ position: 'absolute', right: 8, bottom: 8, zIndex: 10, display: 'flex', gap: 6, background: 'rgba(0,0,0,.7)', padding: '6px 8px', borderRadius: 12 }}>
+        <div style={{ position: 'absolute', right: 8, bottom: 8, zIndex: 10, display: 'flex', gap: 6, background: 'rgba(0,0,0,.7)', padding: '5px 8px', borderRadius: 12 }}>
           <button type="button" style={nb(safeIdx <= 0)} disabled={safeIdx <= 0} onClick={() => setPanelIdx((i) => Math.max(0, i - 1))}>← Prev</button>
           <button type="button" style={nb(safeIdx >= flat.length - 1)} disabled={safeIdx >= flat.length - 1} onClick={() => setPanelIdx((i) => Math.min(flat.length - 1, i + 1))}>Next →</button>
         </div>
       </div>
-
-      <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#fff', color: '#14110c', padding: 10 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 8 }}>
-          <div style={{ flex: '1 1 200px' }}>
-            <div style={{ fontSize: 10.5, color: '#6b6354', fontWeight: 700 }}>SELECTED TILE</div>
-            <div style={{ fontSize: 15, fontWeight: 800 }}>{selected ? itemTitle(selected) : 'Tap a tile to inspect it'}</div>
+      <div style={{ flexShrink: 0, maxHeight: '42vh', overflowY: 'auto', position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#fff', color: '#14110c', padding: 10 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 6 }}>
+          <div style={{ flex: '1 1 180px' }}>
+            <div style={{ fontSize: 13.5, fontWeight: 900 }}>{selected ? `${itemTitle(selected)} (${selected.design_code || '-'})` : 'Tap a tile'}</div>
             {selected && (
-              <div style={{ fontSize: 11.5, color: '#3d3526', lineHeight: 1.45 }}>
-                <div>Code: <b>{selected.design_code || '-'}</b> | Finish: <b>{selected.finish || '-'}</b></div>
-                <div>Size: <b>{sizeLabelOf(sizeKey)}</b></div>
-                <div>Best for: <b style={{ color: '#0b6b4f' }}>{bestFor(selected, sizeKey)}</b></div>
+              <div style={{ fontSize: 11, color: '#3d3526', lineHeight: 1.35 }}>
+                <span>{sizeLabelOf(sizeKey)} • {selected.finish || '-'}</span><br />
+                <b style={{ color: '#0b6b4f' }}>Best for: {bestFor(selected, sizeKey)}</b>
               </div>
             )}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
             <button type="button" style={nb(qty <= 1)} onClick={() => setQty((q) => Math.max(1, q - 1))}>-</button>
-            <span style={{ minWidth: 74, textAlign: 'center', fontWeight: 800, fontSize: 13 }}>{qty} Boxes</span>
+            <span style={{ minWidth: 68, textAlign: 'center', fontWeight: 800, fontSize: 12.5 }}>{qty} Boxes</span>
             <button type="button" style={nb(false)} onClick={() => setQty((q) => Math.min(9999, q + 1))}>+</button>
           </div>
         </div>
+
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-          <button type="button" style={nb(!selected)} disabled={!selected} onClick={pullOut}>{popOn && selKey ? 'Push Back Tile' : 'Pull Out Tile'}</button>
-          <button type="button" style={{ ...nb(!selected), background: selected ? '#1a56db' : '#777', color: '#fff' }} disabled={!selected} onClick={() => { setBookView(false); setRoomOpen(true); }}>Fit in Room / Wall</button>
-          <button type="button" style={{ ...nb(!selected), background: selected ? '#6d28d9' : '#777', color: '#fff' }} disabled={!selected} onClick={() => { setBookView(true); setRoomOpen(true); }}>Bookmatch View</button>
-          <button type="button" style={{ ...nb(false), background: calcOpen ? '#444' : '#6b4e1d', color: '#fff' }} onClick={() => setCalcOpen((v) => !v)}>{calcOpen ? 'Close Box Calculator' : 'Box Calculator'}</button>
+          <button type="button" style={nb(!selected)} disabled={!selected} onClick={pullOut}>{popOn && selKey ? 'Push Back' : 'Pull Out Tile'}</button>
+          <button type="button" style={{ ...nb(!selected), background: selected ? '#14110c' : '#777', color: LIB.GOLD, border: `1px solid ${LIB.GOLD}` }} disabled={!selected} onClick={() => setAddOpen(true)}>+ Add to My House</button>
+          <button type="button" style={{ ...nb(!selected), background: selected ? '#1a56db' : '#777', color: '#fff' }} disabled={!selected} onClick={() => { setBookView(false); setRoomOpen(true); }}>Fit in Room</button>
+          <button type="button" style={{ ...nb(!selected), background: selected ? '#6d28d9' : '#777', color: '#fff' }} disabled={!selected} onClick={() => { setBookView(true); setRoomOpen(true); }}>Bookmatch</button>
+          <button type="button" style={{ ...nb(false), background: calcOpen ? '#444' : '#6b4e1d', color: '#fff' }} onClick={() => setCalcOpen((v) => !v)}>{calcOpen ? 'Close Calc' : 'Box Calc'}</button>
         </div>
 
         {selected && <PriceBlock item={selected} factory={factory} boxes={qty} code={code} rates={rates} onTrackOrder={() => trackActivity(factory, selected, 'whatsapp_order', { boxes: qty })} />}
 
         {calcOpen && (
-          <div style={{ borderTop: '1px solid #e5e0d6', marginTop: 10, background: '#faf7f0', borderRadius: 8, padding: 10 }}>
+          <div style={{ borderTop: '1px solid #e5e0d6', marginTop: 8, background: '#faf7f0', borderRadius: 8, padding: 10 }}>
             <div style={{ fontWeight: 800, marginBottom: 6, fontSize: 13 }}>Box Calculator</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
               {Object.keys(ROOM_TYPES).map((r) => <button key={r} type="button" style={chip(roomType === r)} onClick={() => pickRoom(r)}>{r}</button>)}
@@ -358,10 +369,10 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
         )}
       </div>
 
+      {addOpen && selected ? <AddToHouseModal item={selected} factory={factory} onClose={() => setAddOpen(false)} onOpenHouse={() => { setAddOpen(false); setHouseOpen(true); }} /> : null}
+      {houseOpen ? <WholeHouse3DModal onClose={() => setHouseOpen(false)} /> : null}
       {roomOpen && selected ? <RoomModal item={toRoomProduct(selected)} factory={factory} initialBookmatch={bookView} onClose={() => setRoomOpen(false)} /> : null}
       {aiOpen ? <AskAIDrawer context={aiContext} onClose={() => setAiOpen(false)} /> : null}
     </div>
   );
 }
-
-
