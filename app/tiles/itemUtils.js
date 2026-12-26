@@ -15,13 +15,24 @@ export const SIZE_TABS = [
   { key: 'all', label: 'All Sizes' },
 ];
 
+const FT_MM = {
+  '2x4': '600x1200', '4x2': '1200x600', '2x2': '600x600', '12x18': '300x450',
+  '16x16': '400x400', '15mm': '800x2400', '4x6': '1200x1800', '4x8': '1200x2400',
+};
+
 export function arr(x) { return Array.isArray(x) ? x : []; }
 
 export function normSize(it) {
   const src = it ? [it.size_code, it.size_label, it.size_key, it.size] : [];
   for (let i = 0; i < src.length; i++) {
-    const m = String(src[i] || '').match(/(\d{3,4})\s*[xX*\u00d7]\s*(\d{3,4})/);
+    const raw = String(src[i] || '');
+    const m = raw.match(/(\d{3,4})\s*[xX*\u00d7]\s*(\d{3,4})/);
     if (m) return m[1] + 'x' + m[2];
+    const low = raw.toLowerCase().replace(/\s+/g, '');
+    const keys = Object.keys(FT_MM);
+    for (let j = 0; j < keys.length; j++) {
+      if (low.indexOf(keys[j]) >= 0) return FT_MM[keys[j]];
+    }
   }
   return '';
 }
