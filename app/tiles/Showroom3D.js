@@ -13,6 +13,7 @@ import PriceBlock from './PriceBlock';
 import AskAIDrawer from './AskAIDrawer';
 import AddToHouseModal from './AddToHouseModal';
 import WholeHouse3DModal from './WholeHouse3DModal';
+import LiveVideoHelpModal from './LiveVideoHelpModal';
 import { useHousePlan } from './housePlanStore';
 import { trackActivity } from './track';
 import {
@@ -22,9 +23,9 @@ import {
 } from './demoPanels';
 
 const GREET = {
-  en: { text: 'Welcome to the Morbi Ceramic showroom. Tap any tile to pull it out, add to your house plan, or calculate boxes.', lang: 'en-IN' },
-  gu: { text: 'નમસ્તે! મોરબી સિરામિક શોરૂમમાં આપનું સ્વાગત છે. કોઈ પણ ટાઇલ પર ટચ કરીને બહાર ઉતારો, ઘરના પ્લાનમાં ઉમેરો અને બોક્સ ગણો.', lang: 'gu-IN' },
-  hi: { text: 'नमस्ते! मोरबी सिरेमिक शोरूम में आपका स्वागत है। किसी भी टाइल को छूकर बाहर निकालें, घर के प्लान में जोड़ें और बॉक्स गिनें।', lang: 'hi-IN' },
+  en: { text: 'Welcome to the Morbi Ceramic showroom. Tap any tile to pull it out, shortlist samples, or build your 3D house.', lang: 'en-IN' },
+  gu: { text: 'નમસ્તે! મોરબી સિરામિક શોરૂમમાં આપનું સ્વાગત છે. કોઈ પણ ટાઇલ પર ટચ કરીને બહાર ઉતારો, નમૂના શોર્ટલિસ્ટ કરો અને 3D ઘર બનાવો.', lang: 'gu-IN' },
+  hi: { text: 'नमस्ते! मोरबी सिरेमिक शोरूम में आपका स्वागत है। किसी भी टाइल को छूकर बाहर निकालें, सैंपल चुनें और अपना 3D घर बनाएं।', lang: 'hi-IN' },
 };
 
 const LIGHTS = {
@@ -33,8 +34,31 @@ const LIGHTS = {
   spot: { label: 'Showroom Spotlight', bg: '#2b2520', hemi: 0.65, dir: 2.2, color: '#fff2d6' },
 };
 
-const normLang = (l) => (/gu|ગુ/i.test(String(l)) ? 'gu' : /hi|हि/i.test(String(l)) ? 'hi' : 'en');
+const FINISH_TABS = [
+  { key: 'all', label: 'All Finishes' },
+  { key: 'gvt', label: 'GVT' },
+  { key: 'pgvt', label: 'PGVT' },
+  { key: 'gloss', label: 'High-Glossy' },
+  { key: 'matt', label: 'Matt' },
+  { key: 'rustic', label: 'Rustic' },
+  { key: 'elevation', label: 'Elevation' },
+  { key: 'parking', label: 'Parking' },
+];
 
+function matchFinish(it, key) {
+  if (key === 'all') return true;
+  const t = [it && it.finish, it && it.body_type, it && it.kind, it && it.name].join(' ').toLowerCase();
+  if (key === 'gvt') return /(^|[^p])gvt/.test(t);
+  if (key === 'pgvt') return /pgvt/.test(t);
+  if (key === 'gloss') return /gloss|polish|mirror/.test(t);
+  if (key === 'matt') return /matt/.test(t);
+  if (key === 'rustic') return /rustic/.test(t);
+  if (key === 'elevation') return /elevation|facade|front/.test(t);
+  if (key === 'parking') return /parking|outdoor|anti.?skid|faliyu|heavy|paver/.test(t);
+  return true;
+}
+
+const normLang = (l) => (/gu|ગુ/i.test(String(l)) ? 'gu' : /hi|हि/i.test(String(l)) ? 'hi' : 'en');
 export default function Showroom3D({ factory, racks: propRacks, lang = 'en', initialDesignCode, initialSize, onClose }) {
   const { code, setCode, rates, live } = useCurrency();
   const house = useHousePlan();
@@ -42,6 +66,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
   const api = useRef({});
   const [racks, setRacks] = useState(Array.isArray(propRacks) && propRacks.length ? propRacks : DEMO_RACKS);
   const [filter, setFilter] = useState(initialSize || '2x4 ft');
+  const [finishTab, setFinishTab] = useState('all');
   const [lightMode, setLightMode] = useState('daylight');
   const [panelIdx, setPanelIdx] = useState(0);
   const [selKey, setSelKey] = useState('');
@@ -58,6 +83,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
   const [bookView, setBookView] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [houseOpen, setHouseOpen] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
 
   const factoryName = factory?.name || factory?.business_name || 'Govind Morbi Showroom';
 
@@ -72,7 +98,12 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
       });
   }, [factory?.id]);
 
-  const flat = useMemo(() => flattenPanels(racks, filter), [racks, filter]);
+  const flat = useMemo(() => {
+    const base = flattenPanels(racks, filter);
+    if (finishTab === 'all') return base;
+    return base.map((p) => ({ ...p, items: safeArr(p.items).filter((it) => matchFinish(it, finishTab)) })).filter((p) => p.items.length > 0);
+  }, [racks, filter, finishTab]);
+
   const safeIdx = Math.min(panelIdx, Math.max(0, flat.length - 1));
   const activePanel = flat.at(safeIdx) || null;
   const items = safeArr(activePanel && activePanel.items);
@@ -91,7 +122,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
   const popRef = useRef(''); popRef.current = popOn && selKey ? selKey : '';
   const gLangRef = useRef(gLang); gLangRef.current = gLang;
   const keysRef = useRef({});
-  useEffect(() => { setPanelIdx(0); setSelKey(''); }, [filter]);
+  useEffect(() => { setPanelIdx(0); setSelKey(''); }, [filter, finishTab]);
   useEffect(() => { setSelKey(''); }, [safeIdx]);
   useEffect(() => {
     const el = mountRef.current;
@@ -142,18 +173,21 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
     api.current.buildRack = (f) => populateRackPanels(content, f, activeRef.current, panelObjs, tileMeshes);
     api.current.select = (k) => updateSelectionRing(ring, tileMeshes, k, activeRef.current);
 
-    const speak = () => {
+    const speak = (msgText) => {
       const g = GREET[gLangRef.current] || GREET.en;
-      setSub(g.text);
-      try {
-        if (window.speechSynthesis) {
-          const u = new SpeechSynthesisUtterance(g.text);
-          u.lang = g.lang;
-          window.speechSynthesis.cancel();
-          window.speechSynthesis.speak(u);
-        }
-      } catch {}
-      setTimeout(() => { if (!disposed) setSub(''); }, 6000);
+      const t = msgText || g.text;
+      setSub(t);
+      if (!msgText) {
+        try {
+          if (window.speechSynthesis) {
+            const u = new SpeechSynthesisUtterance(t);
+            u.lang = g.lang;
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(u);
+          }
+        } catch {}
+      }
+      setTimeout(() => { if (!disposed) setSub(''); }, 5500);
     };
     api.current.greet = speak;
 
@@ -241,6 +275,18 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
   const sqftPerBox = Number(selected && selected.sqft_per_box) > 0 ? Number(selected.sqft_per_box) : DEFAULT_SQFT_PER_BOX;
   const calc = calcBoxes({ lengthFt: lenFt, widthFt: widFt, sqftPerBox, wastagePct: WASTAGE_PCT });
 
+  const roomProd = useMemo(() => (selected ? toRoomProduct(selected) : null), [selected]);
+  const shortlisted = !!(roomProd && arr(house.shortlist).some((x) => String(x.id) === String(roomProd.id) && x.design_code === (roomProd.design_code || '')));
+
+  function toggleShortlist() {
+    if (!roomProd) return;
+    if (shortlisted) { house.removeFromShortlist(roomProd); api.current.greet?.('Removed from Sample Tray.'); return; }
+    const res = house.addToShortlist(roomProd, factory);
+    if (res === 'full') { api.current.greet?.('Sample Tray is full (20/20).'); return; }
+    trackActivity(factory, selected, 'shortlist');
+    api.current.greet?.(`Added to Sample Tray (${arr(house.shortlist).length + 1}/20). Open Fit in Room to compare live!`);
+  }
+
   const pullOut = () => {
     if (!selected) return;
     if (!selKey) { setSelKey(selected.key); setPopOn(true); trackActivity(factory, selected, 'pull_out'); return; }
@@ -260,82 +306,86 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
     ? `Factory: ${factoryName}; Design: ${itemTitle(selected)} (${selected.design_code || ''}); Size: ${sizeLabelOf(sizeKey)}; Finish: ${selected.finish || '-'}; Room: ${roomType} ${lenFt}x${widFt} ft; Calculated boxes: ${calc.boxes}`
     : `Factory: ${factoryName}; No tile selected yet.`;
 
-  const chip = (on) => ({ flex: '0 0 auto', padding: '6px 11px', borderRadius: 20, border: '1px solid #d4a84b', background: on ? '#d4a84b' : '#262117', color: on ? '#111' : '#eee', cursor: 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' });
-  const nb = (dis) => ({ padding: '9px 12px', borderRadius: 10, border: 0, background: dis ? '#555' : '#d4a84b', color: dis ? '#ccc' : '#111', fontWeight: 800, cursor: dis ? 'default' : 'pointer', opacity: dis ? 0.6 : 1, fontSize: 12 });
+  const chip = (on) => ({ flex: '0 0 auto', padding: '5px 10px', borderRadius: 20, border: '1px solid #d4a84b', background: on ? '#d4a84b' : '#262117', color: on ? '#111' : '#eee', cursor: 'pointer', fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap' });
+  const nb = (dis) => ({ padding: '8px 10px', borderRadius: 9, border: 0, background: dis ? '#555' : '#d4a84b', color: dis ? '#ccc' : '#111', fontWeight: 800, cursor: dis ? 'default' : 'pointer', opacity: dis ? 0.6 : 1, fontSize: 11.5 });
   const hold = (k, v) => () => { keysRef.current[k] = v; };
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 55, background: '#14110c', display: 'flex', flexDirection: 'column', color: '#fff', fontFamily: 'system-ui, sans-serif', overflow: 'hidden' }}>
-      <div style={{ flexShrink: 0, position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: '#14110c', flexWrap: 'wrap' }}>
-        {onClose && <button type="button" onClick={onClose} style={{ border: 'none', background: 'none', color: LIB.GOLD, fontSize: 22, cursor: 'pointer', fontWeight: 900 }}>←</button>}
-        <b style={{ flex: 1, minWidth: 100, color: LIB.GOLD, fontSize: 13.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{factoryName}</b>
+      <div style={{ flexShrink: 0, position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 5, padding: '6px 8px', background: '#14110c', flexWrap: 'wrap' }}>
+        {onClose && <button type="button" onClick={onClose} style={{ border: 'none', background: 'none', color: LIB.GOLD, fontSize: 20, cursor: 'pointer', fontWeight: 900 }}>←</button>}
+        <b style={{ flex: 1, minWidth: 90, color: LIB.GOLD, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{factoryName}</b>
         <CurrencySwitcher code={code} setCode={setCode} live={live} />
-        <select value={gLang} onChange={(e) => setGLang(e.target.value)} style={{ padding: '5px 7px', borderRadius: 8, background: '#262117', color: '#fff', border: '1px solid #554830', fontSize: 12 }}>
+        <select value={gLang} onChange={(e) => setGLang(e.target.value)} style={{ padding: '4px 6px', borderRadius: 8, background: '#262117', color: '#fff', border: '1px solid #554830', fontSize: 11.5 }}>
           <option value="en">EN</option><option value="gu">ગુજ</option><option value="hi">हिं</option>
         </select>
-        <button type="button" style={chip(false)} onClick={() => api.current.greet?.()}>Voice</button>
+        <button type="button" style={chip(false)} onClick={() => { setLiveOpen(true); trackActivity(factory, selected, 'live_help_open'); }}>Live Video</button>
         <button type="button" style={chip(true)} onClick={() => { setAiOpen(true); trackActivity(factory, selected, 'ask_ai'); }}>Ask AI</button>
       </div>
 
-      <div style={{ flexShrink: 0, position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '5px 10px', background: '#1c1810', borderTop: '1px solid #2c2518' }}>
+      <div style={{ flexShrink: 0, position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 5, overflowX: 'auto', padding: '5px 8px', background: '#1c1810', borderTop: '1px solid #2c2518' }}>
         {SIZE_FILTERS.map((s) => <button key={s} type="button" style={chip(filter === s)} onClick={() => setFilter(s)}>{sizeLabelOf(s)}</button>)}
       </div>
 
-      <div style={{ flexShrink: 0, position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '4px 10px 6px', background: '#1c1810' }}>
+      <div style={{ flexShrink: 0, position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 5, overflowX: 'auto', padding: '4px 8px', background: '#18140d' }}>
+        {FINISH_TABS.map((t) => <button key={t.key} type="button" style={{ ...chip(finishTab === t.key), borderColor: finishTab === t.key ? '#fff' : '#665a40', background: finishTab === t.key ? '#fff' : '#18140d', color: finishTab === t.key ? '#111' : '#ddd' }} onClick={() => setFinishTab(t.key)}>{t.label}</button>)}
+      </div>
+
+      <div style={{ flexShrink: 0, position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 5, overflowX: 'auto', padding: '4px 8px 5px', background: '#1c1810' }}>
         {Object.keys(LIGHTS).map((k) => <button key={k} type="button" style={chip(lightMode === k)} onClick={() => setLightMode(k)}>{LIGHTS[k].label}</button>)}
       </div>
-      <div style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 200, overflow: 'hidden' }}>
+      <div style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 190, overflow: 'hidden' }}>
         <div ref={mountRef} style={{ position: 'absolute', inset: 0, background: '#222', touchAction: 'none' }} />
         {sizeInfo && sizeInfo.note ? (
-          <div style={{ position: 'absolute', top: 8, left: 8, zIndex: 5, background: '#8a5a12', color: '#fff', padding: '6px 10px', borderRadius: 8, fontSize: 11.5, fontWeight: 700 }}>{sizeInfo.note}</div>
+          <div style={{ position: 'absolute', top: 8, left: 8, zIndex: 5, background: '#8a5a12', color: '#fff', padding: '5px 9px', borderRadius: 8, fontSize: 11, fontWeight: 700 }}>{sizeInfo.note}</div>
         ) : null}
         {activePanel && (
-          <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 5, background: 'rgba(0,0,0,.76)', padding: '5px 10px', borderRadius: 8, fontSize: 11.5, textAlign: 'right' }}>
+          <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 5, background: 'rgba(0,0,0,.76)', padding: '4px 9px', borderRadius: 8, fontSize: 11, textAlign: 'right' }}>
             <div style={{ fontWeight: 700, color: LIB.GOLD }}>{sizeLabelOf(activePanel.size_key)} • Panel {safeIdx + 1}/{flat.length}</div>
-            <div>Tap any tile to pull out &amp; inspect</div>
+            <div>Tap tile • Shortlist 20 samples • Build 3D House</div>
           </div>
         )}
-        {sub && <div style={{ position: 'absolute', top: 54, left: '50%', transform: 'translateX(-50%)', zIndex: 5, background: 'rgba(0,0,0,.84)', padding: '8px 14px', borderRadius: 12, maxWidth: '88%', textAlign: 'center', fontSize: 12.5 }}>{sub}</div>}
+        {sub && <div style={{ position: 'absolute', top: 50, left: '50%', transform: 'translateX(-50%)', zIndex: 5, background: 'rgba(0,0,0,.86)', padding: '7px 12px', borderRadius: 12, maxWidth: '88%', textAlign: 'center', fontSize: 12 }}>{sub}</div>}
 
-        {house.totals.entries > 0 ? (
-          <button type="button" onClick={() => setHouseOpen(true)} style={{ position: 'absolute', right: 8, top: 56, zIndex: 15, pointerEvents: 'auto', padding: '9px 14px', background: '#d4a84b', color: '#111', fontWeight: 900, fontSize: 12.5, border: '2px solid #111', borderRadius: 20, boxShadow: '0 4px 12px rgba(0,0,0,.6)' }}>
-            My House ({house.totals.rooms} {house.totals.rooms === 1 ? 'Room' : 'Rooms'})
-          </button>
-        ) : null}
+        <button type="button" onClick={() => setHouseOpen(true)} style={{ position: 'absolute', right: 8, top: 52, zIndex: 15, pointerEvents: 'auto', padding: '8px 13px', background: '#d4a84b', color: '#111', fontWeight: 900, fontSize: 12, border: '2px solid #111', borderRadius: 20, boxShadow: '0 4px 12px rgba(0,0,0,.6)' }}>
+          My 3D House ({house.totals.rooms} {house.totals.rooms === 1 ? 'Room' : 'Rooms'})
+        </button>
 
-        <div style={{ position: 'absolute', left: 8, bottom: 8, zIndex: 10, display: 'grid', gridTemplateColumns: '36px 36px 36px', gap: 3 }}>
-          <span /><button type="button" style={{ width: 36, height: 36, borderRadius: 18, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('w', true)} onPointerUp={hold('w', false)}>W</button><span />
-          <button type="button" style={{ width: 36, height: 36, borderRadius: 18, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('a', true)} onPointerUp={hold('a', false)}>A</button>
-          <button type="button" style={{ width: 36, height: 36, borderRadius: 18, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('s', true)} onPointerUp={hold('s', false)}>S</button>
-          <button type="button" style={{ width: 36, height: 36, borderRadius: 18, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('d', true)} onPointerUp={hold('d', false)}>D</button>
+        <div style={{ position: 'absolute', left: 8, bottom: 8, zIndex: 10, display: 'grid', gridTemplateColumns: '34px 34px 34px', gap: 3 }}>
+          <span /><button type="button" style={{ width: 34, height: 34, borderRadius: 17, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('w', true)} onPointerUp={hold('w', false)}>W</button><span />
+          <button type="button" style={{ width: 34, height: 34, borderRadius: 17, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('a', true)} onPointerUp={hold('a', false)}>A</button>
+          <button type="button" style={{ width: 34, height: 34, borderRadius: 17, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('s', true)} onPointerUp={hold('s', false)}>S</button>
+          <button type="button" style={{ width: 34, height: 34, borderRadius: 17, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('d', true)} onPointerUp={hold('d', false)}>D</button>
         </div>
 
-        <div style={{ position: 'absolute', right: 8, bottom: 8, zIndex: 10, display: 'flex', gap: 6, background: 'rgba(0,0,0,.7)', padding: '5px 8px', borderRadius: 12 }}>
+        <div style={{ position: 'absolute', right: 8, bottom: 8, zIndex: 10, display: 'flex', gap: 5, background: 'rgba(0,0,0,.7)', padding: '5px 8px', borderRadius: 12 }}>
           <button type="button" style={nb(safeIdx <= 0)} disabled={safeIdx <= 0} onClick={() => setPanelIdx((i) => Math.max(0, i - 1))}>← Prev</button>
           <button type="button" style={nb(safeIdx >= flat.length - 1)} disabled={safeIdx >= flat.length - 1} onClick={() => setPanelIdx((i) => Math.min(flat.length - 1, i + 1))}>Next →</button>
         </div>
       </div>
-      <div style={{ flexShrink: 0, maxHeight: '42vh', overflowY: 'auto', position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#fff', color: '#14110c', padding: 10 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-          <div style={{ flex: '1 1 180px' }}>
-            <div style={{ fontSize: 13.5, fontWeight: 900 }}>{selected ? `${itemTitle(selected)} (${selected.design_code || '-'})` : 'Tap a tile'}</div>
+
+      <div style={{ flexShrink: 0, maxHeight: '42vh', overflowY: 'auto', position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#fff', color: '#14110c', padding: 9 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 6 }}>
+          <div style={{ flex: '1 1 170px' }}>
+            <div style={{ fontSize: 13, fontWeight: 900 }}>{selected ? `${itemTitle(selected)} (${selected.design_code || '-'})` : 'Tap a tile'}</div>
             {selected && (
-              <div style={{ fontSize: 11, color: '#3d3526', lineHeight: 1.35 }}>
-                <span>{sizeLabelOf(sizeKey)} • {selected.finish || '-'}</span><br />
-                <b style={{ color: '#0b6b4f' }}>Best for: {bestFor(selected, sizeKey)}</b>
+              <div style={{ fontSize: 11, color: '#3d3526', lineHeight: 1.3 }}>
+                <span>{sizeLabelOf(sizeKey)} • {selected.finish || '-'}</span> • <b style={{ color: '#0b6b4f' }}>{bestFor(selected, sizeKey)}</b>
               </div>
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
             <button type="button" style={nb(qty <= 1)} onClick={() => setQty((q) => Math.max(1, q - 1))}>-</button>
-            <span style={{ minWidth: 68, textAlign: 'center', fontWeight: 800, fontSize: 12.5 }}>{qty} Boxes</span>
+            <span style={{ minWidth: 64, textAlign: 'center', fontWeight: 800, fontSize: 12 }}>{qty} Boxes</span>
             <button type="button" style={nb(false)} onClick={() => setQty((q) => Math.min(9999, q + 1))}>+</button>
           </div>
         </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-          <button type="button" style={nb(!selected)} disabled={!selected} onClick={pullOut}>{popOn && selKey ? 'Push Back' : 'Pull Out Tile'}</button>
-          <button type="button" style={{ ...nb(!selected), background: selected ? '#14110c' : '#777', color: LIB.GOLD, border: `1px solid ${LIB.GOLD}` }} disabled={!selected} onClick={() => setAddOpen(true)}>+ Add to My House</button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 7 }}>
+          <button type="button" style={nb(!selected)} disabled={!selected} onClick={pullOut}>{popOn && selKey ? 'Push Back' : 'Pull Out'}</button>
+          <button type="button" style={{ ...nb(!selected), background: shortlisted ? '#d4a84b' : '#14110c', color: shortlisted ? '#111' : LIB.GOLD, border: `1px solid ${LIB.GOLD}` }} disabled={!selected} onClick={toggleShortlist}>
+            {shortlisted ? `Sample (${arr(house.shortlist).length}/20) ✓` : `+ Shortlist Sample (${arr(house.shortlist).length}/20)`}
+          </button>
+          <button type="button" style={{ ...nb(!selected), background: selected ? '#14110c' : '#777', color: LIB.GOLD, border: `1px solid ${LIB.GOLD}` }} disabled={!selected} onClick={() => setAddOpen(true)}>+ Add to House</button>
           <button type="button" style={{ ...nb(!selected), background: selected ? '#1a56db' : '#777', color: '#fff' }} disabled={!selected} onClick={() => { setBookView(false); setRoomOpen(true); }}>Fit in Room</button>
           <button type="button" style={{ ...nb(!selected), background: selected ? '#6d28d9' : '#777', color: '#fff' }} disabled={!selected} onClick={() => { setBookView(true); setRoomOpen(true); }}>Bookmatch</button>
           <button type="button" style={{ ...nb(false), background: calcOpen ? '#444' : '#6b4e1d', color: '#fff' }} onClick={() => setCalcOpen((v) => !v)}>{calcOpen ? 'Close Calc' : 'Box Calc'}</button>
@@ -369,9 +419,10 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
         )}
       </div>
 
-      {addOpen && selected ? <AddToHouseModal item={selected} factory={factory} onClose={() => setAddOpen(false)} onOpenHouse={() => { setAddOpen(false); setHouseOpen(true); }} /> : null}
+      {addOpen && roomProd ? <AddToHouseModal item={roomProd} factory={factory} onClose={() => setAddOpen(false)} onOpenHouse={() => { setAddOpen(false); setHouseOpen(true); }} onSaved={() => api.current.greet?.('Saved! Pick another tile for Wall/Next Room or tap My 3D House.')} /> : null}
       {houseOpen ? <WholeHouse3DModal onClose={() => setHouseOpen(false)} /> : null}
-      {roomOpen && selected ? <RoomModal item={toRoomProduct(selected)} factory={factory} initialBookmatch={bookView} onClose={() => setRoomOpen(false)} /> : null}
+      {roomOpen && roomProd ? <RoomModal item={roomProd} factory={factory} initialBookmatch={bookView} onClose={() => setRoomOpen(false)} /> : null}
+      {liveOpen ? <LiveVideoHelpModal factory={factory} item={selected} onClose={() => setLiveOpen(false)} /> : null}
       {aiOpen ? <AskAIDrawer context={aiContext} onClose={() => setAiOpen(false)} /> : null}
     </div>
   );
