@@ -1,9 +1,8 @@
 'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { arr, imgOf, normSize, priceInfo, skuOf, boxesFor } from './itemUtils';
-import { kindFor } from './demoPanels';
 
-const KEY = 'morbi_house_plan_v2';
+const KEY = 'morbi_house_plan_v1';
 const EVT = 'morbi-house';
 export const WASTAGE = 10;
 export const TREAD_FT = 1.0;
@@ -45,13 +44,109 @@ export function allowedSurfaces(room) {
   return ['floor', 'wall'];
 }
 
-export function isWetSlipRisk(item, roomCategory, surface) {
-  const f = String((item && item.finish) || '').toLowerCase();
-  const glossy = /gloss|polish|mirror|crystal/.test(f);
-  if (!glossy) return false;
-  if (roomCategory === 'faliyu') return true;
-  if (roomCategory === 'bathroom' && surface === 'floor') return true;
-  return false;
+const SKEY = 'morbi_shortlist_v1';
+const SEVT = 'morbi-shortlist';
+export const SHORTLIST_MAX = 20;
+export const SAFETY_NOTE = 'Expert Safety Note: High-Glossy tiles become slippery when wet. Matt, Rustic, or Anti-Skid finish is recommended for Bathroom Floor & Parking.';
+
+export function isSlippery(item) {
+  if (!item) return false;
+  const t = [item.finish, item.body_type, item.name, item.kind, item.grade].join(' ').toLowerCase();
+  if (/matt|matte|rustic|anti.?skid|non.?slip/.test(t) && !/gloss|polish|pgvt/.test(t)) return false;
+  return /gloss|polish|pgvt|mirror/.test(t);
+}
+
+export function needsAntiSlip(category, surface) {
+  return (category === 'bathroom' && surface === 'floor') || category === 'faliyu';
+}
+
+function hashStr(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+function rngFrom(seed) { let a = seed || 1; return function () { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; }
+
+const lookCache = {};
+export function lookDataUrl(item) {
+  if (typeof document === 'undefined' || !item) return '';
+  const txt = [item.design_code, item.name, item.finish, item.body_type, item.kind, item.color, item.colour, item.series, Array.isArray(item.tags) ? item.tags.join(' ') : ''].join(' ').toLowerCase();
+  if (lookCache[txt]) return lookCache[txt];
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const x = c.getContext('2d');
+  const rnd = rngFrom(hashStr(txt));
+  let kind = 'marble';
+  let c1 = '#ece9e3', c2 = '#d9d5cc', vein = '110,110,118';
+  const custom = [item.hex, item.base_color, item.color_hex, item.color].filter((v) => typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v))[0];
+  if (/p-502|parking|diamond|blue|moroccan/.test(txt)) { kind = 'parking'; c1 = '#f4f7fb'; c2 = '#dbeafe'; vein = '37,99,235'; }
+  else if (/black|nero|dark|marquina|onyx|d-103|charcoal|graphite|anthracite/.test(txt)) { kind = 'dark'; c1 = '#15151a'; c2 = '#2a2a31'; vein = '235,215,160'; }
+  else if (/gold|carving|golden|champagne|d-102|brass|bronze/.test(txt)) { kind = 'gold'; c1 = '#b98f35'; c2 = '#e3c477'; vein = '110,75,15'; }
+  else if (/wood|oak|teak|walnut|timber|plank|wenge/.test(txt)) { kind = 'wood'; c1 = '#7d4f25'; c2 = '#a56f3a'; vein = '60,35,12'; }
+  else if (/beige|cream|ivory|sand|travertine|botticino/.test(txt)) { c1 = '#e6d9bf'; c2 = '#d3c3a1'; vein = '150,120,80'; }
+  else if (/grey|gray|cement|slate|stone|rustic|concrete/.test(txt)) { c1 = '#9a9a9c'; c2 = '#7e7e82'; vein = '60,60,66'; }
+  if (custom && kind === 'marble') { c1 = custom; c2 = custom; }
+  const g = x.createLinearGradient(0, 0, S, S);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  x.fillStyle = g; x.fillRect(0, 0, S, S);
+  x.lineCap = 'round';
+  const veins = (n, alphaMax, wMax) => {
+    for (let i = 0; i < n; i++) {
+      x.strokeStyle = 'rgba(' + vein + ',' + (0.1 + rnd() * alphaMax) + ')';
+      x.lineWidth = 0.5 + rnd() * wMax;
+      let px = rnd() * S, py = 0;
+      x.beginPath(); x.moveTo(px, py);
+      while (py < S) {
+        px += (rnd() - 0.5) * 60; py += 18 + rnd() * 26;
+        x.quadraticCurveTo(px + (rnd() - 0.5) * 30, py - 10, px, py);
+      }
+      x.stroke();
+    }
+  };
+  if (kind === 'parking') {
+    x.strokeStyle = 'rgba(' + vein + ',0.65)';
+    x.lineWidth = 3;
+    const step = S / 4;
+    for (let r = 0; r < 4; r++) {
+      for (let k = 0; k < 4; k++) {
+        const cx = k * step + step / 2, cy = r * step + step / 2, d = step * 0.36;
+        x.beginPath();
+        x.moveTo(cx, cy - d); x.lineTo(cx + d, cy); x.lineTo(cx, cy + d); x.lineTo(cx - d, cy);
+        x.closePath(); x.stroke();
+      }
+    }
+  } else if (kind === 'wood') {
+    const plank = S / 4;
+    for (let p = 0; p < 4; p++) {
+      x.fillStyle = 'rgba(' + (p % 2 ? '255,220,170' : '0,0,0') + ',0.07)';
+      x.fillRect(0, p * plank, S, plank);
+      for (let k = 0; k < 26; k++) {
+        const yy = p * plank + rnd() * plank;
+        x.strokeStyle = 'rgba(' + vein + ',' + (0.12 + rnd() * 0.25) + ')';
+        x.lineWidth = 0.5 + rnd();
+        x.beginPath(); x.moveTo(0, yy);
+        for (let xx = 0; xx <= S; xx += 32) x.lineTo(xx, yy + Math.sin(xx * 0.05 + k) * 2.5);
+        x.stroke();
+      }
+      x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(0, p * plank, S, 1.5);
+    }
+  } else if (kind === 'gold') {
+    x.strokeStyle = 'rgba(' + vein + ',0.45)'; x.lineWidth = 1.2;
+    for (let i = -S; i < S * 2; i += 32) {
+      x.beginPath(); x.moveTo(i, 0); x.lineTo(i + S, S); x.stroke();
+      x.beginPath(); x.moveTo(i, S); x.lineTo(i + S, 0); x.stroke();
+    }
+    x.strokeStyle = 'rgba(255,240,190,0.5)'; x.lineWidth = 0.8;
+    for (let i = -S + 16; i < S * 2; i += 32) {
+      x.beginPath(); x.moveTo(i, 0); x.lineTo(i + S, S); x.stroke();
+    }
+    veins(6, 0.2, 1.2);
+  } else if (kind === 'dark') {
+    veins(10, 0.5, 1.6);
+    x.fillStyle = 'rgba(255,255,255,0.03)'; x.fillRect(0, 0, S, S / 2);
+  } else {
+    veins(8, 0.35, 1.4);
+  }
+  const url = c.toDataURL('image/jpeg', 0.8);
+  lookCache[txt] = url;
+  return url;
 }
 
 function num(v, d) { const n = Number(v); return isFinite(n) && n > 0 ? n : d; }
@@ -79,38 +174,20 @@ export function calcEntry(e) {
 }
 
 export function snapshotItem(item, factory) {
+  if (item && item.isSnapshot) return item;
   const pi = priceInfo(item);
   const sku = skuOf(item);
   const f = factory || {};
-  let tex = imgOf(item);
-  if (!tex && typeof document !== 'undefined') {
-    try {
-      const k = kindFor(item);
-      const c = document.createElement('canvas');
-      c.width = 256; c.height = 256;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = k === 'marble-dark' ? '#1c1d21' : k === 'gold' ? '#231f1a' : k === 'marble-green' ? '#1e3a2f' : k === 'wood' ? '#6e472b' : k === 'stone' ? '#6b6760' : '#edeae2';
-      ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = k === 'marble-dark' || k === 'gold' ? 'rgba(212,175,55,0.55)' : 'rgba(120,115,105,0.3)';
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 6; i++) {
-        ctx.beginPath();
-        ctx.moveTo(0, i * 44);
-        ctx.bezierCurveTo(85, i * 44 + 28, 170, i * 44 - 22, 256, i * 44 + 12);
-        ctx.stroke();
-      }
-      tex = c.toDataURL('image/jpeg', 0.85);
-    } catch (e) {}
-  }
   return {
     id: item && item.id,
     design_code: (item && item.design_code) || '',
     name: (item && item.name) || '',
-    size: normSize(item) || (item && item.size) || '',
-    size_code: normSize(item) || (item && item.size) || '',
+    size: normSize(item),
+    size_code: normSize(item),
     finish: (item && item.finish) || '',
     body_type: (item && item.body_type) || '',
-    texture_url: tex,
+    texture_url: imgOf(item) || lookDataUrl(item),
+    isSnapshot: true,
     kind: (item && (item.kind || item.body_type)) || 'tile',
     price_inr: pi.inr,
     price_usd: pi.usd,
@@ -122,16 +199,45 @@ export function snapshotItem(item, factory) {
     factory_whatsapp: f.whatsapp || '',
   };
 }
+export function shortlistKey(it) { return String(it && it.id) + '|' + String((it && it.design_code) || ''); }
+
+export function nextSlot(rooms, entries, cur) {
+  const slots = [];
+  arr(rooms).forEach((r) => {
+    arr(allowedSurfaces(r)).forEach((s) => { slots.push({ roomId: r.roomId, roomName: r.roomName, surface: s }); });
+  });
+  if (!slots.length) return null;
+  const done = (s) => arr(entries).some((e) => e.roomId === s.roomId && e.surface === s.surface && e.status === 'confirmed');
+  const start = cur ? slots.findIndex((s) => s.roomId === cur.roomId && s.surface === cur.surface) : -1;
+  for (let i = 1; i <= slots.length; i++) {
+    const s = slots[(start + i + slots.length) % slots.length];
+    if (!done(s)) return s;
+  }
+  return null;
+}
+
+export function readShortlist() {
+  try {
+    const p = JSON.parse(window.localStorage.getItem(SKEY) || '[]');
+    return Array.isArray(p) ? p : [];
+  } catch (e) { return []; }
+}
+
+function writeShortlist(l) {
+  try {
+    window.localStorage.setItem(SKEY, JSON.stringify(l));
+    window.dispatchEvent(new Event(SEVT));
+  } catch (e) {}
+}
+
 export function uid(p) { return (p || 'id') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
-function empty() { return { rooms: [], entries: [], samples: [] }; }
+function empty() { return { rooms: [], entries: [] }; }
 
 export function readPlan() {
   try {
     const p = JSON.parse(window.localStorage.getItem(KEY) || 'null');
-    if (p && Array.isArray(p.rooms) && Array.isArray(p.entries)) {
-      return { rooms: p.rooms, entries: p.entries, samples: Array.isArray(p.samples) ? p.samples : [] };
-    }
+    if (p && Array.isArray(p.rooms) && Array.isArray(p.entries)) return p;
   } catch (e) {}
   return empty();
 }
@@ -154,13 +260,21 @@ function recalcRoom(plan, roomId) {
 
 export function useHousePlan() {
   const [plan, setPlan] = useState(empty());
+  const [shortlist, setShortlist] = useState([]);
 
   useEffect(() => {
     const sync = () => setPlan(readPlan());
     sync();
     window.addEventListener(EVT, sync);
     window.addEventListener('storage', sync);
-    return () => { window.removeEventListener(EVT, sync); window.removeEventListener('storage', sync); };
+    const syncS = () => setShortlist(readShortlist());
+    syncS();
+    window.addEventListener(SEVT, syncS);
+    window.addEventListener('storage', syncS);
+    return () => {
+      window.removeEventListener(EVT, sync); window.removeEventListener('storage', sync);
+      window.removeEventListener(SEVT, syncS); window.removeEventListener('storage', syncS);
+    };
   }, []);
 
   const mutate = useCallback((fn) => {
@@ -191,7 +305,7 @@ export function useHousePlan() {
   }, [mutate]);
 
   const removeRoom = useCallback((roomId) => {
-    mutate((p) => ({ ...p, rooms: arr(p.rooms).filter((x) => x.roomId !== roomId), entries: arr(p.entries).filter((e) => e.roomId !== roomId) }));
+    mutate((p) => ({ rooms: arr(p.rooms).filter((x) => x.roomId !== roomId), entries: arr(p.entries).filter((e) => e.roomId !== roomId) }));
   }, [mutate]);
 
   const saveEntry = useCallback((input) => {
@@ -200,8 +314,8 @@ export function useHousePlan() {
       entryId: uid('e'), roomId: room.roomId, roomName: room.roomName, roomCategory: room.roomCategory,
       surface: input.surface, lengthFt: room.lengthFt, widthFt: room.widthFt, wallHeightFt: room.wallHeightFt,
       stepCount: room.stepCount, stepWidthFt: room.stepWidthFt, wallScope: input.wallScope || 'all',
-      bookmatch: !!input.bookmatch, locked: input.locked !== undefined ? !!input.locked : true,
-      item: input.item, boxesManual: 0,
+      bookmatch: !!input.bookmatch, item: input.item, boxesManual: 0,
+      status: input.status === 'confirmed' ? 'confirmed' : 'pending',
     };
     const entry = calcEntry(base);
     mutate((p) => {
@@ -219,21 +333,32 @@ export function useHousePlan() {
     mutate((p) => ({ ...p, entries: arr(p.entries).filter((e) => e.entryId !== entryId) }));
   }, [mutate]);
 
-  const addSample = useCallback((item, factory) => {
-    const snap = snapshotItem(item, factory);
-    const key = String(snap.design_code || snap.name) + '|' + String(snap.size);
-    mutate((p) => {
-      const rest = arr(p.samples).filter((s) => (String(s.design_code || s.name) + '|' + String(s.size)) !== key);
-      return { ...p, samples: [snap].concat(rest).slice(0, 20) };
-    });
-    return snap;
-  }, [mutate]);
-
-  const removeSample = useCallback((idx) => {
-    mutate((p) => ({ ...p, samples: arr(p.samples).filter((_, i) => i !== idx) }));
-  }, [mutate]);
-
   const clearPlan = useCallback(() => { writePlan(empty()); }, []);
+
+  const lockEntry = useCallback((entryId, locked) => {
+    mutate((p) => ({ ...p, entries: arr(p.entries).map((e) => (e.entryId === entryId ? { ...e, status: locked === false ? 'pending' : 'confirmed' } : e)) }));
+  }, [mutate]);
+
+  const swapEntryItem = useCallback((entryId, snap) => {
+    mutate((p) => ({ ...p, entries: arr(p.entries).map((e) => (e.entryId === entryId ? calcEntry({ ...e, item: snap, boxesManual: 0, status: 'pending' }) : e)) }));
+  }, [mutate]);
+
+  const addToShortlist = useCallback((item, factory) => {
+    const snap = snapshotItem(item, factory);
+    const cur = readShortlist();
+    const k = shortlistKey(snap);
+    if (cur.some((s) => shortlistKey(s) === k)) return 'exists';
+    if (cur.length >= SHORTLIST_MAX) return 'full';
+    writeShortlist(cur.concat([snap]));
+    return 'added';
+  }, []);
+
+  const removeFromShortlist = useCallback((item) => {
+    const k = shortlistKey(item);
+    writeShortlist(readShortlist().filter((s) => shortlistKey(s) !== k));
+  }, []);
+
+  const clearShortlist = useCallback(() => { writeShortlist([]); }, []);
 
   const totals = useMemo(() => {
     const entries = arr(plan.entries);
@@ -242,11 +367,11 @@ export function useHousePlan() {
     return {
       rooms: Object.keys(roomIds).length,
       entries: entries.length,
-      samples: arr(plan.samples).length,
+      confirmed: entries.filter((e) => e.status === 'confirmed').length,
       sqft: r1(entries.reduce((s, e) => s + (Number(e.areaSqft) || 0), 0)),
       boxes: entries.reduce((s, e) => s + (Number(e.boxes) || 0), 0),
     };
   }, [plan]);
 
-  return { plan, rooms: arr(plan.rooms), entries: arr(plan.entries), samples: arr(plan.samples), totals, addRoom, updateRoom, removeRoom, saveEntry, updateEntry, removeEntry, addSample, removeSample, clearPlan };
+  return { plan, shortlist, rooms: arr(plan.rooms), entries: arr(plan.entries), totals, lockEntry, swapEntryItem, addToShortlist, removeFromShortlist, clearShortlist, addRoom, updateRoom, removeRoom, saveEntry, updateEntry, removeEntry, clearPlan };
 }
