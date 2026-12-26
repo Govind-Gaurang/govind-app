@@ -1,79 +1,102 @@
 'use client';
-import { useState } from 'react';
-import { G, normSize, waLink } from './itemUtils';
-import { getSessionId, getBuyer, saveBuyer, trackActivity } from './track';
+import { useState, useRef } from 'react';
+import { G, arr, waLink, normSize } from './itemUtils';
+import { trackActivity, getSessionId, getBuyer } from './track';
+
+export function jitsiRoom(factoryId, sessionId) {
+  const f = String(factoryId === undefined || factoryId === null || factoryId === '' ? '0' : factoryId).replace(/[^A-Za-z0-9]/g, '');
+  const s = String(sessionId || 'x').replace(/[^A-Za-z0-9]/g, '');
+  return 'GovindMorbi-' + f + '-' + s;
+}
+
+export function jitsiUrl(factoryId, sessionId) {
+  return 'https://jit.si' + jitsiRoom(factoryId, sessionId);
+}
+
+const GOVIND_WA = typeof process !== 'undefined' && process.env && process.env.NEXT_PUBLIC_GOVIND_WHATSAPP ? process.env.NEXT_PUBLIC_GOVIND_WHATSAPP : '';
 
 export default function LiveVideoHelpModal({ factory, item, onClose }) {
-  const b = getBuyer();
-  const [name, setName] = useState(b.name || '');
-  const [phone, setPhone] = useState(b.phone || '');
+  const [sid] = useState(() => getSessionId());
   const [joined, setJoined] = useState(false);
+  const [sent, setSent] = useState('');
+  const logged = useRef(false);
+  const buyer = getBuyer();
+  const url = jitsiUrl(factory && factory.id, sid);
+  const factoryName = (factory && (factory.business_name || factory.name)) || 'Factory';
 
-  const facId = String((factory && factory.id) || 'morbi').replace(/[^a-zA-Z0-9]/g, '');
-  const sid = String(getSessionId() || 'live').replace(/[^a-zA-Z0-9]/g, '').slice(-8);
-  const roomSlug = 'GovindMorbi-' + facId + '-' + sid;
-  const meetUrl = 'https://jit.si' + roomSlug;
-  const facName = (factory && (factory.business_name || factory.name)) || 'Morbi Ceramic Factory';
-
-  function startCall() {
-    const ph = phone.replace(/\D/g, '');
-    if (name.trim() || ph.length >= 8) {
-      saveBuyer({ ...b, name: name.trim() || b.name, phone: ph || b.phone });
-    }
+  function logRequest() {
     trackActivity(factory, item, 'live_call_request');
+    logged.current = true;
+  }
+
+  function join() {
+    logRequest();
     setJoined(true);
   }
 
-  function alertWhatsApp() {
+  function message() {
     const lines = [
-      'LIVE VIDEO CALL REQUEST - Morbi Tiles by Govind',
-      'Factory: ' + facName,
-      item ? ('Inspecting: ' + (item.design_code || item.name) + ' (' + normSize(item) + ' mm)') : '',
-      name.trim() ? ('Buyer: ' + name.trim()) : '',
-      phone.trim() ? ('Phone: ' + phone.trim()) : '',
-      'Join Live Video Room now: ' + meetUrl,
-    ].filter(Boolean).join('\n');
-    try { window.open(waLink(factory && factory.whatsapp, lines), '_blank'); } catch (e) {}
+      'Live video help request - Morbi Tiles by Govind',
+      'Factory: ' + factoryName,
+      buyer && buyer.name ? 'Buyer: ' + buyer.name + (buyer.phone ? ' (' + buyer.phone + ')' : '') : 'Buyer: website visitor',
+    ];
+    if (item) {
+      lines.push('Tile: ' + (item.design_code || item.name || '-') + ', ' + (normSize(item) || '-') + ' mm, ' + (item.finish || '-'));
+    }
+    lines.push('Please join the live video room now:');
+    lines.push(url);
+    return lines.join('\n');
   }
 
-  const inp = { width: '100%', boxSizing: 'border-box', padding: 11, fontSize: 15, borderRadius: 8, border: '1px solid #444', background: '#111', color: '#fff', marginBottom: 8 };
+  function notify(kind) {
+    logRequest();
+    const phone = kind === 'factory' ? (factory && factory.whatsapp) : GOVIND_WA;
+    try { window.open(waLink(phone, message()), '_blank'); } catch (e) {}
+    setSent(kind === 'factory' ? 'Factory notified on WhatsApp.' : 'Govind expert notified on WhatsApp.');
+  }
+
+  const btn = (bg, fg) => ({ display: 'block', width: '100%', boxSizing: 'border-box', minHeight: 48, padding: 12, marginBottom: 8, background: bg, color: fg, fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 10, textAlign: 'center', textDecoration: 'none' });
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 95, background: 'rgba(0,0,0,0.92)', color: '#fff', display: 'flex', flexDirection: 'column', fontFamily: 'system-ui, sans-serif' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: '#14110c', borderBottom: '1px solid #2a2418' }}>
-        <div>
-          <strong style={{ color: G, fontSize: 15 }}>Live Video / Factory Guide</strong>
-          <div style={{ fontSize: 11.5, color: '#bbb' }}>{facName}</div>
-        </div>
-        <button type="button" onClick={onClose} style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #555', background: 'none', color: '#fff', fontSize: 13 }}>Close</button>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 95, background: '#0d0d0d', color: '#fff', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderBottom: '1px solid #2a2a2a' }}>
+        <strong style={{ color: G, flex: 1, fontSize: 15 }}>Live Video / Factory Guide</strong>
+        <button onClick={onClose} style={{ padding: '10px 14px', minHeight: 40, background: 'none', color: '#fff', border: '1px solid #555', borderRadius: 8, fontSize: 14 }}>Close</button>
       </div>
 
-      {!joined ? (
-        <div style={{ flex: 1, overflowY: 'auto', padding: 16, maxWidth: 480, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
-          <div style={{ background: '#1a1712', border: '1px solid ' + G, borderRadius: 12, padding: 14, marginBottom: 14, fontSize: 13.5, lineHeight: 1.5 }}>
-            Connect live on video/audio with <strong>{facName}</strong> or the <strong>Govind Morbi Expert Team</strong> to inspect tile finish, check stock, and finalize your room selection.
+      {joined ? (
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          <iframe
+            title="Live video room"
+            src={url + '#config.prejoinPageEnabled=true&userInfo.displayName=' + encodeURIComponent((buyer && buyer.name) || 'Buyer')}
+            allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write"
+            style={{ flex: 1, width: '100%', border: 'none', background: '#000' }}
+          />
+          <div style={{ padding: '8px 10px calc(10px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid #2a2a2a', background: '#101010' }}>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button onClick={() => notify('factory')} style={{ ...btn('#25D366', '#000'), marginBottom: 0 }}>Notify Factory on WhatsApp</button>
+              <a href={url} target="_blank" rel="noreferrer" style={{ ...btn('#111', G), marginBottom: 0, border: '1px solid ' + G }}>Open in New Tab</a>
+            </div>
+            {sent ? <div style={{ fontSize: 12, color: '#9fe0ae', marginTop: 6 }}>{sent}</div> : null}
           </div>
-          <input style={inp} placeholder="Your Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
-          <input style={inp} placeholder="Your Mobile Number (for quick callback)" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <button type="button" onClick={startCall} style={{ width: '100%', padding: 14, borderRadius: 10, border: 0, background: G, color: '#111', fontWeight: 800, fontSize: 15, marginBottom: 10, cursor: 'pointer' }}>
-            Start Live Video Room Now
-          </button>
-          <button type="button" onClick={alertWhatsApp} style={{ width: '100%', padding: 13, borderRadius: 10, border: 0, background: '#25D366', color: '#000', fontWeight: 800, fontSize: 14.5, cursor: 'pointer' }}>
-            Send Video Call Link on WhatsApp
-          </button>
         </div>
       ) : (
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', gap: 8, padding: '8px 10px', background: '#1a1712', alignItems: 'center' }}>
-            <span style={{ fontSize: 12, color: '#6fdc8c', flex: 1 }}>Room Live: {roomSlug}</span>
-            <button type="button" onClick={alertWhatsApp} style={{ padding: '7px 12px', borderRadius: 8, border: 0, background: '#25D366', color: '#000', fontWeight: 800, fontSize: 12 }}>Invite Factory on WhatsApp</button>
+        <div style={{ flex: 1, overflowY: 'auto', padding: 14 }}>
+          <div style={{ background: '#151515', border: '1px solid #2c2c2c', borderRadius: 10, padding: 12, marginBottom: 12, fontSize: 14 }}>
+            <div style={{ color: G, fontWeight: 700, marginBottom: 4 }}>{factoryName}</div>
+            <div style={{ color: '#ccc' }}>
+              Talk to the factory team or a Govind expert on live video. You can show your site, share your screen and get guidance on tile, size and boxes while you stay in this showroom.
+            </div>
+            {item ? <div style={{ color: '#999', fontSize: 12, marginTop: 6 }}>Selected tile: {item.design_code || item.name} - {normSize(item)} mm - {item.finish || ''}</div> : null}
           </div>
-          <iframe
-            src={meetUrl + '#config.prejoinPageEnabled=false&config.startWithVideoMuted=false'}
-            allow="camera; microphone; fullscreen; display-capture"
-            style={{ flex: 1, width: '100%', border: 'none', background: '#000' }}
-            title="Live Factory Video Call"
-          />
+          <button onClick={join} style={btn(G, '#000')}>Join Live Video Call</button>
+          <button onClick={() => notify('factory')} style={btn('#25D366', '#000')}>Notify Factory on WhatsApp with Room Link</button>
+          <button onClick={() => notify('govind')} style={btn('#111', G)}>Notify Govind Expert on WhatsApp with Room Link</button>
+          <a href={url} target="_blank" rel="noreferrer" onClick={logRequest} style={{ ...btn('#111', '#ddd'), border: '1px solid #444' }}>Open Room in New Tab (best for long calls)</a>
+          {sent ? <div style={{ fontSize: 13, color: '#9fe0ae', marginBottom: 8 }}>{sent} Now tap Join Live Video Call so you are in the room when they arrive.</div> : null}
+          <div style={{ fontSize: 12, color: '#888' }}>
+            Your request is saved as a live call alert for the factory sales team and Govind admin.
+          </div>
         </div>
       )}
     </div>
