@@ -3,10 +3,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { supabase } from '../../lib/supabase';
+import { useCurrency } from '../../lib/currency';
 import * as LIB from './lib';
 import { buildShell, buildDecorGroups } from './showroomScene';
 import { buildRackFrame, populateRackPanels, createSelectionRing, updateSelectionRing, updatePopOut } from './showroomRacks';
 import RoomModal from './RoomModal';
+import CurrencySwitcher from './CurrencySwitcher';
+import PriceBlock from './PriceBlock';
+import AskAIDrawer from './AskAIDrawer';
+import { trackActivity } from './track';
 import {
   DEMO_RACKS, SIZE_FILTERS, ROOM_TYPES, DEFAULT_SQFT_PER_BOX, WASTAGE_PCT,
   safeArr, flattenPanels, racksFromSupabase, calcBoxes, bestFor,
@@ -26,26 +31,13 @@ const LIGHTS = {
 };
 
 const normLang = (l) => (/gu|ગુ/i.test(String(l)) ? 'gu' : /hi|हि/i.test(String(l)) ? 'hi' : 'en');
-const fmt = (n, cur) => (n == null || !isFinite(n) ? '-' : cur === 'USD' ? '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 }));
 
-function buildOrderUrl(factoryName, item, qty, info, isExport, extra) {
-  const ex = extra || {};
-  const lines = new Array(
-    `Order from ${factoryName}: ${itemTitle(item)} (${item.design_code || '-'})`,
-    `Size: ${sizeLabelOf(sizeKeyOf(item.size))} | Finish: ${item.finish || '-'}`,
-    `Boxes: ${qty}` + (ex.area ? ` | Room: ${ex.roomType}, ${Math.round(ex.area)} sq ft` : ''),
-    info && info.total ? `Total: ${fmt(info.total, info.cur)}${isExport ? ' (Export USD)' : ' (incl. 18% GST)'}` : 'Price on request'
-  );
-  const text = lines.join('\n');
-  if (typeof LIB.orderLink === 'function') return LIB.orderLink(text);
-  return `https://wa.me{encodeURIComponent(text)}`;
-}
-export default function Showroom3D({ factory, racks: propRacks, lang = 'en', country = 'IN', onClose }) {
-  const isExport = !/in/i.test(String(country));
+export default function Showroom3D({ factory, racks: propRacks, lang = 'en', initialDesignCode, initialSize, onClose }) {
+  const { code, setCode, rates, live } = useCurrency();
   const mountRef = useRef(null);
   const api = useRef({});
   const [racks, setRacks] = useState(Array.isArray(propRacks) && propRacks.length ? propRacks : DEMO_RACKS);
-  const [filter, setFilter] = useState('2x4 ft');
+  const [filter, setFilter] = useState(initialSize || '2x4 ft');
   const [lightMode, setLightMode] = useState('daylight');
   const [panelIdx, setPanelIdx] = useState(0);
   const [selKey, setSelKey] = useState('');
@@ -58,6 +50,8 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
   const [lenFt, setLenFt] = useState(ROOM_TYPES['Living Hall'].len);
   const [widFt, setWidFt] = useState(ROOM_TYPES['Living Hall'].wid);
   const [roomOpen, setRoomOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [bookView, setBookView] = useState(false);
 
   const factoryName = factory?.name || factory?.business_name || 'Govind Morbi Showroom';
 
@@ -78,13 +72,21 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
   const items = safeArr(activePanel && activePanel.items);
   const selected = items.find((i) => i.key === selKey) || items.at(0) || null;
 
+  useEffect(() => {
+    if (!initialDesignCode || !flat.length) return;
+    const q = String(initialDesignCode).toLowerCase();
+    for (let i = 0; i < flat.length; i++) {
+      const hit = safeArr(flat.at(i).items).find((x) => String(x.design_code || '').toLowerCase() === q);
+      if (hit) { setPanelIdx(i); setSelKey(hit.key); setPopOn(true); break; }
+    }
+  }, [initialDesignCode, flat]);
+
   const activeRef = useRef(0); activeRef.current = safeIdx;
   const popRef = useRef(''); popRef.current = popOn && selKey ? selKey : '';
   const gLangRef = useRef(gLang); gLangRef.current = gLang;
   const keysRef = useRef({});
   useEffect(() => { setPanelIdx(0); setSelKey(''); }, [filter]);
   useEffect(() => { setSelKey(''); }, [safeIdx]);
-
   useEffect(() => {
     const el = mountRef.current;
     if (!el) return undefined;
@@ -152,16 +154,20 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
     const keys = keysRef.current;
     let yaw = 0, pitch = 0, drag = false, moved = 0, lx = 0, ly = 0, introT = 0, manual = false, greeted = false, standT = 0, doorK = 0, last = performance.now();
     const pd = (e) => { drag = true; moved = 0; lx = e.clientX; ly = e.clientY; };
-    const pm = (e) => { if (!drag) return; manual = true; const dx = e.clientX - lx, dy = e.clientY - ly; moved += Math.abs(dx) + Math.abs(dy); yaw -= dx * 0.004; pitch = Math.max(-0.8, Math.min(0.8, pitch - dy * 0.004)); lx = e.clientX; ly = e.clientY; };
+    const pm = (e) => { if (!drag) return; const dx = e.clientX - lx, dy = e.clientY - ly; moved += Math.abs(dx) + Math.abs(dy); if (moved > 10) { manual = true; yaw -= dx * 0.004; pitch = Math.max(-0.8, Math.min(0.8, pitch - dy * 0.004)); } lx = e.clientX; ly = e.clientY; };
     const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
     const pu = (e) => {
       const was = drag; drag = false;
-      if (!was || moved > 6) return;
+      if (!was || moved > 10) return;
       const r = ren.domElement.getBoundingClientRect();
       mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(mouse, cam);
       const hit = ray.intersectObjects(tileMeshes.filter((t) => t.userData.panelIdx === activeRef.current), false).at(0);
-      if (hit && hit.object.userData.item) { setSelKey(hit.object.userData.item.key); setPopOn(true); }
+      if (hit && hit.object.userData.item) {
+        setSelKey(hit.object.userData.item.key);
+        setPopOn(true);
+        trackActivity(factory, hit.object.userData.item, 'select');
+      }
     };
     ren.domElement.addEventListener('pointerdown', pd);
     window.addEventListener('pointermove', pm);
@@ -219,18 +225,11 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
       el.innerHTML = '';
     };
   }, new Array());
+
   useEffect(() => { api.current.buildDecor?.(racks); }, new Array(racks));
   useEffect(() => { api.current.buildRack?.(flat); }, new Array(flat));
   useEffect(() => { api.current.applyLight?.(lightMode); }, new Array(lightMode));
   useEffect(() => { if (selected) api.current.select?.(selected.key); }, new Array(selected && selected.key, safeIdx, flat));
-
-  const unit = selected ? Number(isExport ? selected.price_usd : selected.price_inr) : null;
-  const subTotal = unit ? unit * qty : null;
-  const gst = subTotal && !isExport ? Math.round(subTotal * 0.18 * 100) / 100 : 0;
-  const total = subTotal ? subTotal + gst : null;
-  const cur = isExport ? 'USD' : 'INR';
-  const info = { unit, sub: subTotal, gst, total, cur };
-
   const sizeKey = sizeKeyOf(selected && selected.size);
   const sizeInfo = SIZE_INFO[sizeKey] || null;
   const sqftPerBox = Number(selected && selected.sqft_per_box) > 0 ? Number(selected.sqft_per_box) : DEFAULT_SQFT_PER_BOX;
@@ -238,73 +237,74 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
 
   const pullOut = () => {
     if (!selected) return;
-    if (!selKey) { setSelKey(selected.key); setPopOn(true); return; }
-    setPopOn((v) => !v);
+    if (!selKey) { setSelKey(selected.key); setPopOn(true); trackActivity(factory, selected, 'pull_out'); return; }
+    const next = !popOn; setPopOn(next);
+    if (next) trackActivity(factory, selected, 'pull_out');
   };
-  const applyCalc = () => { if (calc.boxes > 0) setQty(Math.min(9999, calc.boxes)); };
+  const applyCalc = () => {
+    if (calc.boxes > 0) {
+      setQty(Math.min(9999, calc.boxes));
+      trackActivity(factory, selected, 'calc_boxes', { boxes: calc.boxes, roomType, area: calc.area });
+    }
+  };
   const pickRoom = (name) => { setRoomType(name); const r = ROOM_TYPES[name]; if (r) { setLenFt(r.len); setWidFt(r.wid); } };
   const num = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : 0; };
-  const order = () => {
-    if (!selected) return;
-    window.open(buildOrderUrl(factoryName, selected, qty, info, isExport, { roomType, area: calc.area }), '_blank', 'noopener');
-  };
+
+  const aiContext = selected
+    ? `Factory: ${factoryName}; Design: ${itemTitle(selected)} (${selected.design_code || ''}); Size: ${sizeLabelOf(sizeKey)}; Finish: ${selected.finish || '-'}; Room: ${roomType} ${lenFt}x${widFt} ft; Calculated boxes: ${calc.boxes}`
+    : `Factory: ${factoryName}; No tile selected yet.`;
 
   const chip = (on) => ({ padding: '6px 11px', borderRadius: 20, border: '1px solid #d4a84b', background: on ? '#d4a84b' : '#262117', color: on ? '#111' : '#eee', cursor: 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' });
-  const nb = (dis) => ({ padding: '8px 12px', borderRadius: 10, border: 0, background: dis ? '#555' : '#d4a84b', color: dis ? '#ccc' : '#111', fontWeight: 800, cursor: dis ? 'default' : 'pointer', opacity: dis ? 0.6 : 1, fontSize: 12 });
+  const nb = (dis) => ({ padding: '9px 12px', borderRadius: 10, border: 0, background: dis ? '#555' : '#d4a84b', color: dis ? '#ccc' : '#111', fontWeight: 800, cursor: dis ? 'default' : 'pointer', opacity: dis ? 0.6 : 1, fontSize: 12 });
   const hold = (k, v) => () => { keysRef.current[k] = v; };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: '#14110c', display: 'flex', flexDirection: 'column', color: '#fff', fontFamily: 'system-ui, sans-serif', overflowY: 'auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', background: '#14110c' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 55, background: '#14110c', display: 'flex', flexDirection: 'column', color: '#fff', fontFamily: 'system-ui, sans-serif', overflowY: 'auto' }}>
+      <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', background: '#14110c', flexWrap: 'wrap' }}>
         {onClose && <button type="button" onClick={onClose} style={{ border: 'none', background: 'none', color: LIB.GOLD, fontSize: 22, cursor: 'pointer', fontWeight: 900 }}>←</button>}
-        <b style={{ flex: 1, color: LIB.GOLD, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{factoryName}</b>
+        <b style={{ flex: 1, minWidth: 110, color: LIB.GOLD, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{factoryName}</b>
+        <CurrencySwitcher code={code} setCode={setCode} live={live} />
         <select value={gLang} onChange={(e) => setGLang(e.target.value)} style={{ padding: '5px 8px', borderRadius: 8, background: '#262117', color: '#fff', border: '1px solid #554830', fontSize: 12 }}>
-          <option value="en">EN</option>
-          <option value="gu">ગુજ</option>
-          <option value="hi">हिं</option>
+          <option value="en">EN</option><option value="gu">ગુજ</option><option value="hi">हिं</option>
         </select>
         <button type="button" style={chip(false)} onClick={() => api.current.greet?.()}>Voice</button>
+        <button type="button" style={chip(true)} onClick={() => { setAiOpen(true); trackActivity(factory, selected, 'ask_ai'); }}>Ask AI Expert</button>
       </div>
 
-      <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '6px 10px', background: '#1c1810' }}>
+      <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '6px 10px', background: '#1c1810' }}>
         {SIZE_FILTERS.map((s) => <button key={s} type="button" style={chip(filter === s)} onClick={() => setFilter(s)}>{sizeLabelOf(s)}</button>)}
       </div>
 
-      <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '4px 10px 6px', background: '#1c1810' }}>
+      <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '4px 10px 6px', background: '#1c1810' }}>
         {Object.keys(LIGHTS).map((k) => <button key={k} type="button" style={chip(lightMode === k)} onClick={() => setLightMode(k)}>{LIGHTS[k].label}</button>)}
       </div>
-
-      <div style={{ position: 'relative', flex: 1, minHeight: 300 }}>
-        <div ref={mountRef} style={{ width: '100%', height: '100%', background: '#222', touchAction: 'none' }} />
-        {flat.length === 0 && (
-          <div style={{ position: 'absolute', top: '45%', left: '50%', transform: 'translateX(-50%)', background: 'rgba(0,0,0,.78)', color: '#fff', padding: '10px 16px', borderRadius: 10, fontSize: 13, textAlign: 'center' }}>
-            This showroom has no tiles in this size yet. Choose another size tab.
-          </div>
-        )}
+      <div style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 280, overflow: 'hidden' }}>
+        <div ref={mountRef} style={{ position: 'absolute', inset: 0, background: '#222', touchAction: 'none' }} />
         {sizeInfo && sizeInfo.note ? (
-          <div style={{ position: 'absolute', top: 8, left: 8, background: '#8a5a12', color: '#fff', padding: '6px 10px', borderRadius: 8, fontSize: 11.5, fontWeight: 700 }}>{sizeInfo.note}</div>
+          <div style={{ position: 'absolute', top: 8, left: 8, zIndex: 5, background: '#8a5a12', color: '#fff', padding: '6px 10px', borderRadius: 8, fontSize: 11.5, fontWeight: 700 }}>{sizeInfo.note}</div>
         ) : null}
         {activePanel && (
-          <div style={{ position: 'absolute', top: 8, right: 8, background: 'rgba(0,0,0,.76)', padding: '5px 10px', borderRadius: 8, fontSize: 11.5, textAlign: 'right' }}>
+          <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 5, background: 'rgba(0,0,0,.76)', padding: '5px 10px', borderRadius: 8, fontSize: 11.5, textAlign: 'right' }}>
             <div style={{ fontWeight: 700, color: LIB.GOLD }}>{sizeLabelOf(activePanel.size_key)} • Panel {safeIdx + 1}/{flat.length}</div>
             <div>Tap any tile to pull out &amp; inspect</div>
           </div>
         )}
-        {sub && <div style={{ position: 'absolute', top: 54, left: '50%', transform: 'translateX(-50%)', background: 'rgba(0,0,0,.84)', padding: '8px 14px', borderRadius: 12, maxWidth: '88%', textAlign: 'center', fontSize: 12.5 }}>{sub}</div>}
+        {sub && <div style={{ position: 'absolute', top: 54, left: '50%', transform: 'translateX(-50%)', zIndex: 5, background: 'rgba(0,0,0,.84)', padding: '8px 14px', borderRadius: 12, maxWidth: '88%', textAlign: 'center', fontSize: 12.5 }}>{sub}</div>}
 
-        <div style={{ position: 'absolute', left: 8, bottom: 8, display: 'grid', gridTemplateColumns: '38px 38px 38px', gap: 3 }}>
+        <div style={{ position: 'absolute', left: 8, bottom: 8, zIndex: 10, display: 'grid', gridTemplateColumns: '38px 38px 38px', gap: 3 }}>
           <span /><button type="button" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('w', true)} onPointerUp={hold('w', false)}>W</button><span />
           <button type="button" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('a', true)} onPointerUp={hold('a', false)}>A</button>
           <button type="button" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('s', true)} onPointerUp={hold('s', false)}>S</button>
           <button type="button" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid #fff', background: 'rgba(0,0,0,.55)', color: '#fff' }} onPointerDown={hold('d', true)} onPointerUp={hold('d', false)}>D</button>
         </div>
 
-        <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'flex', gap: 6, background: 'rgba(0,0,0,.7)', padding: '6px 8px', borderRadius: 12 }}>
+        <div style={{ position: 'absolute', right: 8, bottom: 8, zIndex: 10, display: 'flex', gap: 6, background: 'rgba(0,0,0,.7)', padding: '6px 8px', borderRadius: 12 }}>
           <button type="button" style={nb(safeIdx <= 0)} disabled={safeIdx <= 0} onClick={() => setPanelIdx((i) => Math.max(0, i - 1))}>← Prev</button>
           <button type="button" style={nb(safeIdx >= flat.length - 1)} disabled={safeIdx >= flat.length - 1} onClick={() => setPanelIdx((i) => Math.min(flat.length - 1, i + 1))}>Next →</button>
         </div>
       </div>
-      <div style={{ background: '#fff', color: '#14110c', padding: 10 }}>
+
+      <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#fff', color: '#14110c', padding: 10 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 8 }}>
           <div style={{ flex: '1 1 200px' }}>
             <div style={{ fontSize: 10.5, color: '#6b6354', fontWeight: 700 }}>SELECTED TILE</div>
@@ -322,23 +322,15 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
             <span style={{ minWidth: 74, textAlign: 'center', fontWeight: 800, fontSize: 13 }}>{qty} Boxes</span>
             <button type="button" style={nb(false)} onClick={() => setQty((q) => Math.min(9999, q + 1))}>+</button>
           </div>
-          <div style={{ flex: '1 1 180px', fontSize: 12 }}>
-            {info && info.unit ? (
-              <div>
-                <div>{fmt(info.unit, info.cur)}/box × {qty} = <b>{fmt(info.sub, info.cur)}</b></div>
-                {!isExport ? <div style={{ color: '#6b6354' }}>GST 18%: {fmt(info.gst, info.cur)} | Total: <b>{fmt(info.total, info.cur)}</b></div> : <div style={{ color: '#6b6354' }}>Export USD</div>}
-                <div style={{ color: '#6b6354' }}>Coverage: {(sqftPerBox * qty).toFixed(1)} sq ft</div>
-              </div>
-            ) : <div style={{ color: '#6b6354' }}>Price on request</div>}
-          </div>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+          <button type="button" style={nb(!selected)} disabled={!selected} onClick={pullOut}>{popOn && selKey ? 'Push Back Tile' : 'Pull Out Tile'}</button>
+          <button type="button" style={{ ...nb(!selected), background: selected ? '#1a56db' : '#777', color: '#fff' }} disabled={!selected} onClick={() => { setBookView(false); setRoomOpen(true); }}>Fit in Room / Wall</button>
+          <button type="button" style={{ ...nb(!selected), background: selected ? '#6d28d9' : '#777', color: '#fff' }} disabled={!selected} onClick={() => { setBookView(true); setRoomOpen(true); }}>Bookmatch View</button>
+          <button type="button" style={{ ...nb(false), background: calcOpen ? '#444' : '#6b4e1d', color: '#fff' }} onClick={() => setCalcOpen((v) => !v)}>{calcOpen ? 'Close Box Calculator' : 'Box Calculator'}</button>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          <button type="button" style={nb(!selected)} disabled={!selected} onClick={pullOut}>{popOn && selKey ? 'Push Back Tile' : 'Pull Out Tile'}</button>
-          <button type="button" style={{ ...nb(!selected), background: selected ? '#1a56db' : '#777', color: '#fff' }} disabled={!selected} onClick={() => setRoomOpen(true)}>Fit in Room / Wall</button>
-          <button type="button" style={{ ...nb(false), background: calcOpen ? '#444' : '#6b4e1d', color: '#fff' }} onClick={() => setCalcOpen((v) => !v)}>{calcOpen ? 'Close Box Calculator' : 'Box Calculator'}</button>
-          <button type="button" style={{ ...nb(!selected), background: selected ? '#1f8f4a' : '#777', color: '#fff', padding: '8px 16px' }} disabled={!selected} onClick={order}>Order on WhatsApp</button>
-        </div>
+        {selected && <PriceBlock item={selected} factory={factory} boxes={qty} code={code} rates={rates} onTrackOrder={() => trackActivity(factory, selected, 'whatsapp_order', { boxes: qty })} />}
 
         {calcOpen && (
           <div style={{ borderTop: '1px solid #e5e0d6', marginTop: 10, background: '#faf7f0', borderRadius: 8, padding: 10 }}>
@@ -366,7 +358,10 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', cou
         )}
       </div>
 
-      {roomOpen && selected ? <RoomModal product={toRoomProduct(selected)} onClose={() => setRoomOpen(false)} /> : null}
+      {roomOpen && selected ? <RoomModal item={toRoomProduct(selected)} factory={factory} initialBookmatch={bookView} onClose={() => setRoomOpen(false)} /> : null}
+      {aiOpen ? <AskAIDrawer context={aiContext} onClose={() => setAiOpen(false)} /> : null}
     </div>
   );
 }
+
+
