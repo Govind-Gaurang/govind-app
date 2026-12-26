@@ -3,9 +3,10 @@ import { useState, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { G, arr, imgOf, procDataUrl, tileMm, normSize, boxesFor, priceInfo } from './itemUtils';
 import { trackActivity } from './track';
+import { useHousePlan, ROOM_TEMPLATES, SURFACES, allowedSurfaces, snapshotItem, isWetSlipRisk } from './housePlanStore';
 
 const ROOMS = ['bathroom', 'kitchen', 'hall', 'staircase'];
-const btn = (on) => ({ flex: 1, padding: '12px 8px', minHeight: 44, fontSize: 14, fontWeight: 700, borderRadius: 8, border: '1px solid ' + G, background: on ? G : '#111', color: on ? '#000' : G });
+const btn = (on) => ({ flex: 1, padding: '11px 8px', minHeight: 42, fontSize: 13.5, fontWeight: 700, borderRadius: 8, border: '1px solid ' + G, background: on ? G : '#111', color: on ? '#000' : G });
 
 function loadImg(url, fallback) {
   return new Promise((resolve) => {
@@ -97,7 +98,8 @@ function warp(ctx, pat, pts) {
   }
 }
 export default function RoomModal({ item, product, factory, onClose, initialBookmatch }) {
-  const activeItem = item || product || {};
+  const hp = useHousePlan();
+  const [curItem, setCurItem] = useState(item || product || {});
   const [tab, setTab] = useState('photo');
   const [photo, setPhoto] = useState('');
   const [photoImg, setPhotoImg] = useState(null);
@@ -106,9 +108,12 @@ export default function RoomModal({ item, product, factory, onClose, initialBook
   const [grout, setGrout] = useState(3);
   const [book, setBook] = useState(!!initialBookmatch);
   const [pins, setPins] = useState([[0.15, 0.55], [0.85, 0.55], [0.98, 0.95], [0.02, 0.95]]);
-  const [room, setRoom] = useState('hall');
-  const [L, setL] = useState(15);
-  const [Wd, setWd] = useState(12);
+  const [room, setRoom] = useState('kitchen');
+  const [L, setL] = useState(12);
+  const [Wd, setWd] = useState(10);
+  const [lockRoomId, setLockRoomId] = useState('kitchen');
+  const [lockSurface, setLockSurface] = useState('wall');
+  const [lockedMsg, setLockedMsg] = useState('');
   const canvasRef = useRef(null);
   const wrapRef = useRef(null);
   const glRef = useRef(null);
@@ -116,21 +121,32 @@ export default function RoomModal({ item, product, factory, onClose, initialBook
   const dragPin = useRef(-1);
   const [cw, setCw] = useState(320);
 
-  const [wmm, hmm] = tileMm(activeItem);
+  useEffect(() => { setCurItem(item || product || {}); }, [item, product]);
+
+  const [wmm, hmm] = tileMm(curItem);
   const ar = hmm / wmm;
-  const info = priceInfo(activeItem);
+  const info = priceInfo(curItem);
   const area = (Number(L) || 0) * (Number(Wd) || 0);
   const boxes = boxesFor(area, info.sqft, 10);
 
+  const targetTmpl = ROOM_TEMPLATES.find((t) => t.roomId === lockRoomId) || ROOM_TEMPLATES[0];
+  const validSurfaces = allowedSurfaces(targetTmpl);
+  const slipWarn = isWetSlipRisk(curItem, targetTmpl.roomCategory, lockSurface);
+
+  useEffect(() => {
+    if (validSurfaces.indexOf(lockSurface) < 0) setLockSurface(validSurfaces[0]);
+  }, [lockRoomId]);
+
   useEffect(() => {
     let dead = false;
-    const fb = procDataUrl(activeItem, 512, 512);
-    loadImg(imgOf(activeItem), fb).then((im) => { if (!dead) setTileImg(im); });
+    const snap = snapshotItem(curItem, factory);
+    const fb = snap.texture_url || procDataUrl(curItem, 512, 512);
+    loadImg(imgOf(curItem) || snap.texture_url, fb).then((im) => { if (!dead) setTileImg(im); });
     return () => { dead = true; };
-  }, [activeItem]);
+  }, [curItem, factory]);
 
-  useEffect(() => { trackActivity(factory, activeItem, 'room_test', { roomType: room, area, boxes }); }, [room]);
-  useEffect(() => { if (book) trackActivity(factory, activeItem, 'bookmatch'); }, [book]);
+  useEffect(() => { trackActivity(factory, curItem, 'room_test', { roomType: room, area, boxes }); }, [room]);
+  useEffect(() => { if (book) trackActivity(factory, curItem, 'bookmatch'); }, [book]);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -188,14 +204,13 @@ export default function RoomModal({ item, product, factory, onClose, initialBook
     const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
     setPins((old) => arr(old).map((p, k) => (k === i ? [x, y] : p)));
   }
-
   useEffect(() => {
     if (tab !== 'room3d' || !tileImg) return undefined;
     const host = glRef.current;
     if (!host) return undefined;
     const disposables = [];
     const reg = (o) => { disposables.push(o); return o; };
-    const width = host.clientWidth || 320, height = 320;
+    const width = host.clientWidth || 320, height = 300;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.setSize(width, height);
@@ -308,26 +323,49 @@ export default function RoomModal({ item, product, factory, onClose, initialBook
       if (el.parentNode) el.parentNode.removeChild(el);
     };
   }, [tab, tileImg, room, L, Wd, book, wmm, hmm]);
+  function confirmTileForRoom() {
+    const snap = snapshotItem(curItem, factory);
+    hp.addSample(curItem, factory);
+    const roomObj = { ...targetTmpl, lengthFt: Number(L) || targetTmpl.lengthFt, widthFt: Number(Wd) || targetTmpl.widthFt };
+    hp.saveEntry({ room: roomObj, surface: lockSurface, wallScope: 'all', bookmatch: book, locked: true, item: snap });
+    setLockedMsg(`Locked ${snap.design_code || snap.name} for ${targetTmpl.roomName} (${SURFACES[lockSurface]})!`);
+    setTimeout(() => setLockedMsg(''), 4000);
+  }
+
   const lab = { fontSize: 12, color: '#bbb', display: 'block', marginBottom: 4 };
   const num = { width: '100%', boxSizing: 'border-box', padding: 10, fontSize: 16, borderRadius: 8, border: '1px solid #444', background: '#111', color: '#fff' };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(0,0,0,0.88)', display: 'flex', justifyContent: 'center', overflowY: 'auto' }}>
-      <div style={{ width: '100%', maxWidth: 760, background: '#161616', color: '#fff', minHeight: '100%', padding: 14, boxSizing: 'border-box' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(0,0,0,0.92)', display: 'flex', justifyContent: 'center', overflowY: 'auto' }}>
+      <div style={{ width: '100%', maxWidth: 760, background: '#161616', color: '#fff', minHeight: '100%', padding: 12, boxSizing: 'border-box' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <div>
-            <strong style={{ color: G, fontSize: 17 }}>Fit in Room / Wall</strong>
-            <div style={{ fontSize: 12, color: '#aaa' }}>{(activeItem && (activeItem.design_code || activeItem.name)) || ''} - {normSize(activeItem)} mm</div>
+            <strong style={{ color: G, fontSize: 16 }}>Fit in Room / Wall</strong>
+            <div style={{ fontSize: 12, color: '#aaa' }}>{(curItem && (curItem.design_code || curItem.name)) || ''} - {normSize(curItem)} mm</div>
           </div>
-          <button onClick={onClose} style={{ padding: '10px 14px', fontSize: 14, background: 'none', color: '#fff', border: '1px solid #666', borderRadius: 8 }}>Close</button>
+          <button onClick={onClose} style={{ padding: '8px 12px', fontSize: 13.5, background: 'none', color: '#fff', border: '1px solid #666', borderRadius: 8 }}>Close</button>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+        {arr(hp.samples).length > 0 && (
+          <div style={{ marginBottom: 10, background: '#111', padding: '8px 10px', borderRadius: 10, border: '1px solid #333' }}>
+            <div style={{ fontSize: 11.5, color: G, fontWeight: 700, marginBottom: 6 }}>My Shortlisted Samples ({arr(hp.samples).length}) - Tap to compare live:</div>
+            <div style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
+              {arr(hp.samples).map((s, idx) => {
+                const active = String(s.design_code || s.name) === String(curItem.design_code || curItem.name);
+                return (
+                  <button key={idx} type="button" onClick={() => setCurItem(s)} style={{ flex: '0 0 auto', padding: '6px 10px', borderRadius: 8, border: active ? `2px solid ${G}` : '1px solid #444', background: active ? '#2a2314' : '#1b1b1b', color: '#fff', fontSize: 11.5, fontWeight: 700 }}>
+                    #{idx + 1} {s.design_code || s.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
           <button style={btn(tab === 'photo')} onClick={() => setTab('photo')}>My Photo (Wall/Floor)</button>
           <button style={btn(tab === 'room3d')} onClick={() => setTab('room3d')}>3D Room Preview</button>
-        </div>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-          <button style={btn(book)} onClick={() => setBook(!book)}>Bookmatch View: {book ? 'ON' : 'OFF'}</button>
+          <button style={btn(book)} onClick={() => setBook(!book)}>Bookmatch: {book ? 'ON' : 'OFF'}</button>
         </div>
 
         {tab === 'photo' ? (
@@ -342,8 +380,8 @@ export default function RoomModal({ item, product, factory, onClose, initialBook
                 <input type="file" accept="image/*" onChange={onFile} style={{ display: 'none' }} />
               </label>
             </div>
-            <div style={{ fontSize: 13, marginBottom: 8, color: photo ? '#6fdc8c' : '#aaa', fontWeight: photo ? 700 : 400 }}>
-              {photo ? 'Photo Ready' : 'Take or choose a photo of your wall or floor, then drag the 4 gold pins to its corners.'}
+            <div style={{ fontSize: 12.5, marginBottom: 6, color: photo ? '#6fdc8c' : '#aaa', fontWeight: photo ? 700 : 400 }}>
+              {photo ? 'Photo Ready - Drag 4 gold pins to corners' : 'Take or choose a photo of your wall or floor, then drag the 4 gold pins.'}
             </div>
             <div ref={wrapRef} style={{ position: 'relative', width: '100%', overflow: 'hidden', borderRadius: 10, border: '1px solid #333', touchAction: 'none' }}>
               <canvas ref={canvasRef} style={{ display: 'block', width: cw, height: ph }} />
@@ -358,7 +396,7 @@ export default function RoomModal({ item, product, factory, onClose, initialBook
                 />
               ))}
             </div>
-            <div style={{ display: 'flex', gap: 14, marginTop: 12 }}>
+            <div style={{ display: 'flex', gap: 14, marginTop: 10 }}>
               <div style={{ flex: 1 }}>
                 <span style={lab}>Tiles across: {across}</span>
                 <input type="range" min="1" max="20" value={across} onChange={(e) => setAcross(Number(e.target.value))} style={{ width: '100%' }} />
@@ -371,22 +409,38 @@ export default function RoomModal({ item, product, factory, onClose, initialBook
           </div>
         ) : (
           <div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
               {ROOMS.map((r) => (
                 <button key={r} onClick={() => setRoom(r)} style={{ ...btn(room === r), flex: '1 1 22%', textTransform: 'capitalize' }}>{r}</button>
               ))}
             </div>
-            <div style={{ display: 'flex', gap: 10, marginBottom: 10 }}>
+            <div style={{ display: 'flex', gap: 10, marginBottom: 8 }}>
               <div style={{ flex: 1 }}><span style={lab}>Room Size: L (ft)</span><input style={num} inputMode="decimal" value={L} onChange={(e) => setL(e.target.value)} /></div>
               <div style={{ flex: 1 }}><span style={lab}>W (ft)</span><input style={num} inputMode="decimal" value={Wd} onChange={(e) => setWd(e.target.value)} /></div>
             </div>
-            <div ref={glRef} style={{ width: '100%', height: 320, overflow: 'hidden', position: 'relative', zIndex: 1, borderRadius: 10, border: '1px solid #333' }} />
-            <div style={{ marginTop: 10, fontSize: 14, color: '#ddd' }}>
+            <div ref={glRef} style={{ width: '100%', height: 300, overflow: 'hidden', position: 'relative', zIndex: 1, borderRadius: 10, border: '1px solid #333' }} />
+            <div style={{ marginTop: 8, fontSize: 13.5, color: '#ddd' }}>
               Area {Math.round(area * 10) / 10} sq.ft - about {boxes} boxes with 10% wastage ({info.sqft} sq.ft per box).
-              {room === 'staircase' ? ' Only the steps and risers carry the tile; wall and floor stay plain.' : ''}
             </div>
           </div>
         )}
+
+        <div style={{ marginTop: 12, padding: 10, background: '#111', borderRadius: 10, border: `1px solid ${G}` }}>
+          <div style={{ fontSize: 12, color: G, fontWeight: 700, marginBottom: 6 }}>Lock / Confirm This Tile for Your House Plan:</div>
+          <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+            <select value={lockRoomId} onChange={(e) => setLockRoomId(e.target.value)} style={{ flex: 1, padding: 9, borderRadius: 8, background: '#1c1c1c', color: '#fff', border: '1px solid #444', fontSize: 13 }}>
+              {ROOM_TEMPLATES.map((t) => <option key={t.roomId} value={t.roomId}>{t.roomName}</option>)}
+            </select>
+            <select value={lockSurface} onChange={(e) => setLockSurface(e.target.value)} style={{ flex: 1, padding: 9, borderRadius: 8, background: '#1c1c1c', color: '#fff', border: '1px solid #444', fontSize: 13 }}>
+              {validSurfaces.map((s) => <option key={s} value={s}>{SURFACES[s]}</option>)}
+            </select>
+          </div>
+          {slipWarn ? <div style={{ fontSize: 12, color: '#fca5a5', marginBottom: 6 }}>Safety Note: Glossy tiles are slippery when wet (Matt/Anti-skid recommended for Bath Floor &amp; Parking).</div> : null}
+          <button type="button" onClick={confirmTileForRoom} style={{ width: '100%', padding: 12, borderRadius: 8, border: 0, background: '#1f8f4a', color: '#fff', fontWeight: 800, fontSize: 14 }}>
+            Lock / Confirm This Tile for {targetTmpl.roomName} ({SURFACES[lockSurface]})
+          </button>
+          {lockedMsg ? <div style={{ marginTop: 6, fontSize: 12.5, color: '#6fdc8c', fontWeight: 700 }}>{lockedMsg}</div> : null}
+        </div>
       </div>
     </div>
   );
