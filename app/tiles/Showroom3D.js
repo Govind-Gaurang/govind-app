@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { supabase } from '../../lib/supabase';
 import { useCurrency } from '../../lib/currency';
 import * as LIB from './lib';
+import { arr } from './itemUtils';
 import { buildShell, buildDecorGroups } from './showroomScene';
 import { buildRackFrame, populateRackPanels, createSelectionRing, updateSelectionRing, updatePopOut } from './showroomRacks';
 import RoomModal from './RoomModal';
