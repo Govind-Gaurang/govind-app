@@ -1,8 +1,9 @@
 'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { arr, imgOf, normSize, priceInfo, skuOf, boxesFor } from './itemUtils';
+import { kindFor } from './demoPanels';
 
-const KEY = 'morbi_house_plan_v1';
+const KEY = 'morbi_house_plan_v2';
 const EVT = 'morbi-house';
 export const WASTAGE = 10;
 export const TREAD_FT = 1.0;
@@ -44,6 +45,15 @@ export function allowedSurfaces(room) {
   return ['floor', 'wall'];
 }
 
+export function isWetSlipRisk(item, roomCategory, surface) {
+  const f = String((item && item.finish) || '').toLowerCase();
+  const glossy = /gloss|polish|mirror|crystal/.test(f);
+  if (!glossy) return false;
+  if (roomCategory === 'faliyu') return true;
+  if (roomCategory === 'bathroom' && surface === 'floor') return true;
+  return false;
+}
+
 function num(v, d) { const n = Number(v); return isFinite(n) && n > 0 ? n : d; }
 function r1(n) { return Math.round(n * 10) / 10; }
 
@@ -72,6 +82,26 @@ export function snapshotItem(item, factory) {
   const pi = priceInfo(item);
   const sku = skuOf(item);
   const f = factory || {};
+  let tex = imgOf(item);
+  if (!tex && typeof document !== 'undefined') {
+    try {
+      const k = kindFor(item);
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = k === 'marble-dark' ? '#1c1d21' : k === 'gold' ? '#231f1a' : k === 'marble-green' ? '#1e3a2f' : k === 'wood' ? '#6e472b' : k === 'stone' ? '#6b6760' : '#edeae2';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = k === 'marble-dark' || k === 'gold' ? 'rgba(212,175,55,0.55)' : 'rgba(120,115,105,0.3)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, i * 44);
+        ctx.bezierCurveTo(85, i * 44 + 28, 170, i * 44 - 22, 256, i * 44 + 12);
+        ctx.stroke();
+      }
+      tex = c.toDataURL('image/jpeg', 0.85);
+    } catch (e) {}
+  }
   return {
     id: item && item.id,
     design_code: (item && item.design_code) || '',
@@ -80,7 +110,7 @@ export function snapshotItem(item, factory) {
     size_code: normSize(item) || (item && item.size) || '',
     finish: (item && item.finish) || '',
     body_type: (item && item.body_type) || '',
-    texture_url: imgOf(item),
+    texture_url: tex,
     kind: (item && (item.kind || item.body_type)) || 'tile',
     price_inr: pi.inr,
     price_usd: pi.usd,
@@ -94,12 +124,14 @@ export function snapshotItem(item, factory) {
 }
 export function uid(p) { return (p || 'id') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
-function empty() { return { rooms: [], entries: [] }; }
+function empty() { return { rooms: [], entries: [], samples: [] }; }
 
 export function readPlan() {
   try {
     const p = JSON.parse(window.localStorage.getItem(KEY) || 'null');
-    if (p && Array.isArray(p.rooms) && Array.isArray(p.entries)) return p;
+    if (p && Array.isArray(p.rooms) && Array.isArray(p.entries)) {
+      return { rooms: p.rooms, entries: p.entries, samples: Array.isArray(p.samples) ? p.samples : [] };
+    }
   } catch (e) {}
   return empty();
 }
@@ -159,7 +191,7 @@ export function useHousePlan() {
   }, [mutate]);
 
   const removeRoom = useCallback((roomId) => {
-    mutate((p) => ({ rooms: arr(p.rooms).filter((x) => x.roomId !== roomId), entries: arr(p.entries).filter((e) => e.roomId !== roomId) }));
+    mutate((p) => ({ ...p, rooms: arr(p.rooms).filter((x) => x.roomId !== roomId), entries: arr(p.entries).filter((e) => e.roomId !== roomId) }));
   }, [mutate]);
 
   const saveEntry = useCallback((input) => {
@@ -168,7 +200,8 @@ export function useHousePlan() {
       entryId: uid('e'), roomId: room.roomId, roomName: room.roomName, roomCategory: room.roomCategory,
       surface: input.surface, lengthFt: room.lengthFt, widthFt: room.widthFt, wallHeightFt: room.wallHeightFt,
       stepCount: room.stepCount, stepWidthFt: room.stepWidthFt, wallScope: input.wallScope || 'all',
-      bookmatch: !!input.bookmatch, item: input.item, boxesManual: 0,
+      bookmatch: !!input.bookmatch, locked: input.locked !== undefined ? !!input.locked : true,
+      item: input.item, boxesManual: 0,
     };
     const entry = calcEntry(base);
     mutate((p) => {
@@ -186,6 +219,20 @@ export function useHousePlan() {
     mutate((p) => ({ ...p, entries: arr(p.entries).filter((e) => e.entryId !== entryId) }));
   }, [mutate]);
 
+  const addSample = useCallback((item, factory) => {
+    const snap = snapshotItem(item, factory);
+    const key = String(snap.design_code || snap.name) + '|' + String(snap.size);
+    mutate((p) => {
+      const rest = arr(p.samples).filter((s) => (String(s.design_code || s.name) + '|' + String(s.size)) !== key);
+      return { ...p, samples: [snap].concat(rest).slice(0, 20) };
+    });
+    return snap;
+  }, [mutate]);
+
+  const removeSample = useCallback((idx) => {
+    mutate((p) => ({ ...p, samples: arr(p.samples).filter((_, i) => i !== idx) }));
+  }, [mutate]);
+
   const clearPlan = useCallback(() => { writePlan(empty()); }, []);
 
   const totals = useMemo(() => {
@@ -195,10 +242,11 @@ export function useHousePlan() {
     return {
       rooms: Object.keys(roomIds).length,
       entries: entries.length,
+      samples: arr(plan.samples).length,
       sqft: r1(entries.reduce((s, e) => s + (Number(e.areaSqft) || 0), 0)),
       boxes: entries.reduce((s, e) => s + (Number(e.boxes) || 0), 0),
     };
   }, [plan]);
 
-  return { plan, rooms: arr(plan.rooms), entries: arr(plan.entries), totals, addRoom, updateRoom, removeRoom, saveEntry, updateEntry, removeEntry, clearPlan };
+  return { plan, rooms: arr(plan.rooms), entries: arr(plan.entries), samples: arr(plan.samples), totals, addRoom, updateRoom, removeRoom, saveEntry, updateEntry, removeEntry, addSample, removeSample, clearPlan };
 }
