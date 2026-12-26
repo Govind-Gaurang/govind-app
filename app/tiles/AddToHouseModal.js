@@ -2,15 +2,15 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useCurrency, priceInCurrency, formatMoney } from '../../lib/currency';
 import CurrencySwitcher from './CurrencySwitcher';
-import { G, arr, boxesFor } from './itemUtils';
+import { G, arr, normSize, boxesFor } from './itemUtils';
 import { trackActivity } from './track';
-import { useHousePlan, ROOM_TEMPLATES, CATEGORIES, SURFACES, allowedSurfaces, areaFor, snapshotItem, isWetSlipRisk, WASTAGE } from './housePlanStore';
+import { useHousePlan, ROOM_TEMPLATES, CATEGORIES, SURFACES, allowedSurfaces, areaFor, snapshotItem, WASTAGE, isSlippery, needsAntiSlip, SAFETY_NOTE, nextSlot, readPlan } from './housePlanStore';
 
 const inp = { width: '100%', boxSizing: 'border-box', padding: 11, fontSize: 16, borderRadius: 8, border: '1px solid #444', background: '#111', color: '#fff' };
 const lab = { fontSize: 11, color: '#aaa', marginBottom: 3 };
 const chip = (on) => ({ flex: 1, padding: '10px 6px', minHeight: 44, fontSize: 13, fontWeight: 700, borderRadius: 8, border: '1px solid ' + G, background: on ? G : '#111', color: on ? '#000' : G });
 
-export default function AddToHouseModal({ item, factory, onClose, onOpenHouse }) {
+export default function AddToHouseModal({ item, factory, onClose, onOpenHouse, onSaved }) {
   const { code, setCode, rates, live } = useCurrency();
   const hp = useHousePlan();
   const [roomKey, setRoomKey] = useState('hall');
@@ -26,6 +26,8 @@ export default function AddToHouseModal({ item, factory, onClose, onOpenHouse })
   const [book, setBook] = useState(false);
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState('');
+  const [savedStatus, setSavedStatus] = useState('pending');
+  const [nextHint, setNextHint] = useState('');
 
   const options = useMemo(() => {
     const have = {};
@@ -64,23 +66,29 @@ export default function AddToHouseModal({ item, factory, onClose, onOpenHouse })
     virtual: !!baseRoom.virtual,
   };
   const snap = snapshotItem(item, factory);
-  const slipWarn = isWetSlipRisk(snap, roomObj.roomCategory, surface);
   const area = areaFor(surface, roomObj, scope);
   const boxes = boxesFor(area, snap.sqft_per_box, WASTAGE);
   const per = priceInCurrency({ inr: snap.price_inr, usd: snap.price_usd }, code, rates);
   const subtotal = per > 0 ? per * boxes : 0;
   const isStairs = surface === 'steps';
   const isFaliyu = roomObj.roomCategory === 'faliyu';
+  const warn = isSlippery(snap) && needsAntiSlip(roomObj.roomCategory, surface);
+  const existing = arr(hp.entries).find((e) => e.roomId === roomObj.roomId && e.surface === surface) || null;
 
-  function save(lockedFlag) {
+  function save(status) {
     if (roomKey === 'custom' && !customName.trim()) { setErr('Enter a name for the new room.'); return; }
     if (!isStairs && !(roomObj.lengthFt > 0 && roomObj.widthFt > 0)) { setErr('Enter valid length and width.'); return; }
     if (isStairs && !(roomObj.stepCount > 0 && roomObj.stepWidthFt > 0)) { setErr('Enter number of steps and step width.'); return; }
     setErr('');
-    hp.addSample(item, factory);
-    const entry = hp.saveEntry({ room: roomObj, surface, wallScope: scope, bookmatch: book, locked: lockedFlag, item: snap });
-    trackActivity(factory, item, 'add_to_house', { boxes: entry.boxes, roomType: roomObj.roomCategory, area: entry.areaSqft });
+    const st = status === 'confirmed' ? 'confirmed' : 'pending';
+    const entry = hp.saveEntry({ room: roomObj, surface, wallScope: scope, bookmatch: book, item: snap, status: st });
+    trackActivity(factory, item, st === 'confirmed' ? 'lock_tile' : 'add_to_house', { boxes: entry.boxes, roomType: roomObj.roomCategory, area: entry.areaSqft });
+    const p = readPlan();
+    const nxt = nextSlot(p.rooms, p.entries, { roomId: entry.roomId, surface: entry.surface });
+    setNextHint(nxt ? 'Next: ' + nxt.roomName + ' - ' + SURFACES[nxt.surface] : 'All surfaces in your plan are confirmed.');
+    setSavedStatus(st);
     setSaved(true);
+    if (onSaved) onSaved(st);
   }
   const scopeLabels = roomObj.roomCategory === 'kitchen'
     ? ['Full walls', 'Backsplash only']
@@ -95,21 +103,16 @@ export default function AddToHouseModal({ item, factory, onClose, onOpenHouse })
           <button onClick={onClose} style={{ padding: '9px 12px', fontSize: 14, background: 'none', color: '#fff', border: '1px solid #555', borderRadius: 8 }}>Close</button>
         </div>
 
-        <div style={{ padding: 10, background: '#111', border: '1px solid #333', borderRadius: 10, marginBottom: 10, fontSize: 13 }}>
+        <div style={{ padding: 10, background: '#111', border: '1px solid #333', borderRadius: 10, marginBottom: 12, fontSize: 13 }}>
           <div style={{ fontWeight: 700 }}>{snap.design_code || snap.name}</div>
           <div style={{ color: '#aaa' }}>{snap.factory_name} - {snap.size} mm - {snap.finish}</div>
         </div>
 
-        {slipWarn ? (
-          <div style={{ padding: 10, background: '#3b1515', border: '1px solid #f87171', borderRadius: 8, color: '#fecaca', fontSize: 12.5, marginBottom: 10, lineHeight: 1.4 }}>
-            <strong>Expert Safety Note:</strong> High-Glossy / Polished tiles become slippery when wet. Matt, Rustic, or Anti-Skid finish is recommended for Bathroom Floor and Parking.
-          </div>
-        ) : null}
-
         {saved ? (
           <div>
-            <div style={{ padding: 12, background: '#12331a', border: '1px solid #2c7a41', borderRadius: 10, color: '#9fe0ae', marginBottom: 12, lineHeight: 1.45 }}>
-              <strong>Saved!</strong> {roomObj.roomName} ({SURFACES[surface]}) is added. Pick another tile for Wall/Next Room or open My 3D House ({hp.totals.rooms} rooms, {hp.totals.boxes} boxes).
+            <div style={{ padding: 12, background: '#12331a', border: '1px solid #2c7a41', borderRadius: 10, color: '#9fe0ae', marginBottom: 12 }}>
+              {savedStatus === 'confirmed' ? 'Locked / Confirmed. ' : 'Saved as Pending. '}Pick another tile for Wall or the Next Room, or tap My 3D House. Your plan now has {hp.totals.rooms} room(s), {hp.totals.entries} surface(s), {hp.totals.sqft} sq.ft and {hp.totals.boxes} boxes ({hp.totals.confirmed} confirmed).
+              <div style={{ marginTop: 4, color: '#fff' }}>{nextHint}</div>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button style={chip(false)} onClick={() => setSaved(false)}>Add Another Surface</button>
@@ -161,6 +164,13 @@ export default function AddToHouseModal({ item, factory, onClose, onOpenHouse })
 
             <button style={{ ...chip(book), flex: 'none', width: '100%', marginBottom: 12 }} onClick={() => setBook(!book)}>Bookmatch: {book ? 'ON' : 'OFF'}</button>
 
+            {warn ? <div style={{ padding: 10, marginBottom: 10, background: '#3a2a08', border: '1px solid #e0a030', borderRadius: 8, color: '#ffd98a', fontSize: 13 }}>{SAFETY_NOTE}</div> : null}
+            {existing ? (
+              <div style={{ padding: 8, marginBottom: 10, background: '#111', border: '1px solid #333', borderRadius: 8, fontSize: 12, color: existing.status === 'confirmed' ? '#6fdc8c' : '#ffcf70' }}>
+                This surface already has {existing.item.design_code || existing.item.name} ({existing.status === 'confirmed' ? 'Locked / Confirmed' : 'Pending'}). Saving will replace it.
+              </div>
+            ) : null}
+
             <div style={{ padding: 12, background: '#111', border: '1px solid #333', borderRadius: 10, fontSize: 14, marginBottom: 10 }}>
               <div>Area: <strong>{area} sq.ft</strong> + {WASTAGE}% wastage</div>
               <div>Required boxes: <strong style={{ color: G }}>{boxes}</strong> ({snap.sqft_per_box} sq.ft per box)</div>
@@ -170,8 +180,8 @@ export default function AddToHouseModal({ item, factory, onClose, onOpenHouse })
             </div>
             {err ? <div style={{ color: '#ff8a80', fontSize: 13, marginBottom: 8 }}>{err}</div> : null}
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => save(false)} style={{ ...chip(false), minHeight: 48 }}>Save as Sample</button>
-              <button onClick={() => save(true)} style={{ ...chip(true), minHeight: 48, background: '#1f8f4a', color: '#fff', borderColor: '#1f8f4a' }}>Lock / Confirm Tile</button>
+              <button onClick={() => save('pending')} style={{ flex: 1, padding: 12, minHeight: 50, fontSize: 14, fontWeight: 700, background: G, color: '#000', border: 'none', borderRadius: 10 }}>Save to My House Plan</button>
+              <button onClick={() => save('confirmed')} style={{ flex: 1, padding: 12, minHeight: 50, fontSize: 14, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 10 }}>Lock / Confirm This Tile</button>
             </div>
           </div>
         )}
