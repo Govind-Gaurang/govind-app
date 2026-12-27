@@ -368,7 +368,7 @@ function writeShortlist(l) {
 
 export function uid(p) { return (p || 'id') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
-function empty() { return { rooms: [], entries: [], mapReady: false }; }
+function empty() { return { rooms: [], entries: [], mapReady: false, mapLabel: '' }; }
 
 export function readPlan() {
   try {
@@ -379,6 +379,7 @@ export function readPlan() {
         rooms: p.rooms.map((r) => ({ ...r, roomName: fixRoomName(r.roomName) })),
         entries: p.entries.map((e) => ({ ...e, roomName: fixRoomName(e.roomName) })),
         mapReady: p.mapReady === true,
+        mapLabel: typeof p.mapLabel === 'string' ? p.mapLabel : '',
       };
     }
   } catch (e) {}
@@ -476,12 +477,12 @@ export function useHousePlan() {
     return r;
   }, [mutate]);
 
-  const setHouseMap = useCallback((rooms) => {
+  const setHouseMap = useCallback((rooms, label) => {
     const norm = arr(rooms).map(normRoom);
     mutate((p) => {
       const ids = {};
       norm.forEach((r) => { ids[r.roomId] = true; });
-      let np = { ...p, rooms: norm, entries: arr(p.entries).filter((e) => ids[e.roomId]), mapReady: true };
+      let np = { ...p, rooms: norm, entries: arr(p.entries).filter((e) => ids[e.roomId]), mapReady: true, mapLabel: String(label || 'Custom House Map') };
       norm.forEach((r) => { np = recalcRoom(np, r.roomId); });
       return np;
     });
@@ -527,6 +528,31 @@ export function useHousePlan() {
   }, [mutate]);
 
   const clearPlan = useCallback(() => { writePlan(empty()); }, []);
+
+  const applyToSimilarRooms = useCallback((roomId) => {
+    const p = readPlan();
+    const src = arr(p.rooms).find((r) => r.roomId === roomId);
+    if (!src || (src.roomCategory !== 'bedroom' && src.roomCategory !== 'bathroom')) return { rooms: 0, tiles: 0 };
+    const picks = arr(p.entries).filter((e) => e.roomId === roomId && (effSurface(e) === 'floor' || effSurface(e) === 'wall'));
+    const targets = arr(p.rooms).filter((r) => r.roomId !== roomId && !r.virtual && r.roomCategory === src.roomCategory);
+    if (!picks.length || !targets.length) return { rooms: 0, tiles: 0 };
+    let entries = arr(p.entries);
+    let tiles = 0;
+    targets.forEach((t) => {
+      picks.forEach((e) => {
+        const s = effSurface(e);
+        entries = entries.filter((x) => !(x.roomId === t.roomId && effSurface(x) === s));
+        entries = entries.concat([calcEntry({
+          ...e, entryId: uid('e'), roomId: t.roomId, roomName: t.roomName, roomCategory: t.roomCategory,
+          lengthFt: t.lengthFt, widthFt: t.widthFt, wallHeightFt: t.wallHeightFt, stepCount: t.stepCount, stepWidthFt: t.stepWidthFt,
+          boxesManual: 0,
+        })]);
+        tiles += 1;
+      });
+    });
+    writePlan({ ...p, entries });
+    return { rooms: targets.length, tiles };
+  }, []);
 
   const lockEntry = useCallback((entryId, locked) => {
     mutate((p) => ({ ...p, entries: arr(p.entries).map((e) => (e.entryId === entryId ? { ...e, status: locked === false ? 'pending' : 'confirmed' } : e)) }));
@@ -577,7 +603,7 @@ export function useHousePlan() {
 
   return {
     plan, ready, mapReady: plan.mapReady === true, shortlist, rooms: arr(plan.rooms), entries: arr(plan.entries), totals,
-    setHouseMap, lockEntry, swapEntryItem, addToShortlist, removeFromShortlist, clearShortlist,
+    mapLabel: plan.mapLabel || '', applyToSimilarRooms, setHouseMap, lockEntry, swapEntryItem, addToShortlist, removeFromShortlist, clearShortlist,
     addRoom, updateRoom, removeRoom, saveEntry, updateEntry, removeEntry, clearPlan,
   };
 }
