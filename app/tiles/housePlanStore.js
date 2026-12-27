@@ -15,7 +15,8 @@ export const CATEGORIES = [
   { key: 'kitchen', label: 'Kitchen' },
   { key: 'bathroom', label: 'Bathroom' },
   { key: 'staircase', label: 'Staircase' },
-  { key: 'faliyu', label: 'Faliyu / Parking / Terrace' },
+  { key: 'faliyu', label: 'Parking' },
+  { key: 'elevation', label: 'Front Elevation' },
 ];
 
 export const SURFACES = {
@@ -27,6 +28,23 @@ export const SURFACES = {
   steps: 'Staircase Steps',
 };
 
+export function surfaceLabel(surface, category) {
+  if (surface === 'exterior_wall' && category === 'elevation') return 'Elevation Wall';
+  if (surface === 'feature_wall' && category === 'hall') return 'TV Wall';
+  return SURFACES[surface] || surface;
+}
+
+export function pillLabel(surface, category) {
+  if (surface === 'exterior_wall') return category === 'elevation' ? 'Elevation Wall' : 'Exterior Wall';
+  if (surface === 'feature_wall') return category === 'hall' ? 'TV Wall' : 'Feature Wall';
+  const m = { floor: 'Floor', wall: 'Wall', backsplash: 'Backsplash', steps: 'Steps' };
+  return m[surface] || surface;
+}
+
+export function fixRoomName(n) {
+  return String(n === undefined || n === null ? '' : n).replace(/Faliyu\s*\/\s*Parking/ig, 'Parking').replace(/Faliyu/ig, 'Parking');
+}
+
 export const ROOM_TEMPLATES = [
   { roomId: 'hall', roomName: 'Living Hall', roomCategory: 'hall', lengthFt: 20, widthFt: 15, wallHeightFt: 10 },
   { roomId: 'master', roomName: 'Master Bedroom', roomCategory: 'bedroom', lengthFt: 14, widthFt: 12, wallHeightFt: 10 },
@@ -36,7 +54,8 @@ export const ROOM_TEMPLATES = [
   { roomId: 'bath1', roomName: 'Bathroom 1', roomCategory: 'bathroom', lengthFt: 8, widthFt: 6, wallHeightFt: 9 },
   { roomId: 'bathext', roomName: 'Bathroom Exterior Wall', roomCategory: 'bathroom', lengthFt: 8, widthFt: 6, wallHeightFt: 9, virtual: true, defaultSurface: 'exterior_wall' },
   { roomId: 'stairs', roomName: 'Staircase', roomCategory: 'staircase', lengthFt: 4, widthFt: 4, wallHeightFt: 10, stepCount: 18, stepWidthFt: 4 },
-  { roomId: 'faliyu', roomName: 'Faliyu / Parking', roomCategory: 'faliyu', lengthFt: 20, widthFt: 15, wallHeightFt: 0 },
+  { roomId: 'faliyu', roomName: 'Parking', roomCategory: 'faliyu', lengthFt: 20, widthFt: 15, wallHeightFt: 0 },
+  { roomId: 'elevation', roomName: 'Front Elevation', roomCategory: 'elevation', lengthFt: 30, widthFt: 1, wallHeightFt: 12 },
 ];
 
 function R(roomId, roomName, roomCategory, L, W, H, extra) {
@@ -66,13 +85,15 @@ export const HOUSE_PRESETS = [
     R('bath1', 'Bathroom 1', 'bathroom', 8, 6, 9), R('bath2', 'Bathroom 2', 'bathroom', 8, 6, 9),
     R('bath3', 'Bathroom 3', 'bathroom', 7, 5, 9), R('bath4', 'Bathroom 4', 'bathroom', 7, 5, 9),
     R('stairs', 'Staircase', 'staircase', 4, 4, 10, { stepCount: 18, stepWidthFt: 4 }),
-    R('faliyu', 'Faliyu / Parking', 'faliyu', 25, 15, 0),
+    R('faliyu', 'Parking', 'faliyu', 25, 15, 0),
+    R('elevation', 'Front Elevation', 'elevation', 30, 1, 12),
   ] },
 ];
 export function allowedSurfaces(room) {
   const c = room && room.roomCategory;
   if (c === 'staircase') return ['steps'];
   if (c === 'faliyu') return ['floor'];
+  if (c === 'elevation') return ['exterior_wall'];
   if (c === 'bathroom') return ['floor', 'wall', 'exterior_wall'];
   if (c === 'kitchen') return ['floor', 'wall', 'backsplash'];
   return ['floor', 'wall', 'feature_wall'];
@@ -203,7 +224,7 @@ export function areaFor(surface, room, wallScope) {
   const cat = room && room.roomCategory;
   if (surface === 'floor') return r1(L * W);
   if (surface === 'steps') return r1(num(room && room.stepCount, 18) * num(room && room.stepWidthFt, 4) * (TREAD_FT + RISER_FT));
-  if (surface === 'exterior_wall') return r1((L + 2 * W) * H);
+  if (surface === 'exterior_wall') return cat === 'elevation' ? r1(L * H) : r1((L + 2 * W) * H);
   if (surface === 'feature_wall') return r1(L * H);
   if (surface === 'backsplash') return r1(L * 3);
   if (surface === 'wall') {
@@ -352,7 +373,14 @@ function empty() { return { rooms: [], entries: [], mapReady: false }; }
 export function readPlan() {
   try {
     const p = JSON.parse(window.localStorage.getItem(KEY) || 'null');
-    if (p && Array.isArray(p.rooms) && Array.isArray(p.entries)) return { ...p, mapReady: p.mapReady === true };
+    if (p && Array.isArray(p.rooms) && Array.isArray(p.entries)) {
+      return {
+        ...p,
+        rooms: p.rooms.map((r) => ({ ...r, roomName: fixRoomName(r.roomName) })),
+        entries: p.entries.map((e) => ({ ...e, roomName: fixRoomName(e.roomName) })),
+        mapReady: p.mapReady === true,
+      };
+    }
   } catch (e) {}
   return empty();
 }
@@ -368,11 +396,11 @@ export function normRoom(room) {
   const cat = room.roomCategory || 'hall';
   return {
     roomId: room.roomId || uid('r'),
-    roomName: room.roomName || 'Room',
+    roomName: fixRoomName(room.roomName) || 'Room',
     roomCategory: cat,
-    lengthFt: num(room.lengthFt, 10),
-    widthFt: num(room.widthFt, 10),
-    wallHeightFt: cat === 'faliyu' ? 0 : num(room.wallHeightFt, 10),
+    lengthFt: num(room.lengthFt, cat === 'elevation' ? 30 : 10),
+    widthFt: num(room.widthFt, cat === 'elevation' ? 1 : 10),
+    wallHeightFt: cat === 'faliyu' ? 0 : num(room.wallHeightFt, cat === 'elevation' ? 12 : 10),
     stepCount: num(room.stepCount, 18),
     stepWidthFt: num(room.stepWidthFt, 4),
     virtual: !!room.virtual,
@@ -380,13 +408,25 @@ export function normRoom(room) {
 }
 
 export function newRoomFor(kind, existingRooms, customName) {
-  const base = { kitchen: 'Kitchen', bathroom: 'Bathroom', bedroom: 'Bedroom' }[kind];
-  const cat = kind === 'custom' ? 'hall' : kind;
-  const dims = { kitchen: new Array(12, 10, 10), bathroom: new Array(8, 6, 9), bedroom: new Array(12, 11, 10), custom: new Array(12, 10, 10) }[kind] || new Array(12, 10, 10);
+  const base = { kitchen: 'Kitchen', bathroom: 'Bathroom', bedroom: 'Bedroom', parking: 'Parking', elevation: 'Front Elevation' }[kind];
+  const catMap = { custom: 'hall', parking: 'faliyu' };
+  const cat = catMap[kind] || kind;
+  const dimMap = {
+    kitchen: new Array(12, 10, 10),
+    bathroom: new Array(8, 6, 9),
+    bedroom: new Array(12, 11, 10),
+    parking: new Array(20, 15, 0),
+    elevation: new Array(30, 1, 12),
+    custom: new Array(12, 10, 10),
+  };
+  const dims = dimMap[kind] || new Array(12, 10, 10);
   const count = arr(existingRooms).filter((r) => r.roomCategory === cat && !r.virtual).length + 1;
+  let name = base + ' ' + count;
+  if (kind === 'custom') name = customName || 'Custom Room';
+  else if ((kind === 'parking' || kind === 'elevation') && count === 1) name = base;
   return normRoom({
     roomId: uid('r'),
-    roomName: kind === 'custom' ? (customName || 'Custom Room') : base + ' ' + count,
+    roomName: name,
     roomCategory: cat,
     lengthFt: dims[0], widthFt: dims[1], wallHeightFt: dims[2],
   });
