@@ -4,12 +4,22 @@ import { supabase } from '../../lib/supabase';
 import { GOLD, T, SPEECH, matchTile } from './lib';
 import TileCard from './TileCard';
 import RoomModal from './RoomModal';
+import AddToHouseModal from './AddToHouseModal';
+import WholeHouse3DModal from './WholeHouse3DModal';
+import { useHousePlan, SHORTLIST_MAX } from './housePlanStore';
+import { arr } from './itemUtils';
 import { IconSearch, IconMic } from './Icons';
 
-const QUICK = ['2x4', '2x2', '4x2', '12x18', '600x1200', 'High-Glossy', 'Carving', 'Double Charge', 'Full-Body', 'Matt', 'Satin', 'Rustic', '3D', 'Bathroom', 'Kitchen', 'Hall', 'Staircase', 'Parking'];
+const QUICK = new Array('2x4', '2x2', '4x2', '12x18', '600x1200', 'High-Glossy', 'Carving', 'Double Charge', 'Full-Body', 'Matt', 'Satin', 'Rustic', '3D', 'Bathroom', 'Kitchen', 'Hall', 'Staircase', 'Parking');
+
+function factoryOf(p) {
+  const f = (p && p.tile_factories) || {};
+  return { ...f, id: p ? p.factory_id : undefined, name: f.name || f.business_name || '', business_name: f.business_name || f.name || '' };
+}
 
 export default function CatalogSlide({ lang, country }) {
   const t = T[lang] || T.en;
+  const house = useHousePlan();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
@@ -17,6 +27,9 @@ export default function CatalogSlide({ lang, country }) {
   const [room, setRoom] = useState(null);
   const [listening, setListening] = useState(false);
   const [limit, setLimit] = useState(24);
+  const [addItem, setAddItem] = useState(null);
+  const [houseOpen, setHouseOpen] = useState(false);
+  const [note, setNote] = useState('');
 
   useEffect(() => {
     supabase.from('tile_products')
@@ -28,8 +41,26 @@ export default function CatalogSlide({ lang, country }) {
       });
   }, []);
 
-  const shown = useMemo(() => products.filter((p) => matchTile(p, q)), [products, q]);
+  useEffect(() => {
+    if (!note) return undefined;
+    const id = setTimeout(() => setNote(''), 2600);
+    return () => clearTimeout(id);
+  }, new Array(note));
 
+  const shown = useMemo(() => arr(products).filter((p) => matchTile(p, q)), new Array(products, q));
+  const shortlistArr = arr(house.shortlist);
+  const isShortlisted = (p) => shortlistArr.some((x) => String(x.id) === String(p.id) && x.design_code === (p.design_code || ''));
+
+  function toggleShortlist(p) {
+    if (isShortlisted(p)) {
+      house.removeFromShortlist({ id: p.id, design_code: p.design_code || '' });
+      setNote('Removed from Sample Tray (' + Math.max(0, shortlistArr.length - 1) + '/' + SHORTLIST_MAX + ').');
+      return;
+    }
+    const res = house.addToShortlist(p, factoryOf(p));
+    if (res === 'full') { setNote('Sample Tray is full (' + SHORTLIST_MAX + '/' + SHORTLIST_MAX + '). Remove one sample first.'); return; }
+    setNote('Added to Sample Tray (' + (shortlistArr.length + 1) + '/' + SHORTLIST_MAX + ').');
+  }
   const voice = () => {
     const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
     if (!SR) return alert('Voice search not supported in this browser');
@@ -48,6 +79,8 @@ export default function CatalogSlide({ lang, country }) {
       {label}
     </button>
   );
+
+  const act = { flex: 1, minHeight: 40, padding: '8px 6px', borderRadius: 10, fontSize: 12, fontWeight: 800, cursor: 'pointer' };
 
   return (
     <div style={{ padding: 12, maxWidth: 720, margin: '0 auto' }}>
@@ -74,14 +107,36 @@ export default function CatalogSlide({ lang, country }) {
           {seg('bookmatch', t.book)}
           {seg('grid', t.grid)}
         </div>
+        <button type="button" onClick={() => setHouseOpen(true)}
+          style={{ width: '100%', marginTop: 8, minHeight: 42, padding: '9px 12px', borderRadius: 22, border: '2px solid #14110c', background: GOLD, color: '#14110c', fontWeight: 900, fontSize: 13, cursor: 'pointer', boxShadow: '0 3px 10px rgba(0,0,0,.25)' }}>
+          My 3D House ({house.totals.rooms} {house.totals.rooms === 1 ? 'Room' : 'Rooms'}) | Samples {shortlistArr.length}/{SHORTLIST_MAX}
+        </button>
+        {note ? <div style={{ marginTop: 6, padding: '6px 10px', borderRadius: 8, background: '#14110c', color: GOLD, fontSize: 12, fontWeight: 700, textAlign: 'center' }}>{note}</div> : null}
       </div>
 
-      {loading && <p style={{ textAlign: 'center', color: '#888' }}>Loading…</p>}
+      {loading && <p style={{ textAlign: 'center', color: '#888' }}>Loading...</p>}
       {!loading && !shown.length && <p style={{ textAlign: 'center', color: '#888' }}>{t.none}</p>}
       <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill,minmax(300px,1fr))' }}>
-        {shown.slice(0, limit).map((p) => (
-          <TileCard key={p.id} p={p} layout={layout} lang={lang} country={country} onTry={() => setRoom(p)} />
-        ))}
+        {shown.slice(0, limit).map((p) => {
+          const on = isShortlisted(p);
+          return (
+            <div key={p.id}>
+              <TileCard p={p} layout={layout} lang={lang} country={country} onTry={() => setRoom(p)} />
+              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                <button type="button" onClick={() => toggleShortlist(p)}
+                  style={on
+                    ? { ...act, background: '#fff3ee', color: '#9a2f1f', border: '1.5px solid #c9503c' }
+                    : { ...act, background: '#14110c', color: GOLD, border: '1px solid ' + GOLD }}>
+                  {on ? 'Remove Sample' : '+ Shortlist Sample'}
+                </button>
+                <button type="button" onClick={() => setAddItem(p)}
+                  style={{ ...act, background: '#fff', color: '#14110c', border: '1.5px solid #14110c' }}>
+                  + Add to House
+                </button>
+              </div>
+            </div>
+          );
+        })}
       </div>
       {shown.length > limit && (
         <button type="button" onClick={() => setLimit(limit + 24)}
@@ -90,6 +145,16 @@ export default function CatalogSlide({ lang, country }) {
         </button>
       )}
       {room && <RoomModal product={room} onClose={() => setRoom(null)} />}
+      {addItem ? (
+        <AddToHouseModal
+          item={addItem}
+          factory={factoryOf(addItem)}
+          onClose={() => setAddItem(null)}
+          onOpenHouse={() => { setAddItem(null); setHouseOpen(true); }}
+          onSaved={() => setNote('Saved to My 3D House.')}
+        />
+      ) : null}
+      {houseOpen ? <WholeHouse3DModal onClose={() => setHouseOpen(false)} /> : null}
     </div>
   );
 }
