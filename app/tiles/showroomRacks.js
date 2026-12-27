@@ -1,132 +1,156 @@
 import * as THREE from 'three';
-import { safeArr, aspectFor } from './demoPanels';
-import { mat, box, tileMaterial, getTex, getSticker } from './showroomScene';
+import { createTileTexture } from './textures';
+import { kindFor, safeArr } from './demoPanels';
 
-export const POP_Z = 0.9;
-export const POP_SCALE = 1.25;
-
-export function linkSticker(tileMesh, stickerMesh) {
-  if (tileMesh && tileMesh.userData && stickerMesh) tileMesh.userData.sticker = stickerMesh;
-}
+export const RACK_POS = [4.2, 0, -4.6];
+const PANEL_W = 2.55;
+const PANEL_H = 3.05;
 
 export function buildRackFrame(rackGroup) {
-  rackGroup.position.set(4.2, 0, -3.5);
-  const iron = mat('#111113', { metalness: 0.8, roughness: 0.35 });
-  box(0.14, 3.4, 0.5, iron, -2.0, 1.7, 0, rackGroup);
-  box(0.14, 3.4, 0.5, iron, 2.0, 1.7, 0, rackGroup);
-  box(4.14, 0.14, 0.55, iron, 0, 3.4, 0, rackGroup);
-  box(4.14, 0.14, 0.55, iron, 0, 0.07, 0, rackGroup);
+  rackGroup.position.set(RACK_POS[0], RACK_POS[1], RACK_POS[2]);
+  const steel = new THREE.MeshStandardMaterial({ color: '#1a1a1a', metalness: 0.75, roughness: 0.35 });
+  const gold = new THREE.MeshStandardMaterial({ color: '#c8a24a', metalness: 0.85, roughness: 0.25 });
+
+  const topRail = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.14, 1.5), steel);
+  topRail.position.set(0, 3.45, 0.45);
+  const botRail = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.12, 1.5), steel);
+  botRail.position.set(0, 0.08, 0.45);
+  const header = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.36, 0.12), gold);
+  header.position.set(0, 3.74, 1.15);
+
+  const lCol = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.95, 1.5), steel);
+  lCol.position.set(-2.85, 1.98, 0.45);
+  const rCol = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.95, 1.5), steel);
+  rCol.position.set(2.85, 1.98, 0.45);
+  rackGroup.add(topRail, botRail, header, lCol, rCol);
+
   const content = new THREE.Group();
   rackGroup.add(content);
   return content;
 }
 
-export async function populateRackPanels(content, flatList, activeIndex, panelObjs, tileMeshes) {
-  content.clear();
-  panelObjs.length = 0;
-  tileMeshes.length = 0;
-  const arr = safeArr(flatList);
-  const order = arr.map((_, i) => i).sort((a, b) => Math.abs(a - activeIndex) - Math.abs(b - activeIndex));
-  let seed = 500;
-
-  for (let oi = 0; oi < order.length; oi++) {
-    const pi = order.at(oi);
-    const p = arr.at(pi);
-    const g = new THREE.Group();
-    g.position.set(0, 1.9, -0.1);
-    box(1.8, 2.7, 0.05, mat('#18181b', { metalness: 0.6, roughness: 0.4 }), 0, 0, 0, g);
-    const isSlab = Boolean(p.is_slab || /slab|counter/i.test(p.size_key));
-    const parts = safeArr(p.items).slice(0, isSlab ? 1 : 4);
-
-    for (let k = 0; k < parts.length; k++) {
-      const it = parts.at(k);
-      const tex = await getTex(it, seed++);
-      const st = await getSticker(it);
-      let tw, th, cx, cy;
-      if (isSlab) {
-        const a = aspectFor(it.size);
-        th = 2.4;
-        tw = Math.min(1.56, Math.max(0.75, th * a));
-        cx = 0;
-        cy = -0.02;
-      } else {
-        const a = aspectFor(it.size);
-        tw = Math.min(0.8, 1.1 * a);
-        th = tw / a;
-        if (th > 1.1) { th = 1.1; tw = th * a; }
-        cx = k % 2 === 0 ? -0.42 : 0.42;
-        cy = k < 2 ? 0.62 : -0.66;
+function disposeGroup(group) {
+  while (group.children.length) {
+    const child = group.children.pop();
+    child.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) {
+        if (Array.isArray(o.material)) o.material.forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); });
+        else { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
       }
-      const tile = new THREE.Mesh(new THREE.PlaneGeometry(tw, th), tileMaterial(tex, it.finish));
-      tile.position.set(cx, cy, 0.03);
-      tile.userData = { item: it, panelIdx: pi, sticker: null };
-      g.add(tile);
-      tileMeshes.push(tile);
+    });
+  }
+}
 
-      if (st) {
-        const sw = Math.min(isSlab ? 0.72 : 0.42, tw - 0.06);
-        const sh = sw * 96 / 512;
-        const sm = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: st, transparent: true }));
-        sm.position.set(cx + tw / 2 - sw / 2 - 0.02, cy - th / 2 + sh / 2 + 0.02, 0.035);
-        g.add(sm);
-        linkSticker(tile, sm);
+function panelLayout(sizeKey, count) {
+  const k = String(sizeKey || '').toLowerCase();
+  if (k.includes('4x8') || k.includes('4x6') || k.includes('15mm') || k.includes('slab') || count === 1) {
+    return [{ x: 0, y: 1.72, w: 2.15, h: 2.65 }];
+  }
+  if (k.includes('12x18') || k.includes('16x16') || count >= 6) {
+    const cols = 3, rows = 2, cw = 0.72, ch = 1.12;
+    const out = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        out.push({ x: (c - 1) * (cw + 0.06), y: 2.34 - r * (ch + 0.08), w: cw, h: ch });
       }
     }
-    box(0.5, 0.05, 0.08, mat('#d4af37', { metalness: 1, roughness: 0.25 }), 0, 1.33, 0.06, g);
+    return out;
+  }
+  const cw = 1.06, ch = 1.24;
+  return [
+    { x: -0.57, y: 2.38, w: cw, h: ch },
+    { x: 0.57, y: 2.38, w: cw, h: ch },
+    { x: -0.57, y: 1.06, w: cw, h: ch },
+    { x: 0.57, y: 1.06, w: cw, h: ch },
+  ];
+}
+export function populateRackPanels(content, flatPanels, activeIdx, panelObjs, tileMeshes) {
+  disposeGroup(content);
+  panelObjs.length = 0;
+  tileMeshes.length = 0;
+  const loader = new THREE.TextureLoader();
+
+  for (let i = 0; i < flatPanels.length; i++) {
+    const p = flatPanels.at(i);
+    if (!p) continue;
+    const g = new THREE.Group();
+    const d = i - activeIdx;
+    g.position.set(d === 0 ? 0 : d * 0.12 + (d > 0 ? 1.05 : -1.05), 0, d === 0 ? 1.15 : -0.1);
+
+    const frame = new THREE.Mesh(
+      new THREE.BoxGeometry(PANEL_W, PANEL_H, 0.07),
+      new THREE.MeshStandardMaterial({ color: '#181818', metalness: 0.5, roughness: 0.45 })
+    );
+    frame.position.set(0, 1.72, 0);
+    g.add(frame);
+
+    const items = safeArr(p.items);
+    const slots = panelLayout(p.size_key, items.length);
+    for (let j = 0; j < Math.min(items.length, slots.length); j++) {
+      const it = items.at(j);
+      const sl = slots.at(j);
+      const tex = createTileTexture(kindFor(it));
+      const isGloss = /gloss|polish|pgvt|carving/i.test(String(it.finish || ''));
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex,
+        color: '#e8e8e8',
+        roughness: isGloss ? 0.38 : 0.68,
+        metalness: 0.02,
+        envMapIntensity: isGloss ? 0.35 : 0.15,
+      });
+      if (it.image_url) {
+        loader.load(it.image_url, (loaded) => {
+          loaded.colorSpace = THREE.SRGBColorSpace;
+          tex.dispose();
+          mat.map = loaded;
+          mat.color.set('#f2f2f2');
+          mat.needsUpdate = true;
+        });
+      }
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sl.w, sl.h, 0.045), mat);
+      mesh.position.set(sl.x, sl.y, 0.06);
+      mesh.userData = { item: it, panelIdx: i, baseZ: 0.06 };
+      g.add(mesh);
+      tileMeshes.push(mesh);
+    }
+
     content.add(g);
-    panelObjs.push({ idx: pi, group: g });
+    panelObjs.push({ group: g, idx: i });
   }
 }
 
 export function createSelectionRing(scene) {
-  const ringGeo = new THREE.BufferGeometry().setFromPoints(new Array(
-    new THREE.Vector3(-0.5, -0.5, 0),
-    new THREE.Vector3(0.5, -0.5, 0),
-    new THREE.Vector3(0.5, 0.5, 0),
-    new THREE.Vector3(-0.5, 0.5, 0)
-  ));
-  const ring = new THREE.LineLoop(ringGeo, new THREE.LineBasicMaterial({ color: '#ffd24a' }));
+  const ring = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.16, 1.34),
+    new THREE.MeshBasicMaterial({ color: '#d4af37', side: THREE.DoubleSide })
+  );
   ring.visible = false;
   scene.add(ring);
   return ring;
 }
 
-export function updateSelectionRing(ring, tileMeshes, key, activeIndex) {
-  const m = tileMeshes.find((t) => t.userData.item && t.userData.item.key === key && t.userData.panelIdx === activeIndex);
-  if (!m) { ring.visible = false; return; }
-  m.add(ring);
-  const pr = m.geometry.parameters;
-  ring.scale.set(pr.width + 0.04, pr.height + 0.04, 1);
-  ring.position.set(0, 0, 0.005);
+export function updateSelectionRing(ring, tileMeshes, selectedKey, activeIdx) {
+  if (!ring) return;
+  const hit = tileMeshes.find((m) => m.userData.panelIdx === activeIdx && m.userData.item && m.userData.item.key === selectedKey);
+  if (!hit) { ring.visible = false; return; }
+  const wp = new THREE.Vector3();
+  hit.getWorldPosition(wp);
+  const gp = hit.geometry.parameters;
+  ring.scale.set((gp.width + 0.08) / 1.16, (gp.height + 0.08) / 1.34, 1);
+  ring.position.set(wp.x, wp.y, wp.z - 0.026);
   ring.visible = true;
 }
 
-export function updatePopOut(tileMeshes, popKey, activePanelIdx, dt) {
-  const list = Array.isArray(tileMeshes) ? tileMeshes : new Array();
-  const k = Math.min(1, (Number(dt) > 0 ? Number(dt) : 0.016) * 7);
-  for (let i = 0; i < list.length; i++) {
-    const t = list.at(i);
-    if (!t || !t.userData || !t.position || !t.scale) continue;
-    const u = t.userData;
-    if (!u.pop) {
-      u.pop = {
-        base: t.position.clone(), s: t.scale.clone(), t: 0,
-        stBase: u.sticker ? u.sticker.position.clone() : null,
-        stScale: u.sticker ? u.sticker.scale.clone() : null,
-      };
-    }
-    const p = u.pop;
-    if (u.sticker && !p.stBase) { p.stBase = u.sticker.position.clone(); p.stScale = u.sticker.scale.clone(); }
-    const on = Boolean(popKey) && Boolean(u.item) && u.item.key === popKey && u.panelIdx === activePanelIdx;
-    p.t += ((on ? 1 : 0) - p.t) * k;
-    if (Math.abs(p.t) < 0.0005) p.t = 0;
-    const sc = 1 + (POP_SCALE - 1) * p.t;
-    t.position.z = p.base.z + POP_Z * p.t;
-    t.scale.set(p.s.x * sc, p.s.y * sc, p.s.z);
-    if (u.sticker && p.stBase) {
-      const ox = (p.stBase.x - p.base.x) * sc, oy = (p.stBase.y - p.base.y) * sc;
-      u.sticker.position.set(p.base.x + ox, p.base.y + oy, p.stBase.z + POP_Z * p.t + 0.002 * p.t);
-      u.sticker.scale.set(p.stScale.x * sc, p.stScale.y * sc, p.stScale.z);
-    }
+export function updatePopOut(tileMeshes, popKey, activeIdx, dt) {
+  const k = Math.min(1, dt * 9);
+  for (let i = 0; i < tileMeshes.length; i++) {
+    const m = tileMeshes.at(i);
+    if (!m) continue;
+    const isOut = m.userData.panelIdx === activeIdx && m.userData.item && m.userData.item.key === popKey;
+    const tz = isOut ? 0.85 : m.userData.baseZ;
+    const ty = isOut ? -0.18 : 0;
+    m.position.z += (tz - m.position.z) * k;
+    m.position.y += ((m.userData.origY ?? (m.userData.origY = m.position.y)) + ty - m.position.y) * k;
   }
 }
