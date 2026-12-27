@@ -595,6 +595,110 @@ export default function WholeHouse3DModal({ onClose }) {
     saveAndTrack(entries, ph);
     setMsg('Master order saved for ' + factories.length + ' factories and sent to the Govind expert on WhatsApp.');
   }
+  const chip = (on) => ({ flex: '0 0 auto', padding: '9px 12px', minHeight: 40, fontSize: 12, borderRadius: 18, border: '1px solid ' + G, background: on ? G : '#111', color: on ? '#000' : G, whiteSpace: 'nowrap' });
+  const inp = { width: '100%', boxSizing: 'border-box', padding: 11, fontSize: 16, borderRadius: 8, border: '1px solid #444', background: '#111', color: '#fff', marginBottom: 8 };
+  const small = { width: 36, height: 36, borderRadius: 8, border: '1px solid ' + G, background: '#111', color: G, fontSize: 18 };
+  const card = { background: '#151515', border: '1px solid #2c2c2c', borderRadius: 10, padding: 10, marginBottom: 12 };
+
+  function renderEntry(e) {
+    const per = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, code, rates);
+    return (
+      <div key={e.entryId} style={{ padding: '8px 0', borderTop: '1px solid #262626', fontSize: 13 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+          <span>{e.roomName} - {SURFACES[effSurface(e)]}: <strong>{e.item.design_code || e.item.name}</strong> - {e.item.size} mm {e.bookmatch ? '- bookmatch' : ''} <StatusBadge status={e.status} /></span>
+          <button onClick={() => hp.removeEntry(e.entryId)} style={{ background: 'none', border: '1px solid #666', color: '#ddd', borderRadius: 6, padding: '4px 8px', fontSize: 12, height: 28 }}>Remove</button>
+        </div>
+        <div style={{ color: '#999', fontSize: 12 }}>{e.areaSqft} sq.ft{e.pieces ? ' | ' + e.pieces + ' pcs' : ''}{e.item.pcs_per_box ? ' (' + e.item.pcs_per_box + ' pcs/box)' : ''}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+          <button style={small} onClick={() => hp.updateEntry(e.entryId, { boxesManual: Math.max(1, e.boxes - 1) })}>-</button>
+          <strong style={{ minWidth: 60, textAlign: 'center' }}>{e.boxes} boxes</strong>
+          <button style={small} onClick={() => hp.updateEntry(e.entryId, { boxesManual: e.boxes + 1 })}>+</button>
+          {e.status !== 'confirmed' ? <button onClick={() => lockTarget(e)} style={{ padding: '8px 10px', minHeight: 36, fontSize: 12, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 8 }}>Lock</button> : null}
+          <button onClick={() => setCadId(e.entryId)} style={{ padding: '8px 10px', minHeight: 36, fontSize: 12, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 8 }}>Cut Plan</button>
+          <span style={{ marginLeft: 'auto' }}>{per > 0 ? formatMoney(per * e.boxes, code) : 'On Request'}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!hp.ready) {
+    return <div style={{ position: 'fixed', inset: 0, zIndex: 90, background: '#0d0d0d' }} />;
+  }
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 90, background: '#0d0d0d', color: '#fff', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ position: 'relative', zIndex: 30, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderBottom: '1px solid #2a2a2a', flexWrap: 'wrap' }}>
+        <button onClick={onClose} style={{ padding: '10px 12px', minHeight: 40, background: 'none', color: '#fff', border: '1px solid #555', borderRadius: 8, fontSize: 14 }}>Back</button>
+        <strong style={{ color: G, flex: 1, fontSize: 15 }}>My 3D House and Multi-Room Order</strong>
+        {!showSetup ? <button onClick={() => setEditMap(true)} style={{ padding: '9px 12px', minHeight: 40, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 8, fontSize: 12, fontWeight: 700 }}>Edit House Map</button> : null}
+        <CurrencySwitcher code={code} setCode={setCode} live={live} />
+      </div>
+
+      {showSetup ? (
+        <HouseMapSetup
+          initialRooms={hp.rooms}
+          hasEntries={arr(entries).length > 0}
+          onGenerate={generateHouse}
+          onCancel={hp.mapReady ? () => setEditMap(false) : null}
+        />
+      ) : null}
+
+      <div style={{ display: showSetup ? 'none' : 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+        <div style={{ position: 'relative', zIndex: 30, display: 'flex', gap: 6, padding: '8px 10px' }}>
+          <button style={{ ...chip(tab === 1), flex: 1 }} onClick={() => setTab(1)}>3D House Walkthrough</button>
+          <button style={{ ...chip(tab === 2), flex: 1 }} onClick={() => setTab(2)}>Room-by-Room Estimate and Bulk Order</button>
+        </div>
+
+        <div style={{ display: tab === 1 ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+          <div style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 0, overflow: 'hidden' }}>
+            <div ref={hostRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1 }} />
+            <div ref={overlayRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 2 }} />
+            {arr(entries).length === 0 ? (
+              <div style={{ position: 'absolute', left: 0, right: 0, top: '38%', textAlign: 'center', color: '#ccc', padding: 20, fontSize: 14, pointerEvents: 'none', zIndex: 3 }}>
+                Your rooms are ready. Choose a room surface below and tap a shortlisted sample to see it here.
+              </div>
+            ) : null}
+          </div>
+          <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#121212', borderTop: '1px solid ' + G, padding: '6px 10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button onClick={() => setSampleOpen(!sampleOpen)} style={{ flex: '0 0 auto', padding: '8px 10px', minHeight: 40, fontSize: 12, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 8 }}>
+                Samples ({samples.length}) {sampleOpen ? 'Hide' : 'Show'}
+              </button>
+              {targetSlot ? (
+                <select value={targetSlot.key} onChange={(e) => { setTargetKey(e.target.value); setToast(''); }} style={{ flex: 1, minWidth: 0, padding: 9, fontSize: 13, borderRadius: 8, border: '1px solid #444', background: '#111', color: '#fff' }}>
+                  {arr(slots).map((s) => <option key={s.key} value={s.key}>{slotLabel(s)} ({s.entry ? (s.entry.status === 'confirmed' ? 'CONFIRMED' : 'PENDING') : 'NOT ADDED'})</option>)}
+                </select>
+              ) : null}
+              <span style={{ fontSize: 11, color: '#bbb', whiteSpace: 'nowrap' }}>{pendingCount} pending</span>
+            </div>
+            {sampleOpen && targetSlot ? (
+              <div>
+                <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '10px 0 8px', WebkitOverflowScrolling: 'touch' }}>
+                  {samples.length === 0 ? <div style={{ fontSize: 12, color: '#999' }}>Shortlist samples in the showroom with + Shortlist Sample, then tap them here to try on this surface.</div> : null}
+                  {arr(samples).map((sm, i) => {
+                    const on = !!(target && String(target.item.id) === String(sm.id) && target.item.design_code === sm.design_code);
+                    return (
+                      <div key={String(sm.id) + sm.design_code + i} style={{ position: 'relative', flex: '0 0 auto', width: 60 }}>
+                        <button onClick={() => applySample(sm)} style={{ width: '100%', padding: 0, background: 'none', border: 'none', color: '#ddd', textAlign: 'center' }}>
+                          <div style={{ width: 54, height: 54, margin: '0 auto', borderRadius: 8, border: on ? '3px solid ' + G : '1px solid #444', boxSizing: 'border-box', backgroundColor: '#222', backgroundImage: sm.texture_url ? 'url(' + sm.texture_url + ')' : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }} />
+                          <div style={{ fontSize: 9, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(i + 1) + '. ' + (sm.design_code || sm.name)}</div>
+                        </button>
+                        <button aria-label="Remove sample" onClick={() => { hp.removeFromShortlist(sm); setToast('Removed ' + (sm.design_code || sm.name) + ' from your samples.'); }} style={{ position: 'absolute', top: -6, right: -2, width: 22, height: 22, borderRadius: 11, border: '1px solid #000', background: '#e5e7eb', color: '#000', fontSize: 14, lineHeight: '18px', fontWeight: 700, padding: 0, cursor: 'pointer' }}>&times;</button>
+                      </div>
+                    );
+                  })}
+                </div>
+                {targetWarn ? <div style={{ padding: 8, marginBottom: 6, background: '#3a2a08', border: '1px solid #e0a030', borderRadius: 8, color: '#ffd98a', fontSize: 12 }}>{SAFETY_NOTE}</div> : null}
+                {toast ? <div style={{ fontSize: 12, color: '#9fe0ae', marginBottom: 6 }}>{toast}</div> : null}
+                {!target ? (
+                  <div style={{ textAlign: 'center', fontSize: 12, color: '#bbb', padding: '6px 0' }}>Nothing added for {slotLabel(targetSlot)} yet. Tap a sample above to place it here.</div>
+                ) : target.status === 'confirmed' ? (
+                  <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#6fdc8c', padding: '8px 0' }}>Locked / Confirmed. Tap a sample above to try another tile.</div>
+                ) : (
+                  <button onClick={() => lockTarget(null)} style={{ width: '100%', minHeight: 48, padding: 10, fontSize: 14, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 10, marginBottom: 6 }}>
+                    Lock / Confirm This Tile for {slotLabel(targetSlot)}
+                  </button>
+                )}
                 <button onClick={() => setCadId(target ? target.entryId : (arr(entries)[0] ? arr(entries)[0].entryId : 'none'))} style={{ width: '100%', minHeight: 44, padding: 10, fontSize: 13, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 10, marginBottom: 4 }}>
                   2D Mason Cutting Plan (Tile-CAD)
                 </button>
@@ -629,6 +733,7 @@ export default function WholeHouse3DModal({ onClose }) {
                   Book Govind Transport / {calc.vehicle} ({calc.tons} Tons)
                 </a>
               </div>
+
               <div style={{ fontSize: 12, color: '#aaa', marginBottom: 4 }}>Buyer details</div>
               <input style={inp} placeholder="Buyer name" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} />
               <input style={inp} placeholder="Phone (with country code if export)" inputMode="tel" value={buyer.phone} onChange={(e) => setBuyer({ ...buyer, phone: e.target.value })} />
