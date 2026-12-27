@@ -14,15 +14,15 @@ import {
 
 const GOVIND_WA = typeof process !== 'undefined' && process.env && process.env.NEXT_PUBLIC_GOVIND_WHATSAPP ? process.env.NEXT_PUBLIC_GOVIND_WHATSAPP : '';
 
-const PRESETS = new Array(
+const PRESETS = [
   { key: 'top', label: 'Full House Top View' },
   { key: 'hall', label: 'Hall' },
   { key: 'bedroom', label: 'Bedrooms' },
   { key: 'kitbath', label: 'Kitchen & Bath' },
   { key: 'staircase', label: 'Staircase' },
   { key: 'faliyu', label: 'Parking' },
-  { key: 'elevation', label: 'Elevation' }
-);
+  { key: 'elevation', label: 'Elevation' },
+];
 
 function clampDim(v, d) { const n = Number(v); return Math.max(3, Math.min(60, isFinite(n) && n > 0 ? n : d)); }
 function r2(n) { return Math.round(n * 100) / 100; }
@@ -32,7 +32,7 @@ function pillSurfaces(room) {
 }
 
 function layoutHouse(rooms) {
-  const indoor = new Array(), stairs = new Array(), outdoor = new Array(), facade = new Array();
+  const indoor = [], stairs = [], outdoor = [], facade = [];
   arr(rooms).forEach((r) => {
     if (r.virtual) return;
     if (r.roomCategory === 'staircase') stairs.push(r);
@@ -40,7 +40,7 @@ function layoutHouse(rooms) {
     else if (r.roomCategory === 'elevation') facade.push(r);
     else indoor.push(r);
   });
-  const blocks = new Array();
+  const blocks = [];
   const MAXW = 50, GAPW = 0.8;
   let x = 0, z = 0, rowD = 0;
   const place = (kind, room, fw, fd, h) => {
@@ -116,6 +116,136 @@ function focusGoalFor(blocks, roomId, surface, aspect) {
   g.dist = Math.min(200, g.dist);
   return g;
 }
+const LOCK_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#6fdc8c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>';
+
+const EXPORT_CFG = {
+  exporter: 'MORBI TILES & SANITARYWARE BY GOVIND',
+  address: 'Morbi Ceramic Cluster, Gujarat, India',
+  portOfLoading: 'Mundra / Kandla Port, India',
+  hsCode: '6907.21 (Vitrified Ceramic Tiles)',
+  origin: 'India',
+  incoterm: 'FOB Mundra',
+  containerTons: 26,
+  boxesPerPallet: 44,
+  packingPct: 2,
+  defaultKgPerBox: 27,
+};
+
+function esc(s) {
+  return String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function fmt(n, d) {
+  const x = Number(n);
+  const dd = d === undefined ? 2 : d;
+  return (isFinite(x) ? x : 0).toLocaleString('en-US', { minimumFractionDigits: dd, maximumFractionDigits: dd });
+}
+function fmtDate(iso) {
+  const d = iso ? new Date(iso) : new Date();
+  try { return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); } catch (e) { return d.toDateString(); }
+}
+function newPiRef() {
+  const d = new Date();
+  const p = (n) => (n < 10 ? '0' + n : '' + n);
+  return 'GVD-PI-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+}
+
+function buildExportData(entries, rates, buyer, ref, dateIso) {
+  const map = {};
+  const order = [];
+  arr(entries).forEach((e) => {
+    const it = e.item || {};
+    const key = [it.factory_id, it.design_code || it.name, it.size, it.finish].join('|');
+    if (!map[key]) {
+      const rate = priceInCurrency({ inr: it.price_inr, usd: it.price_usd }, 'USD', rates) || 0;
+      map[key] = {
+        code: it.design_code || it.name || '-', factory: it.factory_name || '', size: it.size || it.size_code || '-', finish: it.finish || '-',
+        origin: it.origin_country || EXPORT_CFG.origin, rate: rate, pcs: Number(it.pcs_per_box) || 0,
+        kgBox: Number(it.kg_per_box) || EXPORT_CFG.defaultKgPerBox, cap20: Number(it.boxes_20ft) || 1000, boxes: 0, sqft: 0,
+      };
+      order.push(key);
+    }
+    map[key].boxes += Number(e.boxes) || 0;
+    map[key].sqft += Number(e.areaSqft) || 0;
+  });
+  let cum = 0;
+  const rows = order.map((k) => {
+    const r = map[k];
+    const startP = Math.floor(cum / EXPORT_CFG.boxesPerPallet) + 1;
+    cum += r.boxes;
+    const endP = Math.max(startP, Math.ceil(cum / EXPORT_CFG.boxesPerPallet));
+    return {
+      ...r,
+      pieces: r.pcs > 0 ? r.boxes * r.pcs : 0,
+      sqm: r.sqft * 0.092903,
+      total: r.rate * r.boxes,
+      netKg: r.boxes * r.kgBox,
+      volFill: r.boxes / r.cap20,
+      pallets: startP === endP ? 'P' + startP : 'P' + startP + '-P' + endP,
+    };
+  });
+  const boxes = rows.reduce((s, r) => s + r.boxes, 0);
+  const netKg = rows.reduce((s, r) => s + r.netKg, 0);
+  const grossKg = netKg * (1 + EXPORT_CFG.packingPct / 100);
+  const volFill = rows.reduce((s, r) => s + r.volFill, 0);
+  const weightFill = grossKg / 1000 / EXPORT_CFG.containerTons;
+  const containers = Math.max(1, Math.ceil(Math.max(weightFill, volFill) - 1e-9));
+  const origins = order.map((k) => map[k].origin).filter((v, i, a) => a.indexOf(v) === i);
+  return {
+    ref: ref, date: fmtDate(dateIso), buyer: buyer, rows: rows, origins: origins,
+    boxes: boxes, pieces: rows.reduce((s, r) => s + r.pieces, 0),
+    sqft: rows.reduce((s, r) => s + r.sqft, 0), sqm: rows.reduce((s, r) => s + r.sqm, 0),
+    netTons: netKg / 1000, grossTons: grossKg / 1000,
+    value: rows.reduce((s, r) => s + r.total, 0), unpriced: rows.filter((r) => !(r.rate > 0)).length,
+    pallets: Math.ceil(boxes / EXPORT_CFG.boxesPerPallet), containers: containers,
+    weightPct: Math.min(100, (weightFill / containers) * 100), volPct: Math.min(100, (volFill / containers) * 100),
+    utilPct: Math.min(100, (Math.max(weightFill, volFill) / containers) * 100),
+  };
+}
+function buildPrintHtml(d) {
+  const th = 'border:1px solid #94a3b8;padding:5px 6px;background:#e2e8f0;font-size:11px;text-align:left;';
+  const td = 'border:1px solid #94a3b8;padding:5px 6px;font-size:11px;vertical-align:top;';
+  const tdr = td + 'text-align:right;';
+  const piRows = arr(d.rows).map((r, i) => '<tr><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + '"><b>' + esc(r.code) + '</b>' + (r.factory ? '<br/><span style="color:#475569">' + esc(r.factory) + '</span>' : '') + '</td><td style="' + td + '">' + esc(r.size) + '</td><td style="' + td + '">' + esc(r.finish) + '</td><td style="' + tdr + '">' + fmt(r.boxes, 0) + '</td><td style="' + tdr + '">' + (r.pieces ? fmt(r.pieces, 0) : '-') + '</td><td style="' + tdr + '">' + fmt(r.sqft, 1) + ' / ' + fmt(r.sqm, 2) + '</td><td style="' + tdr + '">' + (r.rate > 0 ? fmt(r.rate, 2) : 'On request') + '</td><td style="' + tdr + '">' + (r.rate > 0 ? fmt(r.total, 2) : '-') + '</td></tr>').join('');
+  const plRows = arr(d.rows).map((r, i) => '<tr><td style="' + td + '">' + (i + 1) + '</td><td style="' + td + '"><b>' + esc(r.code) + '</b></td><td style="' + td + '">' + esc(r.size) + '</td><td style="' + tdr + '">' + fmt(r.boxes, 0) + '</td><td style="' + tdr + '">' + (r.pcs ? r.pcs : '-') + '</td><td style="' + tdr + '">' + fmt(r.kgBox, 1) + '</td><td style="' + tdr + '">' + fmt(r.netKg, 0) + '</td><td style="' + td + '">' + esc(r.pallets) + '</td><td style="' + td + '">' + esc(r.origin) + '</td></tr>').join('');
+  return '<html><head><title>' + esc(d.ref) + '</title></head><body style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;padding:18px;">'
+    + '<h2 style="margin:0 0 4px">1. COMMERCIAL PROFORMA INVOICE (PI)</h2>'
+    + '<div style="font-size:12px;line-height:1.6;margin-bottom:8px">'
+    + '<b>Exporter:</b> ' + esc(EXPORT_CFG.exporter) + ' - ' + esc(EXPORT_CFG.address) + ' (Port of Loading: ' + esc(EXPORT_CFG.portOfLoading) + ')<br/>'
+    + '<b>PI Reference:</b> ' + esc(d.ref) + ' &nbsp; <b>Invoice Date:</b> ' + esc(d.date) + ' &nbsp; <b>HS Code:</b> ' + esc(EXPORT_CFG.hsCode) + '<br/>'
+    + '<b>Buyer:</b> ' + esc(d.buyer.name || '-') + ' &nbsp; <b>Phone:</b> ' + esc(d.buyer.phone || '-') + ' &nbsp; <b>Destination:</b> ' + esc(d.buyer.city || '-') + '<br/>'
+    + '<b>Terms:</b> ' + esc(EXPORT_CFG.incoterm) + ' &nbsp; <b>Country of Origin:</b> ' + esc(arr(d.origins).join(', ')) + '</div>'
+    + '<table style="border-collapse:collapse;width:100%"><tr><th style="' + th + '">#</th><th style="' + th + '">Design Code</th><th style="' + th + '">Size (mm)</th><th style="' + th + '">Finish</th><th style="' + th + '">Boxes</th><th style="' + th + '">Pieces</th><th style="' + th + '">Area (sq.ft / sq.m)</th><th style="' + th + '">Unit Rate (USD/box)</th><th style="' + th + '">Total (USD)</th></tr>' + piRows + '</table>'
+    + '<div style="font-size:12px;line-height:1.7;margin-top:8px"><b>Total Boxes:</b> ' + fmt(d.boxes, 0) + ' &nbsp; <b>Total Pieces:</b> ' + (d.pieces ? fmt(d.pieces, 0) : '-') + ' &nbsp; <b>Net Weight:</b> ' + fmt(d.netTons, 2) + ' Tons &nbsp; <b>Gross Weight (+' + EXPORT_CFG.packingPct + '% pallet / packaging):</b> ' + fmt(d.grossTons, 2) + ' Tons<br/>'
+    + '<b style="font-size:14px">Total ' + esc(EXPORT_CFG.incoterm) + ' Value: USD ' + fmt(d.value, 2) + '</b>' + (d.unpriced ? ' <span style="color:#b45309">(' + d.unpriced + ' item(s) price on request, not included)</span>' : '') + '<br/>'
+    + '<span style="color:#475569">Payment terms, validity and final prices are confirmed by the Govind export desk on order.</span></div>'
+    + '<div style="page-break-before:always"></div>'
+    + '<h2 style="margin:0 0 4px">2. EXPORT PACKING LIST AND 20FT CONTAINER LOAD PLAN</h2>'
+    + '<div style="font-size:12px;line-height:1.6;margin-bottom:8px"><b>PI Reference:</b> ' + esc(d.ref) + ' &nbsp; <b>Date:</b> ' + esc(d.date) + ' &nbsp; <b>Buyer:</b> ' + esc(d.buyer.name || '-') + ' (' + esc(d.buyer.city || '-') + ')<br/><b>Port of Loading:</b> ' + esc(EXPORT_CFG.portOfLoading) + '</div>'
+    + '<table style="border-collapse:collapse;width:100%"><tr><th style="' + th + '">#</th><th style="' + th + '">Design Code</th><th style="' + th + '">Size (mm)</th><th style="' + th + '">Boxes</th><th style="' + th + '">Pcs / Box</th><th style="' + th + '">Kg / Box</th><th style="' + th + '">Net Kg</th><th style="' + th + '">Pallets</th><th style="' + th + '">Origin</th></tr>' + plRows + '</table>'
+    + '<div style="font-size:12px;line-height:1.7;margin-top:8px"><b>Total Boxes:</b> ' + fmt(d.boxes, 0) + ' &nbsp; <b>Wooden Pallets (' + EXPORT_CFG.boxesPerPallet + ' boxes each):</b> ' + fmt(d.pallets, 0) + '<br/>'
+    + '<b>Net Weight:</b> ' + fmt(d.netTons, 2) + ' Tons &nbsp; <b>Gross Weight:</b> ' + fmt(d.grossTons, 2) + ' Tons<br/>'
+    + '<b>20ft Heavy-Duty Containers:</b> ' + d.containers + ' (max ' + EXPORT_CFG.containerTons + ' Tons each) &nbsp; <b>Weight utilisation:</b> ' + fmt(d.weightPct, 0) + '% &nbsp; <b>Volume utilisation (estimate):</b> ' + fmt(d.volPct, 0) + '%</div>'
+    + '</body></html>';
+}
+
+function buildShareText(d) {
+  const lines = [
+    'EXPORT PROFORMA INVOICE REQUEST - Morbi Tiles by Govind',
+    'PI Ref: ' + d.ref + ' | Date: ' + d.date,
+    'Buyer: ' + (d.buyer.name || '-') + ', ' + (d.buyer.phone || '-'),
+    'Destination: ' + (d.buyer.city || '-'),
+    'Terms: ' + EXPORT_CFG.incoterm + ' | HS Code ' + EXPORT_CFG.hsCode,
+    '',
+  ];
+  arr(d.rows).forEach((r) => {
+    lines.push('- ' + r.code + ' | ' + r.size + ' mm | ' + r.finish + ' | ' + fmt(r.boxes, 0) + ' boxes' + (r.pieces ? ' (' + fmt(r.pieces, 0) + ' pcs)' : '') + ' | ' + (r.rate > 0 ? 'USD ' + fmt(r.rate, 2) + '/box = USD ' + fmt(r.total, 2) : 'price on request') + (r.factory ? ' | ' + r.factory : ''));
+  });
+  lines.push('');
+  lines.push('Total: ' + fmt(d.boxes, 0) + ' boxes' + (d.pieces ? ', ' + fmt(d.pieces, 0) + ' pcs' : '') + ', ' + fmt(d.sqm, 1) + ' sq.m');
+  lines.push('Net ' + fmt(d.netTons, 2) + ' Tons | Gross ' + fmt(d.grossTons, 2) + ' Tons | Pallets ' + d.pallets + ' | 20ft containers ' + d.containers);
+  lines.push('Total ' + EXPORT_CFG.incoterm + ' value: USD ' + fmt(d.value, 2) + (d.unpriced ? ' (+ ' + d.unpriced + ' item(s) price on request)' : ''));
+  return lines.join('\n');
+}
 
 function StatusBadge({ status }) {
   const ok = status === 'confirmed';
@@ -137,7 +267,7 @@ function HouseMapSetup({ initialRooms, initialLabel, hasEntries, onGenerate, onC
     setNote(hasEntries ? 'Rooms that are not part of this map will lose their tile selection.' : '');
   };
   const add = (kind) => {
-    setDraft((d) => arr(d).concat(new Array(newRoomFor(kind, d, customName.trim()))));
+    setDraft((d) => arr(d).concat([newRoomFor(kind, d, customName.trim())]));
     setLabel('Custom House Map');
     if (kind === 'custom') setCustomName('');
   };
@@ -216,25 +346,29 @@ export default function WholeHouse3DModal({ onClose }) {
   const [sampleOpen, setSampleOpen] = useState(true);
   const [editMap, setEditMap] = useState(false);
   const [cadId, setCadId] = useState('');
+  const [docOpen, setDocOpen] = useState(false);
+  const [docRef, setDocRef] = useState('');
+  const [docIso, setDocIso] = useState('');
+  const [docMsg, setDocMsg] = useState('');
   const [hostEl, setHostEl] = useState(null);
   const [sceneVer, setSceneVer] = useState(0);
   const [webglOk, setWebglOk] = useState(true);
   const overlayRef = useRef(null);
   const imgCache = useRef({});
   const S = useRef({
-    cur: { tx: 10, ty: 1.5, tz: 8, yaw: 0.25, pitch: 1.0, dist: 40 }, goal: null, anim: false, labels: new Array(), presets: {},
+    cur: { tx: 10, ty: 1.5, tz: 8, yaw: 0.25, pitch: 1.0, dist: 40 }, goal: null, anim: false, labels: [], presets: {},
     first: true, snap: false, group: null, scene: null, resize: null, aspect: 0.6, mode: 'room', slide: 1, activeRoomId: '', focusGoal: null,
   });
 
-  useEffect(() => { const b = getBuyer(); setBuyer({ name: b.name || '', phone: b.phone || '', city: b.city || '' }); }, new Array());
+  useEffect(() => { const b = getBuyer(); setBuyer({ name: b.name || '', phone: b.phone || '', city: b.city || '' }); }, []);
 
   const entries = hp.entries;
-  const blocks = useMemo(() => layoutHouse(hp.rooms), new Array(hp.rooms));
+  const blocks = useMemo(() => layoutHouse(hp.rooms), [hp.rooms]);
   const showSetup = hp.ready && (!hp.mapReady || editMap);
 
-  const mapRooms = useMemo(() => arr(hp.rooms).filter((r) => !r.virtual), new Array(hp.rooms));
+  const mapRooms = useMemo(() => arr(hp.rooms).filter((r) => !r.virtual), [hp.rooms]);
   const activeRoom = arr(mapRooms).find((r) => r.roomId === selRoomId) || arr(mapRooms)[0] || null;
-  const pills = activeRoom ? pillSurfaces(activeRoom) : new Array();
+  const pills = activeRoom ? pillSurfaces(activeRoom) : [];
   const activeSurface = pills.indexOf(selSurface) >= 0 ? selSurface : (pills[0] || '');
   const target = activeRoom ? (arr(entries).find((e) => e.roomId === activeRoom.roomId && effSurface(e) === activeSurface) || null) : null;
   const focusGoal = activeRoom ? focusGoalFor(blocks, activeRoom.roomId, activeSurface, S.current.aspect) : null;
@@ -279,13 +413,13 @@ export default function WholeHouse3DModal({ onClose }) {
     const ptrs = new Map();
     let sx = 0, sy = 0, lx = 0, ly = 0, moved = false, pinch = 0;
     const pd = (e) => {
-      ptrs.set(e.pointerId, new Array(e.clientX, e.clientY));
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
       if (ptrs.size === 1) { sx = lx = e.clientX; sy = ly = e.clientY; moved = false; }
       if (ptrs.size === 2) { const a = Array.from(ptrs.values()); pinch = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); moved = true; }
     };
     const pm = (e) => {
       if (!ptrs.has(e.pointerId)) return;
-      ptrs.set(e.pointerId, new Array(e.clientX, e.clientY));
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
       const c = st.cur;
       if (ptrs.size === 2) {
         const a = Array.from(ptrs.values());
@@ -315,7 +449,7 @@ export default function WholeHouse3DModal({ onClose }) {
       const c = st.cur;
       if (st.anim && st.goal) {
         let done = true;
-        new Array('tx', 'ty', 'tz', 'yaw', 'pitch', 'dist').forEach((k) => {
+        ['tx', 'ty', 'tz', 'yaw', 'pitch', 'dist'].forEach((k) => {
           const d = st.goal[k] - c[k]; c[k] += d * 0.12;
           if (Math.abs(d) > 0.02) done = false;
         });
@@ -330,16 +464,26 @@ export default function WholeHouse3DModal({ onClose }) {
         const show = mode === 'top' || l.roomId === st.activeRoomId;
         if (!show) { l.box.style.display = 'none'; l.leader.style.display = 'none'; l.dot.style.display = 'none'; return; }
         v.copy(l.pos).project(camera);
-        if (v.z > 1 || v.z < -1) { l.box.style.display = 'none'; l.leader.style.display = 'none'; l.dot.style.display = 'none'; return; }
         const ax = (v.x * 0.5 + 0.5) * cw, ay = (-v.y * 0.5 + 0.5) * ch;
+        if (v.z > 1 || v.z < -1 || ax < 16 || ax > cw - 16 || ay < 50 || ay > ch - 20) {
+          l.box.style.display = 'none'; l.leader.style.display = 'none'; l.dot.style.display = 'none';
+          return;
+        }
         const off = mode === 'top' ? 28 + l.level * 24 : 62;
-        if (l.mode !== mode) { l.det.style.display = mode === 'top' ? 'none' : 'block'; l.mode = mode; }
+        if (l.mode !== mode) {
+          l.det.style.display = mode === 'top' ? 'none' : 'block';
+          l.sum.style.display = mode === 'top' ? 'block' : 'none';
+          l.mode = mode;
+        }
+        let by = ay - off;
+        if (mode !== 'top' && by < 92) by = 92;
+        const lh = Math.max(0, ay - by);
         l.box.style.display = 'block';
-        l.box.style.transform = 'translate(-50%,-50%) translate(' + ax + 'px,' + (ay - off) + 'px)';
-        l.leader.style.display = 'block';
+        l.box.style.transform = 'translate(-50%,-50%) translate(' + ax + 'px,' + by + 'px)';
+        l.leader.style.display = lh > 2 ? 'block' : 'none';
         l.leader.style.left = ax + 'px';
-        l.leader.style.top = (ay - off) + 'px';
-        l.leader.style.height = off + 'px';
+        l.leader.style.top = by + 'px';
+        l.leader.style.height = lh + 'px';
         l.dot.style.display = 'block';
         l.dot.style.transform = 'translate(-50%,-50%) translate(' + ax + 'px,' + ay + 'px)';
       });
@@ -359,16 +503,16 @@ export default function WholeHouse3DModal({ onClose }) {
       if (el.parentNode) el.parentNode.removeChild(el);
       st.scene = null; st.group = null;
     };
-  }, new Array(hostEl));
+  }, [hostEl]);
   useEffect(() => {
     const st = S.current;
     const group = st.group;
     const overlay = overlayRef.current;
     if (!group || !overlay) return undefined;
     let dead = false;
-    const disp = new Array();
+    const disp = [];
     const reg = (o) => { disp.push(o); return o; };
-    const labels = new Array();
+    const labels = [];
 
     const getImg = (item) => {
       const key = item.texture_url || ('p:' + item.design_code + item.name);
@@ -412,40 +556,65 @@ export default function WholeHouse3DModal({ onClose }) {
     };
     const pick = (roomId, surface) => arr(entries).find((e) => e.roomId === roomId && effSurface(e) === surface) || null;
     const extFor = (roomId) => pick(roomId, 'exterior_wall') || arr(entries).find((e) => effSurface(e) === 'exterior_wall' && e.roomCategory !== 'elevation') || null;
-    const tag = (e) => (e && e.status === 'confirmed' ? ' [CONFIRMED]' : ' [PENDING]');
-    const nm = (e) => (e.item.design_code || e.item.name);
-
     let labelIdx = 0;
-    const addLabel = (room, lines, x, y, z) => {
+    const addLabel = (room, title, rows, x, y, z) => {
+      const list = arr(rows).filter((rw) => rw && rw[1]);
       const mine = arr(entries).filter((e) => e.roomId === room.roomId);
       const dotColor = mine.length === 0 ? '#888888' : (mine.every((e) => e.status === 'confirmed') ? '#6fdc8c' : '#ffcf70');
       const box = document.createElement('div');
-      box.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;background:rgba(0,0,0,0.8);color:#fff;border:1px solid ' + G + ';border-radius:6px;padding:2px 6px;font:11px/1.3 sans-serif;white-space:nowrap;text-align:center;display:none;z-index:2;';
+      box.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;background:rgba(0,0,0,0.82);color:#fff;border:1px solid ' + G + ';border-radius:6px;padding:3px 7px;font:11px/1.35 sans-serif;white-space:nowrap;text-align:center;display:none;z-index:2;';
       const head = document.createElement('div');
       head.style.cssText = 'color:' + G + ';font-weight:700;';
-      head.textContent = lines[0];
+      head.textContent = title;
       box.appendChild(head);
+      const sum = document.createElement('div');
+      sum.style.cssText = 'font-size:10px;color:#cfcfcf;';
+      sum.textContent = list.length ? (list.filter((rw) => rw[1].status === 'confirmed').length + '/' + list.length + ' locked') : 'No tile yet';
+      box.appendChild(sum);
       const det = document.createElement('div');
-      det.style.display = 'none';
-      arr(lines).slice(1).forEach((t) => { const d = document.createElement('div'); d.textContent = t; det.appendChild(d); });
+      det.style.cssText = 'display:none;text-align:left;margin-top:2px;';
+      if (!list.length) {
+        const none = document.createElement('div');
+        none.style.cssText = 'color:#bbb;text-align:center;';
+        none.textContent = 'No tile selected yet';
+        det.appendChild(none);
+      }
+      list.forEach((rw) => {
+        const e = rw[1];
+        const sz = e.item && (e.item.size || e.item.size_code) ? ' (' + (e.item.size || e.item.size_code) + ')' : '';
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;';
+        const txt = document.createElement('span');
+        txt.textContent = rw[0] + ': ' + ((e.item && (e.item.design_code || e.item.name)) || '-') + sz;
+        const badge = document.createElement('span');
+        if (e.status === 'confirmed') {
+          badge.style.cssText = 'display:inline-flex;align-items:center;gap:3px;font-weight:700;font-size:10px;color:#6fdc8c;';
+          badge.innerHTML = LOCK_SVG + 'LOCKED';
+        } else {
+          badge.style.cssText = 'font-weight:700;font-size:10px;color:#ffcf70;';
+          badge.textContent = 'PENDING';
+        }
+        row.appendChild(txt);
+        row.appendChild(badge);
+        det.appendChild(row);
+      });
       box.appendChild(det);
       const leader = document.createElement('div');
       leader.style.cssText = 'position:absolute;left:0;top:0;width:1px;background:' + G + ';opacity:0.85;pointer-events:none;display:none;z-index:1;';
       const dot = document.createElement('div');
       dot.style.cssText = 'position:absolute;left:0;top:0;width:8px;height:8px;border-radius:4px;background:' + dotColor + ';border:1px solid #000;pointer-events:none;display:none;z-index:2;';
       overlay.appendChild(leader); overlay.appendChild(dot); overlay.appendChild(box);
-      labels.push({ box, det, leader, dot, pos: new THREE.Vector3(x, y, z), roomId: room.roomId, level: labelIdx % 3, mode: '' });
+      labels.push({ box, sum, det, leader, dot, pos: new THREE.Vector3(x, y, z), roomId: room.roomId, level: labelIdx % 3, mode: '' });
       labelIdx += 1;
     };
-
     let maxX = 20, maxZ = 20;
     arr(blocks).forEach((b) => { maxX = Math.max(maxX, b.x + b.w); maxZ = Math.max(maxZ, b.z + b.d); });
     add(new THREE.PlaneGeometry(maxX + 60, maxZ + 60), groundM, maxX / 2, -0.06, maxZ / 2, -Math.PI / 2);
+
     arr(blocks).forEach((b) => {
       const r = b.room;
       const fl = pick(r.roomId, 'floor');
-      const lines = new Array(r.roomName);
-      const hasAny = arr(entries).some((e) => e.roomId === r.roomId);
+      const rows = [];
       if (b.kind === 'room') {
         const wl = pick(r.roomId, 'wall');
         const fw = pick(r.roomId, 'feature_wall');
@@ -457,9 +626,9 @@ export default function WholeHouse3DModal({ onClose }) {
         const intBack = fw ? tiled(fw, b.w, h) : (wl ? tiled(wl, b.w, h) : wallN);
         const sideWall = () => (wl ? tiled(wl, b.d, h) : wallN);
         const extBack = ex ? tiled(ex, b.w, h) : wallN;
-        add(new THREE.BoxGeometry(b.w, h, t), new Array(wallN, wallN, topM, topM, intBack, extBack), b.x + b.w / 2, h / 2, b.z + t / 2);
-        add(new THREE.BoxGeometry(t, h, b.d), new Array(sideWall(), ex ? tiled(ex, b.d, h) : wallN, topM, topM, wallN, wallN), b.x + t / 2, h / 2, b.z + b.d / 2);
-        add(new THREE.BoxGeometry(t, h, b.d), new Array(ex ? tiled(ex, b.d, h) : wallN, sideWall(), topM, topM, wallN, wallN), b.x + b.w - t / 2, h / 2, b.z + b.d / 2);
+        add(new THREE.BoxGeometry(b.w, h, t), [wallN, wallN, topM, topM, intBack, extBack], b.x + b.w / 2, h / 2, b.z + t / 2);
+        add(new THREE.BoxGeometry(t, h, b.d), [sideWall(), ex ? tiled(ex, b.d, h) : wallN, topM, topM, wallN, wallN], b.x + t / 2, h / 2, b.z + b.d / 2);
+        add(new THREE.BoxGeometry(t, h, b.d), [ex ? tiled(ex, b.d, h) : wallN, sideWall(), topM, topM, wallN, wallN], b.x + b.w - t / 2, h / 2, b.z + b.d / 2);
 
         if (kitchen) {
           add(new THREE.BoxGeometry(b.w - 1, 2.9, 2), counterM, b.x + b.w / 2, 1.45, b.z + t + 1.05);
@@ -479,13 +648,8 @@ export default function WholeHouse3DModal({ onClose }) {
           add(new THREE.BoxGeometry(Math.min(5, b.w - 2), 2.5, 0.2), tvM, b.x + b.w / 2, 4.5, b.z + t + 0.15);
         }
 
-        if (fl) lines.push('Floor: ' + nm(fl) + tag(fl));
-        if (wl) lines.push('Wall: ' + nm(wl) + tag(wl));
-        if (fw) lines.push((r.roomCategory === 'hall' ? 'TV Wall: ' : 'Feature Wall: ') + nm(fw) + tag(fw));
-        if (bs) lines.push('Backsplash: ' + nm(bs) + tag(bs));
-        if (ex) lines.push('Exterior: ' + nm(ex) + tag(ex));
-        if (!hasAny) lines.push('No tile selected yet');
-        addLabel(r, lines, b.x + b.w / 2, 0.3, b.z + b.d / 2);
+        rows.push(['Floor', fl], ['Wall', wl], [r.roomCategory === 'hall' ? 'TV Wall' : 'Feature Wall', fw], ['Backsplash', bs], ['Exterior', ex]);
+        addLabel(r, r.roomName, rows, b.x + b.w / 2, 0.3, b.z + b.d / 2);
       } else if (b.kind === 'stairs') {
         const n = Math.max(2, Math.min(40, Number(r.stepCount) || 18));
         const st2 = pick(r.roomId, 'steps');
@@ -494,26 +658,25 @@ export default function WholeHouse3DModal({ onClose }) {
         for (let i = 0; i < n; i++) {
           const hgt = (i + 1) * RISER_FT;
           const zc = b.z + b.d - (i + 1) * TREAD_FT + TREAD_FT / 2;
-          add(new THREE.BoxGeometry(b.w, hgt, TREAD_FT), new Array(wallN, wallN, tread, wallN, riser, wallN), b.x + b.w / 2, hgt / 2, zc);
+          add(new THREE.BoxGeometry(b.w, hgt, TREAD_FT), [wallN, wallN, tread, wallN, riser, wallN], b.x + b.w / 2, hgt / 2, zc);
         }
-        lines[0] = r.roomName + ' (' + n + ' steps)';
-        if (st2) lines.push('Steps: ' + nm(st2) + tag(st2)); else lines.push('No tile selected yet');
-        addLabel(r, lines, b.x + b.w / 2, n * RISER_FT * 0.5, b.z + b.d / 2);
+        rows.push(['Steps', st2]);
+        addLabel(r, r.roomName + ' (' + n + ' steps)', rows, b.x + b.w / 2, n * RISER_FT * 0.5, b.z + b.d / 2);
       } else if (b.kind === 'elevation') {
         const ef = pick(r.roomId, 'exterior_wall');
         const th = b.d;
         const cx = b.x + b.w / 2, cz = b.z + th / 2;
         const faceM = ef ? tiled(ef, b.w, b.h) : wallN;
-        add(new THREE.BoxGeometry(b.w, b.h, th), new Array(capM, capM, topM, topM, faceM, wallN), cx, b.h / 2, cz);
+        add(new THREE.BoxGeometry(b.w, b.h, th), [capM, capM, topM, topM, faceM, wallN], cx, b.h / 2, cz);
         add(new THREE.BoxGeometry(b.w + 0.8, 0.5, th + 0.6), capM, cx, b.h + 0.25, cz);
         add(new THREE.BoxGeometry(b.w + 0.4, 0.6, th + 0.3), counterM, cx, 0.3, cz);
         add(new THREE.PlaneGeometry(3.5, Math.min(7, b.h - 1)), doorM, cx, Math.min(7, b.h - 1) / 2 + 0.6, b.z + th + 0.03);
-        if (ef) lines.push('Elevation Wall: ' + nm(ef) + tag(ef)); else lines.push('No tile selected yet');
-        addLabel(r, lines, cx, b.h * 0.5, b.z + th + 0.1);
+        rows.push(['Elevation', ef]);
+        addLabel(r, r.roomName, rows, cx, b.h * 0.5, b.z + th + 0.1);
       } else {
         add(new THREE.PlaneGeometry(b.w, b.d), fl ? tiled(fl, b.w, b.d) : floorN, b.x + b.w / 2, 0.03, b.z + b.d / 2, -Math.PI / 2);
-        if (fl) lines.push('Tile: ' + nm(fl) + tag(fl)); else lines.push('No tile selected yet');
-        addLabel(r, lines, b.x + b.w / 2, 0.3, b.z + b.d / 2);
+        rows.push(['Floor', fl]);
+        addLabel(r, r.roomName, rows, b.x + b.w / 2, 0.3, b.z + b.d / 2);
       }
     });
 
@@ -538,7 +701,7 @@ export default function WholeHouse3DModal({ onClose }) {
 
     return () => {
       dead = true;
-      st.labels = new Array();
+      st.labels = [];
       while (group.children.length) group.remove(group.children[0]);
       arr(disp).forEach((d) => { if (d && d.dispose) d.dispose(); });
       arr(labels).forEach((l) => {
@@ -547,7 +710,7 @@ export default function WholeHouse3DModal({ onClose }) {
         if (l.dot.parentNode) l.dot.parentNode.removeChild(l.dot);
       });
     };
-  }, new Array(blocks, entries, sceneVer, showSetup));
+  }, [blocks, entries, sceneVer, showSetup]);
   function snapView() {
     const st = S.current;
     const g = st.slide === 1 ? (st.focusGoal || (st.presets && st.presets.top)) : (st.presets && st.presets.top);
@@ -569,7 +732,7 @@ export default function WholeHouse3DModal({ onClose }) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, new Array(showSetup, tab, slide, sceneVer));
+  }, [showSetup, tab, slide, sceneVer]);
 
   useEffect(() => {
     if (showSetup || !hp.ready) return undefined;
@@ -578,7 +741,7 @@ export default function WholeHouse3DModal({ onClose }) {
     const t1 = setTimeout(snapView, 80);
     const t2 = setTimeout(snapView, 350);
     return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, new Array(showSetup, sceneVer, hp.ready));
+  }, [showSetup, sceneVer, hp.ready]);
 
   useEffect(() => {
     if (showSetup || tab !== 1) return;
@@ -586,7 +749,7 @@ export default function WholeHouse3DModal({ onClose }) {
     const g = slide === 1 ? st.focusGoal : (st.presets && st.presets.top);
     if (!g) return;
     st.goal = { ...g }; st.anim = true;
-  }, new Array(slide, focusSig, blocks, sceneVer, showSetup, tab));
+  }, [slide, focusSig, blocks, sceneVer, showSetup, tab]);
 
   const samples = arr(hp.shortlist);
   const pendingCount = arr(entries).filter((e) => e.status !== 'confirmed').length;
@@ -690,13 +853,13 @@ export default function WholeHouse3DModal({ onClose }) {
     const tons = Math.round((totalKg / 1000) * 100) / 100;
     const vehicle = tons <= 10 ? '10-Ton Eicher Truck' : tons <= 16 ? '16-Ton 6-Wheeler Truck' : '28-Ton Trailer / 20ft Container';
     return { sub, gst, total: sub + gst, unpriced, fill, tons, vehicle };
-  }, new Array(entries, code, rates));
+  }, [entries, code, rates]);
 
   const factories = useMemo(() => {
-    const m = {}; const o = new Array();
+    const m = {}; const o = [];
     arr(entries).forEach((e) => {
       const k = String(e.item.factory_id) + '|' + e.item.factory_name;
-      if (!m[k]) { m[k] = { id: e.item.factory_id, name: e.item.factory_name, whatsapp: e.item.factory_whatsapp, list: new Array() }; o.push(k); }
+      if (!m[k]) { m[k] = { id: e.item.factory_id, name: e.item.factory_name, whatsapp: e.item.factory_whatsapp, list: [] }; o.push(k); }
       m[k].list.push(e);
     });
     return o.map((k) => {
@@ -713,7 +876,7 @@ export default function WholeHouse3DModal({ onClose }) {
         sub,
       };
     });
-  }, new Array(entries, code, rates));
+  }, [entries, code, rates]);
 
   function lineText(e) {
     const per = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, code, rates);
@@ -730,12 +893,12 @@ export default function WholeHouse3DModal({ onClose }) {
 
   function factoryText(f) {
     const gst = code === 'INR' ? f.sub * 0.18 : 0;
-    return new Array(
+    return [
       'Factory: ' + f.name,
       arr(f.list).map(lineText).join('\n'),
       'Area: ' + f.sqft + ' sq.ft | Boxes: ' + f.boxes + (f.pieces ? ' (' + f.pieces + ' pcs)' : '') + ' | Weight: ' + f.tons + ' tons',
-      f.sub > 0 ? 'Estimated subtotal: ' + formatMoney(f.sub, code) + (code === 'INR' ? ' + GST 18% ' + formatMoney(gst, code) + ' = ' + formatMoney(f.sub + gst, code) : '') : 'Please share live factory rates.'
-    ).join('\n');
+      f.sub > 0 ? 'Estimated subtotal: ' + formatMoney(f.sub, code) + (code === 'INR' ? ' + GST 18% ' + formatMoney(gst, code) + ' = ' + formatMoney(f.sub + gst, code) : '') : 'Please share live factory rates.',
+    ].join('\n');
   }
 
   function rowsFor(list, ph) {
@@ -763,7 +926,7 @@ export default function WholeHouse3DModal({ onClose }) {
   function orderFor(f) {
     const ph = buyerPhone();
     if (!ph) return;
-    const text = new Array('Complete House Order - Morbi Tiles by Govind', 'Buyer: ' + buyer.name.trim() + ', ' + buyer.city.trim() + ', ' + ph, '', factoryText(f)).join('\n');
+    const text = ['Complete House Order - Morbi Tiles by Govind', 'Buyer: ' + buyer.name.trim() + ', ' + buyer.city.trim() + ', ' + ph, '', factoryText(f)].join('\n');
     try { window.open(waLink(f.whatsapp, text), '_blank'); } catch (er) {}
     saveAndTrack(f.list, ph);
     setMsg('Order enquiry saved and WhatsApp opened for ' + f.name + '.');
@@ -772,16 +935,55 @@ export default function WholeHouse3DModal({ onClose }) {
   function masterOrder() {
     const ph = buyerPhone();
     if (!ph) return;
-    const text = new Array(
+    const text = [
       'MASTER MULTI-FACTORY ORDER - Morbi Tiles by Govind',
       'Buyer: ' + buyer.name.trim() + ', ' + buyer.city.trim() + ', ' + ph,
       'Total: ' + hp.totals.sqft + ' sq.ft | ' + hp.totals.boxes + ' boxes' + (hp.totals.pieces ? ' (' + hp.totals.pieces + ' pcs)' : '') + ' | ' + calc.tons + ' tons | ' + calc.vehicle,
       '',
-      arr(factories).map(factoryText).join('\n\n')
-    ).join('\n');
+      arr(factories).map(factoryText).join('\n\n'),
+    ].join('\n');
     try { window.open(waLink(GOVIND_WA, text), '_blank'); } catch (er) {}
     saveAndTrack(entries, ph);
     setMsg('Master order saved for ' + factories.length + ' factories and sent to the Govind expert on WhatsApp.');
+  }
+
+  function openDocs() {
+    setDocRef(newPiRef());
+    setDocIso(new Date().toISOString());
+    setDocMsg('');
+    setDocOpen(true);
+  }
+
+  function docBuyerOk() {
+    const ph = String(buyer.phone || '').replace(/\D/g, '');
+    if (!buyer.name.trim() || ph.length < 8 || !buyer.city.trim()) {
+      setDocMsg('Enter buyer name, phone and destination city / country first.');
+      return '';
+    }
+    saveBuyer({ name: buyer.name.trim(), phone: ph, city: buyer.city.trim() });
+    setDocMsg('');
+    return ph;
+  }
+
+  const docData = docOpen ? buildExportData(entries, rates, buyer, docRef, docIso) : null;
+
+  function printDocs() {
+    if (!docData || !docBuyerOk()) return;
+    const w = window.open('', '_blank');
+    if (!w) { setDocMsg('Allow pop-ups to print or save the PDF.'); return; }
+    w.document.write(buildPrintHtml(docData));
+    w.document.close();
+    w.focus();
+    setTimeout(() => { try { w.print(); } catch (er) {} }, 400);
+  }
+
+  function shareDocs() {
+    if (!docData) return;
+    const ph = docBuyerOk();
+    if (!ph) return;
+    try { window.open(waLink(GOVIND_WA, buildShareText(docData)), '_blank'); } catch (er) {}
+    saveAndTrack(entries, ph);
+    setDocMsg('Export PI request saved and WhatsApp opened for the Govind export desk.');
   }
   const chip = (on) => ({ flex: '0 0 auto', padding: '9px 12px', minHeight: 40, fontSize: 12, borderRadius: 18, border: '1px solid ' + G, background: on ? G : '#111', color: on ? '#000' : G, whiteSpace: 'nowrap' });
   const inp = { width: '100%', boxSizing: 'border-box', padding: 11, fontSize: 16, borderRadius: 8, border: '1px solid #444', background: '#111', color: '#fff', marginBottom: 8 };
@@ -887,98 +1089,6 @@ export default function WholeHouse3DModal({ onClose }) {
               </div>
             ) : null}
           </div>
-          {slide === 1 ? (
-            <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#121212', borderTop: '1px solid ' + G, padding: '5px 8px calc(6px + env(safe-area-inset-bottom, 0px))', maxHeight: '34vh', overflowY: 'auto' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <button onClick={() => setSampleOpen(!sampleOpen)} style={{ flex: '0 0 auto', padding: '6px 10px', minHeight: 34, fontSize: 11, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 8 }}>
-                  Samples ({samples.length}) {sampleOpen ? 'Hide' : 'Show'}
-                </button>
-                <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: '#ddd', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeLabel}</span>
-                <span style={{ fontSize: 11, color: '#bbb', whiteSpace: 'nowrap' }}>{pendingCount} pending</span>
-              </div>
-              {sampleOpen ? (
-                <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 0 4px', WebkitOverflowScrolling: 'touch' }}>
-                  {samples.length === 0 ? <div style={{ fontSize: 12, color: '#999' }}>Shortlist samples in the showroom with + Shortlist Sample, then tap them here to try on this surface.</div> : null}
-                  {arr(samples).map((sm, i) => {
-                    const on = !!(target && String(target.item.id) === String(sm.id) && target.item.design_code === sm.design_code);
-                    return (
-                      <div key={String(sm.id) + sm.design_code + i} style={{ position: 'relative', flex: '0 0 auto', width: 62 }}>
-                        <button onClick={() => applySample(sm)} style={{ width: '100%', padding: 0, background: 'none', border: 'none', color: '#ddd', textAlign: 'center' }}>
-                          <div style={{ width: 46, height: 46, margin: '0 auto', borderRadius: 8, border: on ? '3px solid ' + G : '1px solid #444', boxSizing: 'border-box', backgroundColor: '#222', backgroundImage: sm.texture_url ? 'url(' + sm.texture_url + ')' : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }} />
-                          <div style={{ fontSize: 9, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(i + 1) + '. ' + (sm.design_code || sm.name)}</div>
-                          <div style={{ fontSize: 9, color: G, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sm.size || sm.size_code || '-'}</div>
-                        </button>
-                        <button aria-label="Remove sample" onClick={() => { hp.removeFromShortlist(sm); setToast('Removed ' + (sm.design_code || sm.name) + ' from your samples.'); }} style={{ position: 'absolute', top: -6, right: 0, width: 22, height: 22, borderRadius: 11, border: '1px solid #000', background: '#e5e7eb', color: '#000', fontSize: 14, lineHeight: '18px', fontWeight: 700, padding: 0, cursor: 'pointer' }}>&times;</button>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : null}
-              {targetWarn ? <div style={{ padding: 6, margin: '4px 0', background: '#3a2a08', border: '1px solid #e0a030', borderRadius: 8, color: '#ffd98a', fontSize: 11 }}>{SAFETY_NOTE}</div> : null}
-              {toast ? <div style={{ fontSize: 11.5, color: '#9fe0ae', margin: '4px 0' }}>{toast}</div> : null}
-
-              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                {!target ? (
-                  <div style={{ flex: 1, textAlign: 'center', fontSize: 12, color: '#bbb', padding: '8px 0' }}>No tile on {activeLabel} yet. Tap a sample to preview it.</div>
-                ) : target.status === 'confirmed' ? (
-                  <div style={{ flex: 1, textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#6fdc8c', padding: '10px 0' }}>Locked / Confirmed</div>
-                ) : (
-                  <button onClick={() => lockTarget(null)} style={{ flex: 2, minHeight: 44, padding: 8, fontSize: 14, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 10 }}>
-                    Lock / Confirm This Tile
-                  </button>
-                )}
-                {target ? (
-                  <button onClick={removeTile} style={{ flex: 1, minHeight: 44, padding: 8, fontSize: 13, fontWeight: 700, background: '#111', color: '#ffb4b4', border: '1px solid #ef4444', borderRadius: 10 }}>
-                    Remove Tile
-                  </button>
-                ) : null}
-              </div>
-              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                {canApplyAll ? (
-                  <button onClick={applyAll} style={{ flex: 1, minHeight: 38, padding: 6, fontSize: 12, fontWeight: 700, background: G, color: '#000', border: 'none', borderRadius: 10 }}>
-                    {applyLabel}
-                  </button>
-                ) : null}
-                <button onClick={() => setCadId(target ? target.entryId : (arr(entries)[0] ? arr(entries)[0].entryId : 'none'))} style={{ flex: 1, minHeight: 38, padding: 6, fontSize: 12, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 10 }}>
-                  2D Mason Cutting Plan (Tile-CAD)
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '6px 8px calc(8px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid #2a2a2a', background: '#101010' }}>
-              {arr(PRESETS).map((p) => <button key={p.key} style={chip(false)} onClick={() => goPreset(p.key)}>{p.label}</button>)}
-            </div>
-          )}
-        </div>
-        <div style={{ display: tab === 2 ? 'block' : 'none', flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 12px 24px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 0 8px' }}>
-            <span style={{ fontSize: 12, color: '#aaa' }}>Currency</span>
-            <CurrencySwitcher code={code} setCode={setCode} live={live} />
-          </div>
-          {arr(entries).length === 0 ? <div style={{ color: '#aaa', fontSize: 14, padding: 16 }}>No tiles chosen yet. Rooms without a tile are not counted in boxes, weight or price.</div> : null}
-
-          {arr(entries).length ? (
-            <div>
-              <div style={{ background: '#151515', border: '1px solid ' + G, borderRadius: 10, padding: 12, fontSize: 14, marginBottom: 12 }}>
-                <div style={{ fontSize: 11, color: '#999', marginBottom: 6 }}>Counted: {hp.totals.rooms} of {hp.totals.mapRooms} map rooms have tiles. Empty rooms are not included.</div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Grand total area</span><strong>{hp.totals.sqft} sq.ft</strong></div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Grand total boxes</span><strong>{hp.totals.boxes}{hp.totals.pieces ? ' (' + hp.totals.pieces + ' pcs)' : ''}</strong></div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Total Weight &amp; Vehicle</span><strong style={{ color: G }}>{calc.tons} Tons ({calc.vehicle})</strong></div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Subtotal</span><span>{calc.sub > 0 ? formatMoney(calc.sub, code) : 'On Request'}</span></div>
-                {code === 'INR' && calc.sub > 0 ? <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>GST 18%</span><span>{formatMoney(calc.gst, code)}</span></div> : null}
-                {calc.sub > 0 ? <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: G, borderTop: '1px solid #333', marginTop: 4, paddingTop: 4 }}><span>Total</span><span>{formatMoney(calc.total, code)}</span></div> : null}
-                {calc.unpriced > 0 ? <div style={{ fontSize: 12, color: '#ffcf70', marginTop: 4 }}>{calc.unpriced} item(s) are price on request. The factory will quote them.</div> : null}
-                {pendingCount > 0 ? <div style={{ fontSize: 12, color: '#ffcf70', marginTop: 6 }}>{pendingCount} surface(s) are still PENDING. You can order now or lock them first.</div> : <div style={{ fontSize: 12, color: '#6fdc8c', marginTop: 6 }}>All surfaces CONFIRMED.</div>}
-                <div style={{ marginTop: 10, fontSize: 12, color: '#bbb' }}>Container load (approx): {calc.fill.toFixed(2)} x 20ft container</div>
-                <div style={{ height: 10, background: '#2a2a2a', borderRadius: 5, overflow: 'hidden', marginTop: 4 }}>
-                  <div style={{ width: Math.min(100, calc.fill * 100) + '%', height: '100%', background: calc.fill >= 1 ? '#25D366' : G }} />
-                </div>
-                <a href="/ride" style={{ display: 'block', textAlign: 'center', marginTop: 10, padding: 10, background: '#1e293b', color: G, border: '1px solid ' + G, borderRadius: 8, textDecoration: 'none', fontWeight: 700, fontSize: 13 }}>
-                  Book Govind Transport / {calc.vehicle} ({calc.tons} Tons)
-                </a>
-              </div>
-
-              <div style={{ fontSize: 12, color: '#aaa', marginBottom: 4 }}>Buyer details</div>
               <input style={inp} placeholder="Buyer name" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} />
               <input style={inp} placeholder="Phone (with country code if export)" inputMode="tel" value={buyer.phone} onChange={(e) => setBuyer({ ...buyer, phone: e.target.value })} />
               <input style={inp} placeholder="City / Country" value={buyer.city} onChange={(e) => setBuyer({ ...buyer, city: e.target.value })} />
@@ -1005,17 +1115,108 @@ export default function WholeHouse3DModal({ onClose }) {
           ) : null}
         </div>
       </div>
+      {docOpen && docData ? (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 95, background: '#0d0d0d', color: '#fff', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderBottom: '1px solid #2a2a2a' }}>
+            <button onClick={() => setDocOpen(false)} style={{ padding: '8px 12px', minHeight: 40, background: 'none', color: '#fff', border: '1px solid #555', borderRadius: 8, fontSize: 13 }}>Close</button>
+            <strong style={{ color: G, flex: 1, fontSize: 14 }}>Export Documents</strong>
+            <span style={{ fontSize: 11, color: '#aaa' }}>All values in USD</span>
+          </div>
+
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 10 }}>
+            <div style={{ fontSize: 12, color: '#aaa', marginBottom: 4 }}>Buyer details (printed on the invoice)</div>
+            <input style={inp} placeholder="Buyer / company name" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} />
+            <input style={inp} placeholder="Phone (with country code)" inputMode="tel" value={buyer.phone} onChange={(e) => setBuyer({ ...buyer, phone: e.target.value })} />
+            <input style={inp} placeholder="Destination city / country" value={buyer.city} onChange={(e) => setBuyer({ ...buyer, city: e.target.value })} />
+            {docMsg ? <div style={{ fontSize: 13, color: docMsg.indexOf('saved') >= 0 ? '#9fe0ae' : '#ff8a80', marginBottom: 8 }}>{docMsg}</div> : null}
+
+            <div style={{ background: '#fff', color: '#0f172a', borderRadius: 8, padding: 12, fontSize: 12, lineHeight: 1.5 }}>
+              <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 6 }}>1. Commercial Proforma Invoice (PI)</div>
+              <div><strong>Exporter:</strong> {EXPORT_CFG.exporter} - {EXPORT_CFG.address} (Port of Loading: {EXPORT_CFG.portOfLoading})</div>
+              <div><strong>PI Reference:</strong> {docData.ref} | <strong>Invoice Date:</strong> {docData.date}</div>
+              <div><strong>HS Code:</strong> {EXPORT_CFG.hsCode} | <strong>Terms:</strong> {EXPORT_CFG.incoterm} | <strong>Origin:</strong> {arr(docData.origins).join(', ')}</div>
+              <div><strong>Buyer:</strong> {buyer.name || '-'} | <strong>Phone:</strong> {buyer.phone || '-'} | <strong>Destination:</strong> {buyer.city || '-'}</div>
+
+              <div style={{ overflowX: 'auto', marginTop: 8 }}>
+                <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 560 }}>
+                  <thead>
+                    <tr>
+                      {new Array('Design Code', 'Size (mm)', 'Finish', 'Boxes', 'Pieces', 'Area (sq.ft / sq.m)', 'Rate (USD/box)', 'Total (USD)').map((h) => (
+                        <th key={h} style={{ border: '1px solid #94a3b8', padding: '4px 5px', background: '#e2e8f0', fontSize: 10.5, textAlign: 'left' }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {arr(docData.rows).map((r, i) => (
+                      <tr key={i}>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11 }}><strong>{r.code}</strong>{r.factory ? <div style={{ color: '#475569', fontSize: 10 }}>{r.factory}</div> : null}</td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11 }}>{r.size}</td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11 }}>{r.finish}</td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11, textAlign: 'right' }}>{fmt(r.boxes, 0)}</td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11, textAlign: 'right' }}>{r.pieces ? fmt(r.pieces, 0) : '-'}</td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11, textAlign: 'right' }}>{fmt(r.sqft, 1)} / {fmt(r.sqm, 2)}</td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11, textAlign: 'right' }}>{r.rate > 0 ? fmt(r.rate, 2) : 'On request'}</td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11, textAlign: 'right' }}>{r.rate > 0 ? fmt(r.total, 2) : '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div style={{ marginTop: 8 }}>
+                <div><strong>Total Boxes:</strong> {fmt(docData.boxes, 0)} | <strong>Total Pieces:</strong> {docData.pieces ? fmt(docData.pieces, 0) : '-'}</div>
+                <div><strong>Net Weight:</strong> {fmt(docData.netTons, 2)} Tons | <strong>Gross Weight (+{EXPORT_CFG.packingPct}% pallet / packaging):</strong> {fmt(docData.grossTons, 2)} Tons</div>
+                <div style={{ fontWeight: 800, fontSize: 14, marginTop: 4 }}>Total {EXPORT_CFG.incoterm} Value: USD {fmt(docData.value, 2)}</div>
+                {docData.unpriced > 0 ? <div style={{ color: '#b45309' }}>{docData.unpriced} item(s) are price on request and not included in this total.</div> : null}
+                <div style={{ color: '#475569', fontSize: 11 }}>Payment terms, validity and final prices are confirmed by the Govind export desk on order.</div>
+              </div>
+
+              <div style={{ fontWeight: 800, fontSize: 14, margin: '14px 0 6px', borderTop: '2px solid #0f172a', paddingTop: 10 }}>2. Export Packing List and 20ft Container Load Plan</div>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 520 }}>
+                  <thead>
+                    <tr>
+                      {new Array('Design Code', 'Size (mm)', 'Boxes', 'Pcs / Box', 'Kg / Box', 'Net Kg', 'Pallets', 'Origin').map((h) => (
+                        <th key={h} style={{ border: '1px solid #94a3b8', padding: '4px 5px', background: '#e2e8f0', fontSize: 10.5, textAlign: 'left' }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {arr(docData.rows).map((r, i) => (
+                      <tr key={i}>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11 }}><strong>{r.code}</strong></td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11 }}>{r.size}</td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11, textAlign: 'right' }}>{fmt(r.boxes, 0)}</td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11, textAlign: 'right' }}>{r.pcs || '-'}</td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11, textAlign: 'right' }}>{fmt(r.kgBox, 1)}</td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11, textAlign: 'right' }}>{fmt(r.netKg, 0)}</td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11 }}>{r.pallets}</td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11 }}>{r.origin}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div style={{ marginTop: 8 }}>
+                <div><strong>Wooden Pallets ({EXPORT_CFG.boxesPerPallet} boxes each):</strong> {fmt(docData.pallets, 0)}</div>
+                <div><strong>20ft Heavy-Duty Containers:</strong> {docData.containers} (max {EXPORT_CFG.containerTons} Tons each)</div>
+                <div style={{ marginTop: 6 }}>Weight utilisation: {fmt(docData.weightPct, 0)}% of {EXPORT_CFG.containerTons} Tons</div>
+                <div style={{ height: 10, background: '#e2e8f0', borderRadius: 5, overflow: 'hidden' }}><div style={{ width: docData.weightPct + '%', height: '100%', background: '#16a34a' }} /></div>
+                <div style={{ marginTop: 6 }}>Volume utilisation (estimate): {fmt(docData.volPct, 0)}%</div>
+                <div style={{ height: 10, background: '#e2e8f0', borderRadius: 5, overflow: 'hidden' }}><div style={{ width: docData.volPct + '%', height: '100%', background: '#d4a84b' }} /></div>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 8, padding: '8px 10px calc(10px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid #2a2a2a', background: '#101010' }}>
+            <button onClick={printDocs} style={{ flex: 1, minHeight: 48, padding: 8, fontSize: 13, fontWeight: 700, background: G, color: '#000', border: 'none', borderRadius: 10 }}>Print / Save Export PDF</button>
+            <button onClick={shareDocs} style={{ flex: 1, minHeight: 48, padding: 8, fontSize: 13, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 10 }}>Share Export PI on WhatsApp</button>
+          </div>
+        </div>
+      ) : null}
 
       {!hp.ready ? <div style={{ position: 'absolute', inset: 0, zIndex: 50, background: '#0d0d0d' }} /> : null}
       {cadId ? <TileCadModal entries={entries} rooms={hp.rooms} initialEntryId={cadId} onClose={() => setCadId('')} /> : null}
     </div>
   );
 }
-
-
-
-
-
-
-
-
