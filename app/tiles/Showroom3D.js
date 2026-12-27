@@ -30,9 +30,9 @@ const GREET = {
 };
 
 const LIGHTS = {
-  daylight: { label: 'Cool White Daylight', bg: '#e8eef2', hemi: 1.35, dir: 1.8, color: '#ffffff' },
-  warm: { label: 'Warm Yellow 3000K', bg: '#f2e5d2', hemi: 1.15, dir: 1.4, color: '#ffd296' },
-  spot: { label: 'Showroom Spotlight', bg: '#2b2520', hemi: 0.65, dir: 2.2, color: '#fff2d6' },
+  daylight: { label: 'Cool White Daylight', bg: '#dfe6ec', hemi: 0.95, dir: 0.95, spot: 12, color: '#ffffff' },
+  warm: { label: 'Warm Yellow 3000K', bg: '#e8d8c2', hemi: 0.85, dir: 0.85, spot: 11, color: '#ffd9a8' },
+  spot: { label: 'Showroom Spotlight', bg: '#221d18', hemi: 0.55, dir: 1.15, spot: 16, color: '#fff2d6' },
 };
 
 const FINISH_TABS = [
@@ -40,6 +40,8 @@ const FINISH_TABS = [
   { key: 'gvt', label: 'GVT' },
   { key: 'pgvt', label: 'PGVT' },
   { key: 'gloss', label: 'High-Glossy' },
+  { key: 'carving', label: 'Carving' },
+  { key: 'sugar', label: 'Sugar' },
   { key: 'matt', label: 'Matt' },
   { key: 'rustic', label: 'Rustic' },
   { key: 'elevation', label: 'Elevation' },
@@ -52,6 +54,8 @@ function matchFinish(it, key) {
   if (key === 'gvt') return /(^|[^p])gvt/.test(t);
   if (key === 'pgvt') return /pgvt/.test(t);
   if (key === 'gloss') return /gloss|polish|mirror/.test(t);
+  if (key === 'carving') return /carving|gold|vein/.test(t);
+  if (key === 'sugar') return /sugar|satin|lappato/.test(t);
   if (key === 'matt') return /matt/.test(t);
   if (key === 'rustic') return /rustic/.test(t);
   if (key === 'elevation') return /elevation|facade|front/.test(t);
@@ -142,10 +146,10 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
     const cam = new THREE.PerspectiveCamera(62, W / H, 0.1, 100);
     cam.position.set(0, 1.75, 17.5);
 
-    const hemi = new THREE.HemisphereLight('#ffffff', '#c8c0b0', 1.35);
-    const dir = new THREE.DirectionalLight('#ffffff', 1.8);
+    const hemi = new THREE.HemisphereLight('#ffffff', '#c8c0b0', 0.95);
+    const dir = new THREE.DirectionalLight('#ffffff', 0.95);
     dir.position.set(4, 8, 6);
-    const rackSpot = new THREE.PointLight('#ffffff', 45, 14);
+    const rackSpot = new THREE.PointLight('#ffffff', 12, 14);
     rackSpot.position.set(4.2, 3.2, 0.5);
     scene.add(hemi, dir, rackSpot);
 
@@ -153,6 +157,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
       const L = LIGHTS[mode] || LIGHTS.daylight;
       hemi.intensity = L.hemi;
       dir.intensity = L.dir;
+      rackSpot.intensity = L.spot || 12;
       dir.color.set(L.color);
       rackSpot.color.set(L.color);
       scene.background = new THREE.Color(L.bg);
