@@ -1,7 +1,7 @@
 'use client';
 import { useState, useMemo } from 'react';
 import { G, arr, tileMm, waLink } from './itemUtils';
-import { SURFACES, TREAD_FT, RISER_FT, effSurface } from './housePlanStore';
+import { TREAD_FT, RISER_FT, effSurface, surfaceLabel } from './housePlanStore';
 
 const MM_FT = 304.8;
 const EPS = 0.01;
@@ -18,6 +18,7 @@ function surfaceRect(e, part) {
   if (s === 'wall') return { w: 2 * (L + W), h: H, mult: 1, label: 'All walls unrolled ' + r2(2 * (L + W)) + ' x ' + H + ' ft' };
   if (s === 'feature_wall') return { w: L, h: H, mult: 1, label: 'Feature wall ' + L + ' x ' + H + ' ft' };
   if (s === 'backsplash') return { w: L, h: 3, mult: 1, label: 'Backsplash ' + L + ' x 3 ft' };
+  if (s === 'exterior_wall' && e.roomCategory === 'elevation') return { w: L, h: H, mult: 1, label: 'Elevation wall ' + L + ' x ' + H + ' ft' };
   if (s === 'exterior_wall') return { w: L + 2 * W, h: H, mult: 1, label: 'Exterior wall ' + r2(L + 2 * W) + ' x ' + H + ' ft' };
   if (s === 'steps') {
     const n = Number(e.stepCount) || 18;
@@ -165,7 +166,7 @@ export default function TileCadModal({ entries, rooms, initialEntryId, onClose }
     const lines = new Array(
       'Tile-CAD Mason Plan - Govind Morbi Tiles',
       'Kadiya mate cutting plan',
-      'Room: ' + entry.roomName + ' / ' + (SURFACES[effSurface(entry)] || effSurface(entry)),
+      'Room: ' + entry.roomName + ' / ' + (surfaceLabel(effSurface(entry), entry.roomCategory)),
       'Tile: ' + (entry.item.design_code || entry.item.name) + ', ' + entry.item.size + ' mm' + (rotate ? ' (rotated 90 deg)' : ''),
       'Factory: ' + (entry.item.factory_name || '-'),
       'Surface: ' + plan.rect.label,
@@ -256,7 +257,7 @@ export default function TileCadModal({ entries, rooms, initialEntryId, onClose }
           <div>
             <div style={lab}>Surface with tile</div>
             <select value={entry.entryId} onChange={(e) => setEntryId(e.target.value)} style={{ ...inp, width: '100%', marginBottom: 10 }}>
-              {list.map((e) => <option key={e.entryId} value={e.entryId}>{e.roomName} - {SURFACES[effSurface(e)] || effSurface(e)} - {e.item.design_code || e.item.name} ({e.item.size} mm)</option>)}
+              {list.map((e) => <option key={e.entryId} value={e.entryId}>{e.roomName} - {surfaceLabel(effSurface(e), e.roomCategory)} - {e.item.design_code || e.item.name} ({e.item.size} mm)</option>)}
             </select>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 10 }}>
