@@ -458,7 +458,7 @@ export default function WholeHouse3DModal({ onClose }) {
         const sideWall = () => (wl ? tiled(wl, b.d, h) : wallN);
         const extBack = ex ? tiled(ex, b.w, h) : wallN;
         add(new THREE.BoxGeometry(b.w, h, t), new Array(wallN, wallN, topM, topM, intBack, extBack), b.x + b.w / 2, h / 2, b.z + t / 2);
-        add(new THREE.BoxGeometry(t, h, b.d), new Array(sideWall(), ex ? tiled(ex, b.d, h) : wallN, topM, topM, wallN, wallN], b.x + t / 2, h / 2, b.z + b.d / 2);
+        add(new THREE.BoxGeometry(t, h, b.d), new Array(sideWall(), ex ? tiled(ex, b.d, h) : wallN, topM, topM, wallN, wallN8), b.x + t / 2, h / 2, b.z + b.d / 2);
         add(new THREE.BoxGeometry(t, h, b.d), new Array(ex ? tiled(ex, b.d, h) : wallN, sideWall(), topM, topM, wallN, wallN), b.x + b.w - t / 2, h / 2, b.z + b.d / 2);
 
         if (kitchen) {
