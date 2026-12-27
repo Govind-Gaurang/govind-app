@@ -1098,8 +1098,7 @@ export default function WholeHouse3DModal({ onClose }) {
               {arr(factories).map((f) => (
                 <div key={String(f.id) + f.name} style={card}>
                   <div style={{ fontWeight: 700, fontSize: 15 }}>{f.name || 'Factory'}</div>
-                  <div style={{ fontSize: 12, color: '#aaa', margin: '2px 0 4px' }}>{f.list.length} surface(s) | {f.sqft} sq.ft | {f.boxes} boxes{f.pieces ? ' (' + f.pieces + ' pcs)' : ''} | {f.tons} tons | {f.sub > 0 ? formatMoney(f.sub, code) : 'On Request'}</div>
-                  {arr(f.list).map(renderEntry)}
+                                    {arr(f.list).map(renderEntry)}
                   <button onClick={() => orderFor(f)} style={{ width: '100%', minHeight: 48, padding: 12, marginTop: 10, background: '#25D366', color: '#000', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 10 }}>
                     Order from {f.name || 'Factory'} on WhatsApp + Save Enquiry
                   </button>
@@ -1115,6 +1114,7 @@ export default function WholeHouse3DModal({ onClose }) {
           ) : null}
         </div>
       </div>
+
       {docOpen && docData ? (
         <div style={{ position: 'fixed', inset: 0, zIndex: 95, background: '#0d0d0d', color: '#fff', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderBottom: '1px solid #2a2a2a' }}>
@@ -1132,11 +1132,10 @@ export default function WholeHouse3DModal({ onClose }) {
 
             <div style={{ background: '#fff', color: '#0f172a', borderRadius: 8, padding: 12, fontSize: 12, lineHeight: 1.5 }}>
               <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 6 }}>1. Commercial Proforma Invoice (PI)</div>
-              <div><strong>Exporter:</strong> {EXPORT_CFG.exporter} - {EXPORT_CFG.address} (Port of Loading: {EXPORT_CFG.portOfLoading})</div>
-              <div><strong>PI Reference:</strong> {docData.ref} | <strong>Invoice Date:</strong> {docData.date}</div>
-              <div><strong>HS Code:</strong> {EXPORT_CFG.hsCode} | <strong>Terms:</strong> {EXPORT_CFG.incoterm} | <strong>Origin:</strong> {arr(docData.origins).join(', ')}</div>
-              <div><strong>Buyer:</strong> {buyer.name || '-'} | <strong>Phone:</strong> {buyer.phone || '-'} | <strong>Destination:</strong> {buyer.city || '-'}</div>
-
+              <div><b>Exporter:</b> {EXPORT_CFG.exporter} - {EXPORT_CFG.address} (Port of Loading: {EXPORT_CFG.portOfLoading})</div>
+              <div><b>PI Reference:</b> {docData.ref} | <b>Invoice Date:</b> {docData.date}</div>
+              <div><b>HS Code:</b> {EXPORT_CFG.hsCode} | <b>Terms:</b> {EXPORT_CFG.incoterm} | <b>Origin:</b> {arr(docData.origins).join(', ')}</div>
+              <div><b>Buyer:</b> {buyer.name || '-'} | <b>Phone:</b> {buyer.phone || '-'} | <b>Destination:</b> {buyer.city || '-'}</div>
               <div style={{ overflowX: 'auto', marginTop: 8 }}>
                 <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 560 }}>
                   <thead>
@@ -1149,7 +1148,7 @@ export default function WholeHouse3DModal({ onClose }) {
                   <tbody>
                     {arr(docData.rows).map((r, i) => (
                       <tr key={i}>
-                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11 }}><strong>{r.code}</strong>{r.factory ? <div style={{ color: '#475569', fontSize: 10 }}>{r.factory}</div> : null}</td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11 }}><b>{r.code}</b>{r.factory ? <div style={{ color: '#475569', fontSize: 10 }}>{r.factory}</div> : null}</td>
                         <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11 }}>{r.size}</td>
                         <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11 }}>{r.finish}</td>
                         <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11, textAlign: 'right' }}>{fmt(r.boxes, 0)}</td>
@@ -1164,8 +1163,8 @@ export default function WholeHouse3DModal({ onClose }) {
               </div>
 
               <div style={{ marginTop: 8 }}>
-                <div><strong>Total Boxes:</strong> {fmt(docData.boxes, 0)} | <strong>Total Pieces:</strong> {docData.pieces ? fmt(docData.pieces, 0) : '-'}</div>
-                <div><strong>Net Weight:</strong> {fmt(docData.netTons, 2)} Tons | <strong>Gross Weight (+{EXPORT_CFG.packingPct}% pallet / packaging):</strong> {fmt(docData.grossTons, 2)} Tons</div>
+                <div><b>Total Boxes:</b> {fmt(docData.boxes, 0)} | <b>Total Pieces:</b> {docData.pieces ? fmt(docData.pieces, 0) : '-'}</div>
+                <div><b>Net Weight:</b> {fmt(docData.netTons, 2)} Tons | <strong>Gross Weight (+{EXPORT_CFG.packingPct}% pallet / packaging):</strong> {fmt(docData.grossTons, 2)} Tons</div>
                 <div style={{ fontWeight: 800, fontSize: 14, marginTop: 4 }}>Total {EXPORT_CFG.incoterm} Value: USD {fmt(docData.value, 2)}</div>
                 {docData.unpriced > 0 ? <div style={{ color: '#b45309' }}>{docData.unpriced} item(s) are price on request and not included in this total.</div> : null}
                 <div style={{ color: '#475569', fontSize: 11 }}>Payment terms, validity and final prices are confirmed by the Govind export desk on order.</div>
@@ -1184,7 +1183,7 @@ export default function WholeHouse3DModal({ onClose }) {
                   <tbody>
                     {arr(docData.rows).map((r, i) => (
                       <tr key={i}>
-                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11 }}><strong>{r.code}</strong></td>
+                        <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11 }}><b>{r.code}</b></td>
                         <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11 }}>{r.size}</td>
                         <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11, textAlign: 'right' }}>{fmt(r.boxes, 0)}</td>
                         <td style={{ border: '1px solid #94a3b8', padding: '4px 5px', fontSize: 11, textAlign: 'right' }}>{r.pcs || '-'}</td>
@@ -1198,8 +1197,8 @@ export default function WholeHouse3DModal({ onClose }) {
                 </table>
               </div>
               <div style={{ marginTop: 8 }}>
-                <div><strong>Wooden Pallets ({EXPORT_CFG.boxesPerPallet} boxes each):</strong> {fmt(docData.pallets, 0)}</div>
-                <div><strong>20ft Heavy-Duty Containers:</strong> {docData.containers} (max {EXPORT_CFG.containerTons} Tons each)</div>
+                <div><b>Wooden Pallets ({EXPORT_CFG.boxesPerPallet} boxes each):</b> {fmt(docData.pallets, 0)}</div>
+                <div><b>20ft Heavy-Duty Containers:</b> {docData.containers} (max {EXPORT_CFG.containerTons} Tons each)</div>
                 <div style={{ marginTop: 6 }}>Weight utilisation: {fmt(docData.weightPct, 0)}% of {EXPORT_CFG.containerTons} Tons</div>
                 <div style={{ height: 10, background: '#e2e8f0', borderRadius: 5, overflow: 'hidden' }}><div style={{ width: docData.weightPct + '%', height: '100%', background: '#16a34a' }} /></div>
                 <div style={{ marginTop: 6 }}>Volume utilisation (estimate): {fmt(docData.volPct, 0)}%</div>
@@ -1220,3 +1219,5 @@ export default function WholeHouse3DModal({ onClose }) {
     </div>
   );
 }
+
+                
