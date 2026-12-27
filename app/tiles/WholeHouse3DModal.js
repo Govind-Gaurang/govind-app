@@ -4,9 +4,15 @@ import * as THREE from 'three';
 import { supabase } from '../../lib/supabase';
 import { useCurrency, priceInCurrency, formatMoney } from '../../lib/currency';
 import CurrencySwitcher from './CurrencySwitcher';
+import TileCadModal from './TileCadModal';
 import { G, arr, tileMm, waLink } from './itemUtils';
 import { trackActivity, getBuyer, saveBuyer } from './track';
-import { useHousePlan, SURFACES, TREAD_FT, RISER_FT, lookDataUrl, isSlippery, needsAntiSlip, SAFETY_NOTE, ROOM_TEMPLATES, allowedSurfaces } from './housePlanStore';
+import {
+  useHousePlan, SURFACES, TREAD_FT, RISER_FT, lookDataUrl, isSlippery, needsAntiSlip, SAFETY_NOTE,
+  allowedSurfaces, effSurface, HOUSE_PRESETS, newRoomFor,
+} from './housePlanStore';
+
+const GOVIND_WA = typeof process !== 'undefined' && process.env && process.env.NEXT_PUBLIC_GOVIND_WHATSAPP ? process.env.NEXT_PUBLIC_GOVIND_WHATSAPP : '';
 
 const PRESETS = new Array(
   { key: 'top', label: 'Full House Top View' },
@@ -16,10 +22,10 @@ const PRESETS = new Array(
   { key: 'staircase', label: 'Staircase' },
   { key: 'faliyu', label: 'Faliyu' }
 );
-const SHORT = { floor: 'Floor', wall: 'Wall', exterior_wall: 'Exterior', steps: 'Steps' };
-const STANDARD_ROOM_IDS = new Array('hall', 'master', 'bed2', 'kitchen', 'bath1', 'stairs', 'faliyu');
+const SHORT = { floor: 'Floor', wall: 'Wall', feature_wall: 'Feature / TV Wall', backsplash: 'Backsplash', exterior_wall: 'Exterior', steps: 'Steps' };
 
 function clampDim(v, d) { const n = Number(v); return Math.max(3, Math.min(60, isFinite(n) && n > 0 ? n : d)); }
+function r2(n) { return Math.round(n * 100) / 100; }
 
 function layoutHouse(rooms) {
   const indoor = new Array(), stairs = new Array(), outdoor = new Array();
@@ -73,6 +79,73 @@ function StatusBadge({ status }) {
     </span>
   );
 }
+function HouseMapSetup({ initialRooms, hasEntries, onGenerate, onCancel }) {
+  const [draft, setDraft] = useState(() => arr(initialRooms).filter((r) => !r.virtual).map((r) => ({ ...r })));
+  const [customName, setCustomName] = useState('');
+  const [note, setNote] = useState('');
+
+  const usePreset = (p) => {
+    setDraft(arr(p.rooms).map((r) => ({ ...r })));
+    setNote(hasEntries ? 'Rooms that are not part of this map will lose their tile selection.' : '');
+  };
+  const add = (kind) => {
+    setDraft((d) => arr(d).concat(new Array(newRoomFor(kind, d, customName.trim()))));
+    if (kind === 'custom') setCustomName('');
+  };
+  const edit = (id, k, v) => setDraft((d) => arr(d).map((r) => (r.roomId === id ? { ...r, [k]: v } : r)));
+  const remove = (id) => setDraft((d) => arr(d).filter((r) => r.roomId !== id));
+
+  const sbtn = { padding: '11px 12px', minHeight: 44, fontSize: 13, fontWeight: 700, borderRadius: 10, border: '1px solid ' + G, background: '#111', color: G };
+  const num = { width: '100%', boxSizing: 'border-box', padding: 8, fontSize: 15, borderRadius: 8, border: '1px solid #444', background: '#111', color: '#fff' };
+  const lb = { fontSize: 10, color: '#999', display: 'block', marginBottom: 2 };
+
+  return (
+    <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 12 }}>
+      <div style={{ color: G, fontWeight: 700, fontSize: 16, marginBottom: 4 }}>Set up your house map</div>
+      <div style={{ fontSize: 12, color: '#aaa', marginBottom: 10 }}>Pick a quick preset or add rooms one by one. Edit each room size, then generate your 3D house. You only pay for the rooms where you choose tiles.</div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+        {arr(HOUSE_PRESETS).map((p) => <button key={p.key} style={sbtn} onClick={() => usePreset(p)}>{p.label}</button>)}
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+        <button style={sbtn} onClick={() => add('kitchen')}>+ Add Kitchen</button>
+        <button style={sbtn} onClick={() => add('bathroom')}>+ Add Bathroom</button>
+        <button style={sbtn} onClick={() => add('bedroom')}>+ Add Bedroom</button>
+        <button style={sbtn} onClick={() => add('custom')}>+ Add Custom Room</button>
+      </div>
+      <input value={customName} onChange={(e) => setCustomName(e.target.value)} placeholder="Custom room name (example: Puja Room)" style={{ ...num, marginBottom: 12 }} />
+      {note ? <div style={{ fontSize: 12, color: '#ffcf70', marginBottom: 8 }}>{note}</div> : null}
+
+      {arr(draft).length === 0 ? <div style={{ color: '#999', fontSize: 13, padding: 12, textAlign: 'center' }}>No rooms yet. Choose a preset above.</div> : null}
+      {arr(draft).map((r) => (
+        <div key={r.roomId} style={{ background: '#151515', border: '1px solid #2c2c2c', borderRadius: 10, padding: 10, marginBottom: 8 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
+            <input value={r.roomName} onChange={(e) => edit(r.roomId, 'roomName', e.target.value)} style={{ ...num, flex: 1, fontWeight: 700 }} />
+            <button onClick={() => remove(r.roomId)} style={{ padding: '8px 10px', minHeight: 38, background: 'none', color: '#ddd', border: '1px solid #666', borderRadius: 8, fontSize: 12 }}>Remove</button>
+          </div>
+          {r.roomCategory === 'staircase' ? (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div><span style={lb}>Number of steps</span><input style={num} inputMode="numeric" value={r.stepCount} onChange={(e) => edit(r.roomId, 'stepCount', e.target.value)} /></div>
+              <div><span style={lb}>Step width (ft)</span><input style={num} inputMode="decimal" value={r.stepWidthFt} onChange={(e) => edit(r.roomId, 'stepWidthFt', e.target.value)} /></div>
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: r.roomCategory === 'faliyu' ? '1fr 1fr' : '1fr 1fr 1fr', gap: 8 }}>
+              <div><span style={lb}>Length (ft)</span><input style={num} inputMode="decimal" value={r.lengthFt} onChange={(e) => edit(r.roomId, 'lengthFt', e.target.value)} /></div>
+              <div><span style={lb}>Width (ft)</span><input style={num} inputMode="decimal" value={r.widthFt} onChange={(e) => edit(r.roomId, 'widthFt', e.target.value)} /></div>
+              {r.roomCategory !== 'faliyu' ? <div><span style={lb}>Height (ft)</span><input style={num} inputMode="decimal" value={r.wallHeightFt} onChange={(e) => edit(r.roomId, 'wallHeightFt', e.target.value)} /></div> : null}
+            </div>
+          )}
+        </div>
+      ))}
+
+      <button disabled={arr(draft).length === 0} onClick={() => onGenerate(draft)} style={{ width: '100%', minHeight: 52, padding: 12, marginTop: 6, background: G, color: '#000', fontWeight: 700, fontSize: 16, border: 'none', borderRadius: 12, opacity: arr(draft).length === 0 ? 0.5 : 1 }}>
+        Generate My 3D House
+      </button>
+      {onCancel ? <button onClick={onCancel} style={{ width: '100%', minHeight: 44, padding: 10, marginTop: 8, background: 'none', color: '#ddd', border: '1px solid #555', borderRadius: 10, fontSize: 14 }}>Cancel</button> : null}
+    </div>
+  );
+}
 
 export default function WholeHouse3DModal({ onClose }) {
   const { code, setCode, rates, live } = useCurrency();
@@ -83,6 +156,8 @@ export default function WholeHouse3DModal({ onClose }) {
   const [targetKey, setTargetKey] = useState('');
   const [toast, setToast] = useState('');
   const [sampleOpen, setSampleOpen] = useState(true);
+  const [editMap, setEditMap] = useState(false);
+  const [cadId, setCadId] = useState('');
   const hostRef = useRef(null);
   const overlayRef = useRef(null);
   const imgCache = useRef({});
@@ -92,26 +167,23 @@ export default function WholeHouse3DModal({ onClose }) {
 
   const entries = hp.entries;
   const blocks = useMemo(() => layoutHouse(hp.rooms), new Array(hp.rooms));
+  const showSetup = hp.ready && (!hp.mapReady || editMap);
 
   const slots = useMemo(() => {
     const out = new Array();
-    const seen = {};
-    const push = (room, surface) => {
-      const k = room.roomId + '|' + surface;
-      if (seen[k]) return;
-      seen[k] = true;
-      const entry = arr(entries).find((x) => x.roomId === room.roomId && x.surface === surface) || null;
-      out.push({ key: k, roomId: room.roomId, roomName: room.roomName, roomCategory: room.roomCategory, surface, room, entry });
-    };
-    STANDARD_ROOM_IDS.forEach((id) => {
-      const t = arr(ROOM_TEMPLATES).find((x) => x.roomId === id);
-      if (!t) return;
-      const room = arr(hp.rooms).find((r) => r.roomId === id) || t;
-      arr(allowedSurfaces(room)).filter((s) => s !== 'exterior_wall').forEach((s) => push(room, s));
+    arr(hp.rooms).forEach((room) => {
+      if (room.virtual) return;
+      arr(allowedSurfaces(room)).filter((s) => s !== 'exterior_wall').forEach((s) => {
+        const entry = arr(entries).find((x) => x.roomId === room.roomId && effSurface(x) === s) || null;
+        out.push({ key: room.roomId + '|' + s, roomId: room.roomId, roomName: room.roomName, roomCategory: room.roomCategory, surface: s, room, entry });
+      });
     });
     arr(entries).forEach((e) => {
+      const s = effSurface(e);
+      const k = e.roomId + '|' + s;
+      if (out.some((o) => o.key === k)) return;
       const room = arr(hp.rooms).find((r) => r.roomId === e.roomId) || { roomId: e.roomId, roomName: e.roomName, roomCategory: e.roomCategory, lengthFt: e.lengthFt, widthFt: e.widthFt, wallHeightFt: e.wallHeightFt, stepCount: e.stepCount, stepWidthFt: e.stepWidthFt };
-      push(room, e.surface);
+      out.push({ key: k, roomId: e.roomId, roomName: e.roomName, roomCategory: e.roomCategory, surface: s, room, entry: e });
     });
     return out;
   }, new Array(entries, hp.rooms));
@@ -262,9 +334,10 @@ export default function WholeHouse3DModal({ onClose }) {
       group.add(m);
       return m;
     };
-    const pick = (roomId, surface) => arr(entries).find((e) => e.roomId === roomId && e.surface === surface) || null;
-    const extFor = (roomId) => pick(roomId, 'exterior_wall') || arr(entries).find((e) => e.surface === 'exterior_wall') || null;
+    const pick = (roomId, surface) => arr(entries).find((e) => e.roomId === roomId && effSurface(e) === surface) || null;
+    const extFor = (roomId) => pick(roomId, 'exterior_wall') || arr(entries).find((e) => effSurface(e) === 'exterior_wall') || null;
     const tag = (e) => (e && e.status === 'confirmed' ? ' [CONFIRMED]' : ' [PENDING]');
+    const nm = (e) => (e.item.design_code || e.item.name);
     const addLabel = (lines, x, y, z) => {
       const div = document.createElement('div');
       div.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;background:rgba(0,0,0,0.72);color:#fff;border:1px solid ' + G + ';border-radius:6px;padding:3px 6px;font:11px/1.3 sans-serif;white-space:nowrap;text-align:center;';
@@ -285,15 +358,17 @@ export default function WholeHouse3DModal({ onClose }) {
       const r = b.room;
       const fl = pick(r.roomId, 'floor');
       const lines = new Array(r.roomName);
+      const hasAny = arr(entries).some((e) => e.roomId === r.roomId);
       if (b.kind === 'room') {
         const wl = pick(r.roomId, 'wall');
+        const fw = pick(r.roomId, 'feature_wall');
+        const bs = pick(r.roomId, 'backsplash');
         const ex = r.roomCategory === 'bathroom' ? extFor(r.roomId) : null;
         const t = 0.35, h = b.h;
         add(new THREE.PlaneGeometry(b.w, b.d), fl ? tiled(fl, b.w, b.d) : floorN, b.x + b.w / 2, 0.02, b.z + b.d / 2, -Math.PI / 2);
         const kitchen = r.roomCategory === 'kitchen';
-        const feature = wl && wl.wallScope === 'feature';
-        const intBack = wl && !(kitchen && feature) ? tiled(wl, b.w, h) : wallN;
-        const sideWall = () => (wl && !feature ? tiled(wl, b.d, h) : wallN);
+        const intBack = fw ? tiled(fw, b.w, h) : (wl ? tiled(wl, b.w, h) : wallN);
+        const sideWall = () => (wl ? tiled(wl, b.d, h) : wallN);
         const extBack = ex ? tiled(ex, b.w, h) : wallN;
         add(new THREE.BoxGeometry(b.w, h, t), new Array(wallN, wallN, topM, topM, intBack, extBack), b.x + b.w / 2, h / 2, b.z + t / 2);
         add(new THREE.BoxGeometry(t, h, b.d), new Array(sideWall(), ex ? tiled(ex, b.d, h) : wallN, topM, topM, wallN, wallN), b.x + t / 2, h / 2, b.z + b.d / 2);
@@ -301,7 +376,7 @@ export default function WholeHouse3DModal({ onClose }) {
 
         if (kitchen) {
           add(new THREE.BoxGeometry(b.w - 1, 2.9, 2), counterM, b.x + b.w / 2, 1.45, b.z + t + 1.05);
-          if (wl && feature) add(new THREE.PlaneGeometry(b.w - 1, 3), tiled(wl, b.w - 1, 3), b.x + b.w / 2, 4.6, b.z + t + 0.03);
+          if (bs) add(new THREE.PlaneGeometry(b.w - 1, 3), tiled(bs, b.w - 1, 3), b.x + b.w / 2, 4.6, b.z + t + 0.03);
         } else if (r.roomCategory === 'bathroom') {
           add(new THREE.BoxGeometry(1.4, 1.5, 2.1), ceramicM, b.x + 1.4, 0.75, b.z + t + 1.1);
           add(new THREE.BoxGeometry(1.4, 1.3, 0.6), ceramicM, b.x + 1.4, 2.0, b.z + t + 0.35);
@@ -317,9 +392,12 @@ export default function WholeHouse3DModal({ onClose }) {
           add(new THREE.BoxGeometry(Math.min(5, b.w - 2), 2.5, 0.2), tvM, b.x + b.w / 2, 4.5, b.z + t + 0.15);
         }
 
-        if (fl) lines.push('Floor: ' + (fl.item.design_code || fl.item.name) + tag(fl));
-        if (wl) lines.push((kitchen && feature ? 'Backsplash: ' : 'Wall: ') + (wl.item.design_code || wl.item.name) + tag(wl));
-        if (ex) lines.push('Exterior: ' + (ex.item.design_code || ex.item.name) + tag(ex));
+        if (fl) lines.push('Floor: ' + nm(fl) + tag(fl));
+        if (wl) lines.push('Wall: ' + nm(wl) + tag(wl));
+        if (fw) lines.push('Feature Wall: ' + nm(fw) + tag(fw));
+        if (bs) lines.push('Backsplash: ' + nm(bs) + tag(bs));
+        if (ex) lines.push('Exterior: ' + nm(ex) + tag(ex));
+        if (!hasAny) lines.push('No tile selected yet');
         addLabel(lines, b.x + b.w / 2, h + 1.2, b.z + b.d / 2);
       } else if (b.kind === 'stairs') {
         const n = Math.max(2, Math.min(40, Number(r.stepCount) || 18));
@@ -332,11 +410,11 @@ export default function WholeHouse3DModal({ onClose }) {
           add(new THREE.BoxGeometry(b.w, hgt, TREAD_FT), new Array(wallN, wallN, tread, wallN, riser, wallN), b.x + b.w / 2, hgt / 2, zc);
         }
         lines[0] = r.roomName + ' (' + n + ' steps)';
-        if (st2) lines.push('Steps: ' + (st2.item.design_code || st2.item.name) + tag(st2));
+        if (st2) lines.push('Steps: ' + nm(st2) + tag(st2)); else lines.push('No tile selected yet');
         addLabel(lines, b.x + b.w / 2, n * RISER_FT + 2, b.z + b.d / 2);
       } else {
         add(new THREE.PlaneGeometry(b.w, b.d), fl ? tiled(fl, b.w, b.d) : floorN, b.x + b.w / 2, 0.03, b.z + b.d / 2, -Math.PI / 2);
-        if (fl) lines.push('Tile: ' + (fl.item.design_code || fl.item.name) + tag(fl));
+        if (fl) lines.push('Tile: ' + nm(fl) + tag(fl)); else lines.push('No tile selected yet');
         addLabel(lines, b.x + b.w / 2, 2, b.z + b.d / 2);
       }
     });
@@ -366,7 +444,7 @@ export default function WholeHouse3DModal({ onClose }) {
   const samples = arr(hp.shortlist);
   const pendingCount = arr(entries).filter((e) => e.status !== 'confirmed').length;
   const targetWarn = !!(targetSlot && target && isSlippery(target.item) && needsAntiSlip(targetSlot.roomCategory, targetSlot.surface));
-  const slotLabel = (s) => s.roomName + ' - ' + SHORT[s.surface];
+  const slotLabel = (s) => s.roomName + ' - ' + (SHORT[s.surface] || s.surface);
 
   function applySample(sm) {
     if (!targetSlot) return;
@@ -394,8 +472,8 @@ export default function WholeHouse3DModal({ onClose }) {
     hp.lockEntry(t.entryId);
     trackActivity({ id: t.item.factory_id, name: t.item.factory_name }, { design_code: t.item.design_code, name: t.item.name, size_code: t.item.size, finish: t.item.finish }, 'lock_tile', { boxes: t.boxes, roomType: t.roomCategory, area: t.areaSqft });
     const nxt = arr(entries).find((e) => e.entryId !== t.entryId && e.status !== 'confirmed');
-    if (nxt) { setTargetKey(nxt.roomId + '|' + nxt.surface); setToast('Locked ' + t.roomName + ' - ' + SHORT[t.surface] + '. Next: ' + nxt.roomName + ' - ' + SHORT[nxt.surface] + '.'); }
-    else { setToast('Locked ' + t.roomName + ' - ' + SHORT[t.surface] + '. Every added surface is confirmed. Pick another room surface or place your order.'); }
+    if (nxt) { setTargetKey(nxt.roomId + '|' + effSurface(nxt)); setToast('Locked ' + t.roomName + ' - ' + (SHORT[effSurface(t)] || '') + '. Next: ' + nxt.roomName + ' - ' + (SHORT[effSurface(nxt)] || '') + '.'); }
+    else { setToast('Locked ' + t.roomName + ' - ' + (SHORT[effSurface(t)] || '') + '. Every added surface is confirmed. Pick another room surface or place your order.'); }
   }
 
   function goPreset(key) {
@@ -405,15 +483,12 @@ export default function WholeHouse3DModal({ onClose }) {
     st.goal = { ...g }; st.anim = true;
   }
 
-  const grouped = useMemo(() => {
-    const map = {};
-    const order = new Array();
-    arr(entries).forEach((e) => {
-      if (!map[e.roomId]) { map[e.roomId] = { roomId: e.roomId, name: e.roomName, category: e.roomCategory, steps: e.stepCount, list: new Array() }; order.push(e.roomId); }
-      map[e.roomId].list.push(e);
-    });
-    return order.map((id) => map[id]);
-  }, new Array(entries));
+  function generateHouse(rooms) {
+    hp.setHouseMap(rooms);
+    setEditMap(false);
+    setTargetKey('');
+    S.current.first = true;
+  }
 
   const calc = useMemo(() => {
     let sub = 0, unpriced = 0, fill = 0, totalKg = 0;
@@ -436,186 +511,153 @@ export default function WholeHouse3DModal({ onClose }) {
       if (!m[k]) { m[k] = { id: e.item.factory_id, name: e.item.factory_name, whatsapp: e.item.factory_whatsapp, list: new Array() }; o.push(k); }
       m[k].list.push(e);
     });
-    return o.map((k) => m[k]);
-  }, new Array(entries));
+    return o.map((k) => {
+      const f = m[k];
+      let sub = 0;
+      f.list.forEach((e) => { const p = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, code, rates); if (p > 0) sub += p * e.boxes; });
+      const kg = f.list.reduce((s, e) => s + e.boxes * (Number(e.item.kg_per_box) || 27), 0);
+      return {
+        ...f,
+        sqft: r2(f.list.reduce((s, e) => s + e.areaSqft, 0)),
+        boxes: f.list.reduce((s, e) => s + e.boxes, 0),
+        pieces: f.list.reduce((s, e) => s + (e.pieces || 0), 0),
+        tons: r2(kg / 1000),
+        sub,
+      };
+    });
+  }, new Array(entries, code, rates));
 
   function lineText(e) {
     const per = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, code, rates);
-    return '- [' + (e.status === 'confirmed' ? 'CONFIRMED' : 'PENDING') + '] ' + e.roomName + (e.roomCategory === 'staircase' ? ' (' + e.stepCount + ' steps)' : '') + ' / ' + SURFACES[e.surface] + ': ' + (e.item.design_code || e.item.name) + ', ' + e.item.size + ' mm, ' + (e.item.finish || '-') + ', ' + e.areaSqft + ' sq.ft, ' + e.boxes + ' boxes' + (e.bookmatch ? ', bookmatch' : '') + (per > 0 ? ', ' + formatMoney(per * e.boxes, code) : ', price on request');
+    return '- [' + (e.status === 'confirmed' ? 'CONFIRMED' : 'PENDING') + '] ' + e.roomName + (e.roomCategory === 'staircase' ? ' (' + e.stepCount + ' steps)' : '') + ' / ' + (SURFACES[effSurface(e)] || '') + ': ' + (e.item.design_code || e.item.name) + ', ' + e.item.size + ' mm, ' + (e.item.finish || '-') + ', ' + e.areaSqft + ' sq.ft, ' + e.boxes + ' boxes' + (e.pieces ? ' (' + e.pieces + ' pcs)' : '') + (e.bookmatch ? ', bookmatch' : '') + (per > 0 ? ', ' + formatMoney(per * e.boxes, code) : ', price on request');
   }
 
-  function orderFor(f) {
+  function buyerPhone() {
     const ph = buyer.phone.replace(/\D/g, '');
-    if (!buyer.name.trim() || ph.length < 8 || !buyer.city.trim()) { setMsg('Enter buyer name, valid phone and city to place the order.'); return; }
+    if (!buyer.name.trim() || ph.length < 8 || !buyer.city.trim()) { setMsg('Enter buyer name, valid phone and city to place the order.'); return ''; }
     setMsg('');
     saveBuyer({ name: buyer.name.trim(), phone: ph, city: buyer.city.trim() });
-    const list = arr(f.list);
-    const sq = list.reduce((s, e) => s + e.areaSqft, 0);
-    const bx = list.reduce((s, e) => s + e.boxes, 0);
-    let sub = 0, any = false;
-    list.forEach((e) => { const p = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, code, rates); if (p > 0) { sub += p * e.boxes; any = true; } });
-    const gst = code === 'INR' ? sub * 0.18 : 0;
-    const text = new Array(
-      'Complete House Order - Morbi Tiles by Govind',
+    return ph;
+  }
+
+  function factoryText(f) {
+    const gst = code === 'INR' ? f.sub * 0.18 : 0;
+    return new Array(
       'Factory: ' + f.name,
-      'Buyer: ' + buyer.name.trim() + ', ' + buyer.city.trim() + ', ' + ph,
-      '',
-      list.map(lineText).join('\n'),
-      '',
-      'Total area: ' + Math.round(sq * 10) / 10 + ' sq.ft',
-      'Total boxes: ' + bx + ' (~' + calc.tons + ' Tons - ' + calc.vehicle + ')',
-      any ? 'Estimated subtotal: ' + formatMoney(sub, code) + (code === 'INR' ? ' + GST 18% ' + formatMoney(gst, code) + ' = ' + formatMoney(sub + gst, code) : '') : 'Please share live factory rates.'
+      arr(f.list).map(lineText).join('\n'),
+      'Area: ' + f.sqft + ' sq.ft | Boxes: ' + f.boxes + (f.pieces ? ' (' + f.pieces + ' pcs)' : '') + ' | Weight: ' + f.tons + ' tons',
+      f.sub > 0 ? 'Estimated subtotal: ' + formatMoney(f.sub, code) + (code === 'INR' ? ' + GST 18% ' + formatMoney(gst, code) + ' = ' + formatMoney(f.sub + gst, code) : '') : 'Please share live factory rates.'
     ).join('\n');
-    try { window.open(waLink(f.whatsapp, text), '_blank'); } catch (er) {}
-    const rows = list.map((e) => {
+  }
+
+  function rowsFor(list, ph) {
+    return arr(list).map((e) => {
       const p = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, 'INR', rates);
       return {
         factory_id: e.item.factory_id !== undefined && e.item.factory_id !== null ? String(e.item.factory_id) : null,
         factory_name: e.item.factory_name || null,
         buyer_name: buyer.name.trim(), buyer_phone: ph, buyer_city: buyer.city.trim(),
-        design_code: (e.item.design_code || e.item.name) + ' | ' + e.roomName + ' ' + SHORT[e.surface],
+        design_code: (e.item.design_code || e.item.name) + ' | ' + e.roomName + ' ' + (SHORT[effSurface(e)] || ''),
         size_key: e.item.size || null, finish: e.item.finish || null, boxes: e.boxes,
         estimated_total: e.item.price_inr > 0 ? Math.round(e.item.price_inr * e.boxes) : (p > 0 ? Math.round(p * e.boxes) : null),
         status: 'new',
       };
     });
-    try { Promise.resolve(supabase.from('tile_enquiries').insert(rows)).then(function () {}, function () {}); } catch (er) {}
-    list.forEach((e) => {
+  }
+
+  function saveAndTrack(list, ph) {
+    try { Promise.resolve(supabase.from('tile_enquiries').insert(rowsFor(list, ph))).then(function () {}, function () {}); } catch (er) {}
+    arr(list).forEach((e) => {
       trackActivity({ id: e.item.factory_id, name: e.item.factory_name }, { design_code: e.item.design_code, name: e.item.name, size_code: e.item.size, finish: e.item.finish }, 'enquiry', { boxes: e.boxes, roomType: e.roomCategory, area: e.areaSqft });
     });
+  }
+
+  function orderFor(f) {
+    const ph = buyerPhone();
+    if (!ph) return;
+    const text = new Array('Complete House Order - Morbi Tiles by Govind', 'Buyer: ' + buyer.name.trim() + ', ' + buyer.city.trim() + ', ' + ph, '', factoryText(f)).join('\n');
+    try { window.open(waLink(f.whatsapp, text), '_blank'); } catch (er) {}
+    saveAndTrack(f.list, ph);
     setMsg('Order enquiry saved and WhatsApp opened for ' + f.name + '.');
   }
-  const chip = (on) => ({ flex: '0 0 auto', padding: '9px 12px', minHeight: 40, fontSize: 12, borderRadius: 18, border: '1px solid ' + G, background: on ? G : '#111', color: on ? '#000' : G, whiteSpace: 'nowrap' });
-  const inp = { width: '100%', boxSizing: 'border-box', padding: 11, fontSize: 16, borderRadius: 8, border: '1px solid #444', background: '#111', color: '#fff', marginBottom: 8 };
-  const small = { width: 36, height: 36, borderRadius: 8, border: '1px solid ' + G, background: '#111', color: G, fontSize: 18 };
 
-  return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 90, background: '#0d0d0d', color: '#fff', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ position: 'relative', zIndex: 30, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderBottom: '1px solid #2a2a2a', flexWrap: 'wrap' }}>
-        <button onClick={onClose} style={{ padding: '10px 12px', minHeight: 40, background: 'none', color: '#fff', border: '1px solid #555', borderRadius: 8, fontSize: 14 }}>Back</button>
-        <strong style={{ color: G, flex: 1, fontSize: 15 }}>My 3D House and Multi-Room Order</strong>
-        <CurrencySwitcher code={code} setCode={setCode} live={live} />
-      </div>
-      <div style={{ position: 'relative', zIndex: 30, display: 'flex', gap: 6, padding: '8px 10px' }}>
-        <button style={{ ...chip(tab === 1), flex: 1 }} onClick={() => setTab(1)}>3D House Walkthrough</button>
-        <button style={{ ...chip(tab === 2), flex: 1 }} onClick={() => setTab(2)}>Room-by-Room Estimate and Bulk Order</button>
-      </div>
-
-      <div style={{ display: tab === 1 ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-        <div style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 0, overflow: 'hidden' }}>
-          <div ref={hostRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1 }} />
-          <div ref={overlayRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 2 }} />
-          {arr(entries).length === 0 ? (
-            <div style={{ position: 'absolute', left: 0, right: 0, top: '38%', textAlign: 'center', color: '#ccc', padding: 20, fontSize: 14, pointerEvents: 'none', zIndex: 3 }}>
-              Your house is empty. Choose a room surface below and tap a shortlisted sample to see it here.
-            </div>
-          ) : null}
-        </div>
-        <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#121212', borderTop: '1px solid ' + G, padding: '6px 10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button onClick={() => setSampleOpen(!sampleOpen)} style={{ flex: '0 0 auto', padding: '8px 10px', minHeight: 40, fontSize: 12, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 8 }}>
-              Samples ({samples.length}) {sampleOpen ? 'Hide' : 'Show'}
-            </button>
-            {targetSlot ? (
-              <select value={targetSlot.key} onChange={(e) => { setTargetKey(e.target.value); setToast(''); }} style={{ flex: 1, minWidth: 0, padding: 9, fontSize: 13, borderRadius: 8, border: '1px solid #444', background: '#111', color: '#fff' }}>
-                {arr(slots).map((s) => <option key={s.key} value={s.key}>{slotLabel(s)} ({s.entry ? (s.entry.status === 'confirmed' ? 'CONFIRMED' : 'PENDING') : 'NOT ADDED'})</option>)}
-              </select>
-            ) : null}
-            <span style={{ fontSize: 11, color: '#bbb', whiteSpace: 'nowrap' }}>{pendingCount} pending</span>
-          </div>
-          {sampleOpen && targetSlot ? (
-            <div>
-              <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 0', WebkitOverflowScrolling: 'touch' }}>
-                {samples.length === 0 ? <div style={{ fontSize: 12, color: '#999' }}>Shortlist samples in the showroom with + Shortlist Sample, then tap them here to try on this surface.</div> : null}
-                {arr(samples).map((sm, i) => {
-                  const on = !!(target && String(target.item.id) === String(sm.id) && target.item.design_code === sm.design_code);
-                  return (
-                    <button key={String(sm.id) + sm.design_code + i} onClick={() => applySample(sm)} style={{ flex: '0 0 auto', width: 58, padding: 0, background: 'none', border: 'none', color: '#ddd', textAlign: 'center' }}>
-                      <div style={{ width: 54, height: 54, borderRadius: 8, border: on ? '3px solid ' + G : '1px solid #444', boxSizing: 'border-box', backgroundColor: '#222', backgroundImage: sm.texture_url ? 'url(' + sm.texture_url + ')' : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }} />
-                      <div style={{ fontSize: 9, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(i + 1) + '. ' + (sm.design_code || sm.name)}</div>
-                    </button>
-                  );
-                })}
-              </div>
-              {targetWarn ? <div style={{ padding: 8, marginBottom: 6, background: '#3a2a08', border: '1px solid #e0a030', borderRadius: 8, color: '#ffd98a', fontSize: 12 }}>{SAFETY_NOTE}</div> : null}
-              {toast ? <div style={{ fontSize: 12, color: '#9fe0ae', marginBottom: 6 }}>{toast}</div> : null}
-              {!target ? (
-                <div style={{ textAlign: 'center', fontSize: 12, color: '#bbb', padding: '6px 0' }}>Nothing added for {slotLabel(targetSlot)} yet. Tap a sample above to place it here.</div>
-              ) : target.status === 'confirmed' ? (
-                <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#6fdc8c', padding: '8px 0' }}>Locked / Confirmed. Tap a sample above to try another tile.</div>
-              ) : (
-                <button onClick={() => lockTarget(null)} style={{ width: '100%', minHeight: 48, padding: 10, fontSize: 14, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 10, marginBottom: 4 }}>
-                  Lock / Confirm This Tile for {slotLabel(targetSlot)}
+  function masterOrder() {
+    const ph = buyerPhone();
+    if (!ph) return;
+    const text = new Array(
+      'MASTER MULTI-FACTORY ORDER - Morbi Tiles by Govind',
+      'Buyer: ' + buyer.name.trim() + ', ' + buyer.city.trim() + ', ' + ph,
+      'Total: ' + hp.totals.sqft + ' sq.ft | ' + hp.totals.boxes + ' boxes' + (hp.totals.pieces ? ' (' + hp.totals.pieces + ' pcs)' : '') + ' | ' + calc.tons + ' tons | ' + calc.vehicle,
+      '',
+      arr(factories).map(factoryText).join('\n\n')
+    ).join('\n');
+    try { window.open(waLink(GOVIND_WA, text), '_blank'); } catch (er) {}
+    saveAndTrack(entries, ph);
+    setMsg('Master order saved for ' + factories.length + ' factories and sent to the Govind expert on WhatsApp.');
+  }
+                <button onClick={() => setCadId(target ? target.entryId : (arr(entries)[0] ? arr(entries)[0].entryId : 'none'))} style={{ width: '100%', minHeight: 44, padding: 10, fontSize: 13, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 10, marginBottom: 4 }}>
+                  2D Mason Cutting Plan (Tile-CAD)
                 </button>
-              )}
+              </div>
+            ) : null}
+          </div>
+          <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '8px 10px calc(10px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid #2a2a2a', background: '#101010' }}>
+            {arr(PRESETS).map((p) => <button key={p.key} style={chip(false)} onClick={() => goPreset(p.key)}>{p.label}</button>)}
+          </div>
+        </div>
+
+        <div style={{ display: tab === 2 ? 'block' : 'none', flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 12px 24px' }}>
+          {arr(entries).length === 0 ? <div style={{ color: '#aaa', fontSize: 14, padding: 16 }}>No tiles chosen yet. Rooms without a tile are not counted in boxes, weight or price.</div> : null}
+
+          {arr(entries).length ? (
+            <div>
+              <div style={{ background: '#151515', border: '1px solid ' + G, borderRadius: 10, padding: 12, fontSize: 14, marginBottom: 12 }}>
+                <div style={{ fontSize: 11, color: '#999', marginBottom: 6 }}>Counted: {hp.totals.rooms} of {hp.totals.mapRooms} map rooms have tiles. Empty rooms are not included.</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Grand total area</span><strong>{hp.totals.sqft} sq.ft</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Grand total boxes</span><strong>{hp.totals.boxes}{hp.totals.pieces ? ' (' + hp.totals.pieces + ' pcs)' : ''}</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Total Weight &amp; Vehicle</span><strong style={{ color: G }}>{calc.tons} Tons ({calc.vehicle})</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Subtotal</span><span>{calc.sub > 0 ? formatMoney(calc.sub, code) : 'On Request'}</span></div>
+                {code === 'INR' && calc.sub > 0 ? <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>GST 18%</span><span>{formatMoney(calc.gst, code)}</span></div> : null}
+                {calc.sub > 0 ? <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: G, borderTop: '1px solid #333', marginTop: 4, paddingTop: 4 }}><span>Total</span><span>{formatMoney(calc.total, code)}</span></div> : null}
+                {calc.unpriced > 0 ? <div style={{ fontSize: 12, color: '#ffcf70', marginTop: 4 }}>{calc.unpriced} item(s) are price on request. The factory will quote them.</div> : null}
+                {pendingCount > 0 ? <div style={{ fontSize: 12, color: '#ffcf70', marginTop: 6 }}>{pendingCount} surface(s) are still PENDING. You can order now or lock them first.</div> : <div style={{ fontSize: 12, color: '#6fdc8c', marginTop: 6 }}>All surfaces CONFIRMED.</div>}
+                <div style={{ marginTop: 10, fontSize: 12, color: '#bbb' }}>Container load (approx): {calc.fill.toFixed(2)} x 20ft container</div>
+                <div style={{ height: 10, background: '#2a2a2a', borderRadius: 5, overflow: 'hidden', marginTop: 4 }}>
+                  <div style={{ width: Math.min(100, calc.fill * 100) + '%', height: '100%', background: calc.fill >= 1 ? '#25D366' : G }} />
+                </div>
+                <a href="/ride" style={{ display: 'block', textAlign: 'center', marginTop: 10, padding: 10, background: '#1e293b', color: G, border: '1px solid ' + G, borderRadius: 8, textDecoration: 'none', fontWeight: 700, fontSize: 13 }}>
+                  Book Govind Transport / {calc.vehicle} ({calc.tons} Tons)
+                </a>
+              </div>
+              <div style={{ fontSize: 12, color: '#aaa', marginBottom: 4 }}>Buyer details</div>
+              <input style={inp} placeholder="Buyer name" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} />
+              <input style={inp} placeholder="Phone (with country code if export)" inputMode="tel" value={buyer.phone} onChange={(e) => setBuyer({ ...buyer, phone: e.target.value })} />
+              <input style={inp} placeholder="City / Country" value={buyer.city} onChange={(e) => setBuyer({ ...buyer, city: e.target.value })} />
+              {msg ? <div style={{ fontSize: 13, color: msg.indexOf('saved') >= 0 ? '#9fe0ae' : '#ff8a80', marginBottom: 8 }}>{msg}</div> : null}
+
+              <div style={{ color: G, fontWeight: 700, margin: '8px 0 6px' }}>Orders by Factory ({factories.length})</div>
+              {arr(factories).map((f) => (
+                <div key={String(f.id) + f.name} style={card}>
+                  <div style={{ fontWeight: 700, fontSize: 15 }}>{f.name || 'Factory'}</div>
+                  <div style={{ fontSize: 12, color: '#aaa', margin: '2px 0 4px' }}>{f.list.length} surface(s) | {f.sqft} sq.ft | {f.boxes} boxes{f.pieces ? ' (' + f.pieces + ' pcs)' : ''} | {f.tons} tons | {f.sub > 0 ? formatMoney(f.sub, code) : 'On Request'}</div>
+                  {arr(f.list).map(renderEntry)}
+                  <button onClick={() => orderFor(f)} style={{ width: '100%', minHeight: 48, padding: 12, marginTop: 10, background: '#25D366', color: '#000', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 10 }}>
+                    Order from {f.name || 'Factory'} on WhatsApp + Save Enquiry
+                  </button>
+                </div>
+              ))}
+              {factories.length > 1 ? (
+                <button onClick={masterOrder} style={{ width: '100%', minHeight: 50, padding: 12, marginBottom: 10, background: G, color: '#000', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 10 }}>
+                  Send Master Multi-Factory Order
+                </button>
+              ) : null}
+              <button onClick={() => hp.clearPlan()} style={{ width: '100%', padding: 10, background: 'none', color: '#ddd', border: '1px solid #555', borderRadius: 8, fontSize: 13 }}>Clear my house plan</button>
             </div>
           ) : null}
         </div>
-        <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '8px 10px calc(10px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid #2a2a2a', background: '#101010' }}>
-          {arr(PRESETS).map((p) => <button key={p.key} style={chip(false)} onClick={() => goPreset(p.key)}>{p.label}</button>)}
-        </div>
       </div>
-      <div style={{ display: tab === 2 ? 'block' : 'none', flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 12px 24px' }}>
-        {grouped.length === 0 ? <div style={{ color: '#aaa', fontSize: 14, padding: 16 }}>No tiles added yet.</div> : null}
-        {arr(grouped).map((g) => (
-          <div key={g.roomId} style={{ marginBottom: 12, background: '#151515', border: '1px solid #2c2c2c', borderRadius: 10, padding: 10 }}>
-            <div style={{ color: G, fontWeight: 700, marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><span>{g.name}{g.category === 'staircase' ? ' (' + g.steps + ' steps)' : ''}</span><StatusBadge status={arr(g.list).every((x) => x.status === 'confirmed') ? 'confirmed' : 'pending'} /></div>
-            {arr(g.list).map((e) => {
-              const per = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, code, rates);
-              return (
-                <div key={e.entryId} style={{ padding: '8px 0', borderTop: '1px solid #262626', fontSize: 13 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <span>{SURFACES[e.surface]}: <strong>{e.item.design_code || e.item.name}</strong> - {e.item.size} mm {e.bookmatch ? '- bookmatch' : ''} <StatusBadge status={e.status} /></span>
-                    <button onClick={() => hp.removeEntry(e.entryId)} style={{ background: 'none', border: '1px solid #666', color: '#ddd', borderRadius: 6, padding: '4px 8px', fontSize: 12 }}>Remove</button>
-                  </div>
-                  <div style={{ color: '#999', fontSize: 12 }}>{e.item.factory_name} - {e.areaSqft} sq.ft</div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
-                    <button style={small} onClick={() => hp.updateEntry(e.entryId, { boxesManual: Math.max(1, e.boxes - 1) })}>-</button>
-                    <strong style={{ minWidth: 60, textAlign: 'center' }}>{e.boxes} boxes</strong>
-                    <button style={small} onClick={() => hp.updateEntry(e.entryId, { boxesManual: e.boxes + 1 })}>+</button>
-                    {e.status !== 'confirmed' ? <button onClick={() => lockTarget(e)} style={{ padding: '8px 10px', minHeight: 36, fontSize: 12, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 8 }}>Lock</button> : null}
-                    <span style={{ marginLeft: 'auto' }}>{per > 0 ? formatMoney(per * e.boxes, code) : 'On Request'}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ))}
 
-        {grouped.length ? (
-          <div>
-            <div style={{ background: '#151515', border: '1px solid ' + G, borderRadius: 10, padding: 12, fontSize: 14, marginBottom: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Grand total area</span><strong>{hp.totals.sqft} sq.ft</strong></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Grand total boxes</span><strong>{hp.totals.boxes}</strong></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Total Weight &amp; Vehicle</span><strong style={{ color: G }}>{calc.tons} Tons ({calc.vehicle})</strong></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Subtotal</span><span>{calc.sub > 0 ? formatMoney(calc.sub, code) : 'On Request'}</span></div>
-              {code === 'INR' && calc.sub > 0 ? <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>GST 18%</span><span>{formatMoney(calc.gst, code)}</span></div> : null}
-              {calc.sub > 0 ? <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: G, borderTop: '1px solid #333', marginTop: 4, paddingTop: 4 }}><span>Total</span><span>{formatMoney(calc.total, code)}</span></div> : null}
-              {calc.unpriced > 0 ? <div style={{ fontSize: 12, color: '#ffcf70', marginTop: 4 }}>{calc.unpriced} item(s) are price on request. The factory will quote them.</div> : null}
-              {pendingCount > 0 ? <div style={{ fontSize: 12, color: '#ffcf70', marginTop: 6 }}>{pendingCount} surface(s) are still PENDING. You can order now or lock them first.</div> : <div style={{ fontSize: 12, color: '#6fdc8c', marginTop: 6 }}>All surfaces CONFIRMED.</div>}
-              <div style={{ marginTop: 10, fontSize: 12, color: '#bbb' }}>Container load (approx): {calc.fill.toFixed(2)} x 20ft container</div>
-              <div style={{ height: 10, background: '#2a2a2a', borderRadius: 5, overflow: 'hidden', marginTop: 4 }}>
-                <div style={{ width: Math.min(100, calc.fill * 100) + '%', height: '100%', background: calc.fill >= 1 ? '#25D366' : G }} />
-              </div>
-              <a href="/ride" style={{ display: 'block', textAlign: 'center', marginTop: 10, padding: 10, background: '#1e293b', color: G, border: '1px solid ' + G, borderRadius: 8, textDecoration: 'none', fontWeight: 700, fontSize: 13 }}>
-                Book Govind Transport / {calc.vehicle} ({calc.tons} Tons)
-              </a>
-            </div>
-
-            <div style={{ fontSize: 12, color: '#aaa', marginBottom: 4 }}>Buyer details</div>
-            <input style={inp} placeholder="Buyer name" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} />
-            <input style={inp} placeholder="Phone (with country code if export)" inputMode="tel" value={buyer.phone} onChange={(e) => setBuyer({ ...buyer, phone: e.target.value })} />
-            <input style={inp} placeholder="City / Country" value={buyer.city} onChange={(e) => setBuyer({ ...buyer, city: e.target.value })} />
-            {msg ? <div style={{ fontSize: 13, color: msg.indexOf('saved') >= 0 ? '#9fe0ae' : '#ff8a80', marginBottom: 8 }}>{msg}</div> : null}
-            {arr(factories).map((f) => (
-              <button key={String(f.id) + f.name} onClick={() => orderFor(f)} style={{ width: '100%', minHeight: 48, padding: 12, marginBottom: 8, background: '#25D366', color: '#000', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 10 }}>
-                Order Complete House on WhatsApp + Save Enquiry{factories.length > 1 ? ' (' + f.name + ')' : ''}
-              </button>
-            ))}
-            <button onClick={() => hp.clearPlan()} style={{ width: '100%', padding: 10, background: 'none', color: '#ddd', border: '1px solid #555', borderRadius: 8, fontSize: 13 }}>Clear my house plan</button>
-          </div>
-        ) : null}
-      </div>
+      {cadId ? <TileCadModal entries={entries} rooms={hp.rooms} initialEntryId={cadId} onClose={() => setCadId('')} /> : null}
     </div>
   );
 }
