@@ -8,8 +8,8 @@ import TileCadModal from './TileCadModal';
 import { G, arr, tileMm, waLink } from './itemUtils';
 import { trackActivity, getBuyer, saveBuyer } from './track';
 import {
-  useHousePlan, SURFACES, TREAD_FT, RISER_FT, lookDataUrl, isSlippery, needsAntiSlip, SAFETY_NOTE,
-  allowedSurfaces, effSurface, HOUSE_PRESETS, newRoomFor,
+  useHousePlan, TREAD_FT, RISER_FT, lookDataUrl, isSlippery, needsAntiSlip, SAFETY_NOTE,
+  allowedSurfaces, effSurface, HOUSE_PRESETS, newRoomFor, surfaceLabel, pillLabel,
 } from './housePlanStore';
 
 const GOVIND_WA = typeof process !== 'undefined' && process.env && process.env.NEXT_PUBLIC_GOVIND_WHATSAPP ? process.env.NEXT_PUBLIC_GOVIND_WHATSAPP : '';
@@ -20,19 +20,24 @@ const PRESETS = new Array(
   { key: 'bedroom', label: 'Bedrooms' },
   { key: 'kitbath', label: 'Kitchen & Bath' },
   { key: 'staircase', label: 'Staircase' },
-  { key: 'faliyu', label: 'Faliyu' }
+  { key: 'faliyu', label: 'Parking' },
+  { key: 'elevation', label: 'Elevation' }
 );
-const SHORT = { floor: 'Floor', wall: 'Wall', feature_wall: 'Feature / TV Wall', backsplash: 'Backsplash', exterior_wall: 'Exterior', steps: 'Steps' };
 
 function clampDim(v, d) { const n = Number(v); return Math.max(3, Math.min(60, isFinite(n) && n > 0 ? n : d)); }
 function r2(n) { return Math.round(n * 100) / 100; }
 
+function pillSurfaces(room) {
+  return arr(allowedSurfaces(room)).filter((s) => s !== 'exterior_wall' || (room && room.roomCategory === 'elevation'));
+}
+
 function layoutHouse(rooms) {
-  const indoor = new Array(), stairs = new Array(), outdoor = new Array();
+  const indoor = new Array(), stairs = new Array(), outdoor = new Array(), facade = new Array();
   arr(rooms).forEach((r) => {
     if (r.virtual) return;
     if (r.roomCategory === 'staircase') stairs.push(r);
     else if (r.roomCategory === 'faliyu') outdoor.push(r);
+    else if (r.roomCategory === 'elevation') facade.push(r);
     else indoor.push(r);
   });
   const blocks = new Array();
@@ -48,7 +53,20 @@ function layoutHouse(rooms) {
     const n = Math.max(2, Math.min(40, Number(r.stepCount) || 18));
     place('stairs', r, clampDim(r.stepWidthFt, 4), n * TREAD_FT, n * RISER_FT);
   });
-  const zOut = blocks.length ? z + rowD + 4 : 0;
+  const inW = blocks.reduce((m, b) => Math.max(m, b.x + b.w), 0);
+  const zIn = blocks.length ? z + rowD : 0;
+  let zNext = zIn;
+  if (facade.length) {
+    zNext = zIn + 2.5;
+    facade.forEach((r) => {
+      const fw = clampDim(r.lengthFt, 30);
+      const fd = Math.max(0.6, Math.min(3, Number(r.widthFt) || 1));
+      const fh = Math.max(4, Math.min(30, Number(r.wallHeightFt) || 12));
+      blocks.push({ kind: 'elevation', room: r, x: Math.max(0, (inW - fw) / 2), z: zNext, w: fw, d: fd, h: fh });
+      zNext += fd + 0.5;
+    });
+  }
+  const zOut = blocks.length ? zNext + 4 : 0;
   let fx = 0;
   outdoor.forEach((r) => {
     const fw = clampDim(r.lengthFt, 20), fd = clampDim(r.widthFt, 15);
@@ -66,9 +84,37 @@ function bboxOf(blocks, fn) {
   return { cx: (a + b) / 2, cz: (c + d) / 2, bw: b - a, bd: d - c };
 }
 
-function goalFrom(bb, pitch, yaw) {
-  const span = Math.max(bb.bw, bb.bd);
-  return { tx: bb.cx, ty: 1.5, tz: bb.cz, yaw: yaw, pitch: pitch, dist: Math.max(12, span * 1.15 + 9) };
+function distFor(w, h, aspect) {
+  const a = Math.max(0.3, Math.min(2.5, Number(aspect) || 0.6));
+  return Math.max(8, w / (0.89 * a), h / 0.89);
+}
+
+function goalFrom(bb, pitch, yaw, aspect, extraH) {
+  return { tx: bb.cx, ty: 1.5, tz: bb.cz, yaw: yaw, pitch: pitch, dist: Math.min(200, distFor(bb.bw * 1.1 + 3, bb.bd * Math.sin(pitch) + (extraH || 8), aspect)) };
+}
+
+function focusGoalFor(blocks, roomId, surface, aspect) {
+  const b = arr(blocks).find((k) => k.room.roomId === roomId);
+  if (!b) return null;
+  const cx = b.x + b.w / 2, cz = b.z + b.d / 2;
+  const g = { tx: cx, ty: 1.5, tz: cz, yaw: 0.18, pitch: 0.95, dist: 14 };
+  if (b.kind === 'room') {
+    if (surface === 'floor') {
+      g.pitch = 1.2; g.dist = distFor(b.w * 1.1 + 1, b.d * 0.95 + 3, aspect);
+    } else if (surface === 'backsplash') {
+      g.pitch = 0.45; g.ty = 3.5; g.dist = distFor(b.w * 1.05, 8, aspect);
+    } else {
+      g.pitch = 0.4; g.ty = b.h * 0.42; g.dist = distFor(b.w * 1.1 + 1, b.h * 1.25, aspect);
+    }
+  } else if (b.kind === 'stairs') {
+    g.pitch = 0.55; g.yaw = 0.8; g.ty = b.h * 0.4; g.dist = distFor(b.d * 0.9 + 4, b.h * 1.4 + 4, aspect);
+  } else if (b.kind === 'elevation') {
+    g.pitch = 0.2; g.yaw = 0; g.ty = b.h * 0.45; g.dist = distFor(b.w * 1.1 + 2, b.h * 1.3, aspect);
+  } else {
+    g.pitch = 1.2; g.dist = distFor(b.w * 1.1 + 1, b.d * 0.95 + 3, aspect);
+  }
+  g.dist = Math.min(200, g.dist);
+  return g;
 }
 
 function StatusBadge({ status }) {
@@ -112,6 +158,8 @@ function HouseMapSetup({ initialRooms, hasEntries, onGenerate, onCancel }) {
         <button style={sbtn} onClick={() => add('kitchen')}>+ Add Kitchen</button>
         <button style={sbtn} onClick={() => add('bathroom')}>+ Add Bathroom</button>
         <button style={sbtn} onClick={() => add('bedroom')}>+ Add Bedroom</button>
+        <button style={sbtn} onClick={() => add('parking')}>+ Add Parking</button>
+        <button style={sbtn} onClick={() => add('elevation')}>+ Add Front Elevation</button>
         <button style={sbtn} onClick={() => add('custom')}>+ Add Custom Room</button>
       </div>
       <input value={customName} onChange={(e) => setCustomName(e.target.value)} placeholder="Custom room name (example: Puja Room)" style={{ ...num, marginBottom: 12 }} />
@@ -128,6 +176,11 @@ function HouseMapSetup({ initialRooms, hasEntries, onGenerate, onCancel }) {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <div><span style={lb}>Number of steps</span><input style={num} inputMode="numeric" value={r.stepCount} onChange={(e) => edit(r.roomId, 'stepCount', e.target.value)} /></div>
               <div><span style={lb}>Step width (ft)</span><input style={num} inputMode="decimal" value={r.stepWidthFt} onChange={(e) => edit(r.roomId, 'stepWidthFt', e.target.value)} /></div>
+            </div>
+          ) : r.roomCategory === 'elevation' ? (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div><span style={lb}>Facade length (ft)</span><input style={num} inputMode="decimal" value={r.lengthFt} onChange={(e) => edit(r.roomId, 'lengthFt', e.target.value)} /></div>
+              <div><span style={lb}>Facade height (ft)</span><input style={num} inputMode="decimal" value={r.wallHeightFt} onChange={(e) => edit(r.roomId, 'wallHeightFt', e.target.value)} /></div>
             </div>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: r.roomCategory === 'faliyu' ? '1fr 1fr' : '1fr 1fr 1fr', gap: 8 }}>
@@ -146,14 +199,15 @@ function HouseMapSetup({ initialRooms, hasEntries, onGenerate, onCancel }) {
     </div>
   );
 }
-
 export default function WholeHouse3DModal({ onClose }) {
   const { code, setCode, rates, live } = useCurrency();
   const hp = useHousePlan();
   const [tab, setTab] = useState(1);
+  const [slide, setSlide] = useState(1);
   const [buyer, setBuyer] = useState({ name: '', phone: '', city: '' });
   const [msg, setMsg] = useState('');
-  const [targetKey, setTargetKey] = useState('');
+  const [selRoomId, setSelRoomId] = useState('');
+  const [selSurface, setSelSurface] = useState('');
   const [toast, setToast] = useState('');
   const [sampleOpen, setSampleOpen] = useState(true);
   const [editMap, setEditMap] = useState(false);
@@ -163,7 +217,10 @@ export default function WholeHouse3DModal({ onClose }) {
   const [webglOk, setWebglOk] = useState(true);
   const overlayRef = useRef(null);
   const imgCache = useRef({});
-  const S = useRef({ cur: { tx: 10, ty: 1.5, tz: 8, yaw: 0.25, pitch: 1.0, dist: 40 }, goal: null, anim: false, labels: new Array(), presets: {}, first: true, group: null, scene: null });
+  const S = useRef({
+    cur: { tx: 10, ty: 1.5, tz: 8, yaw: 0.25, pitch: 1.0, dist: 40 }, goal: null, anim: false, labels: new Array(), presets: {},
+    first: true, snap: false, group: null, scene: null, resize: null, aspect: 0.6, mode: 'room', slide: 1, activeRoomId: '', focusGoal: null,
+  });
 
   useEffect(() => { const b = getBuyer(); setBuyer({ name: b.name || '', phone: b.phone || '', city: b.city || '' }); }, new Array());
 
@@ -171,24 +228,19 @@ export default function WholeHouse3DModal({ onClose }) {
   const blocks = useMemo(() => layoutHouse(hp.rooms), new Array(hp.rooms));
   const showSetup = hp.ready && (!hp.mapReady || editMap);
 
-  const slots = useMemo(() => {
-    const out = new Array();
-    arr(hp.rooms).forEach((room) => {
-      if (room.virtual) return;
-      arr(allowedSurfaces(room)).filter((s) => s !== 'exterior_wall').forEach((s) => {
-        const entry = arr(entries).find((x) => x.roomId === room.roomId && effSurface(x) === s) || null;
-        out.push({ key: room.roomId + '|' + s, roomId: room.roomId, roomName: room.roomName, roomCategory: room.roomCategory, surface: s, room, entry });
-      });
-    });
-    arr(entries).forEach((e) => {
-      const s = effSurface(e);
-      const k = e.roomId + '|' + s;
-      if (out.some((o) => o.key === k)) return;
-      const room = arr(hp.rooms).find((r) => r.roomId === e.roomId) || { roomId: e.roomId, roomName: e.roomName, roomCategory: e.roomCategory, lengthFt: e.lengthFt, widthFt: e.widthFt, wallHeightFt: e.wallHeightFt, stepCount: e.stepCount, stepWidthFt: e.stepWidthFt };
-      out.push({ key: k, roomId: e.roomId, roomName: e.roomName, roomCategory: e.roomCategory, surface: s, room, entry: e });
-    });
-    return out;
-  }, new Array(entries, hp.rooms));
+  const mapRooms = useMemo(() => arr(hp.rooms).filter((r) => !r.virtual), new Array(hp.rooms));
+  const activeRoom = arr(mapRooms).find((r) => r.roomId === selRoomId) || arr(mapRooms)[0] || null;
+  const pills = activeRoom ? pillSurfaces(activeRoom) : new Array();
+  const activeSurface = pills.indexOf(selSurface) >= 0 ? selSurface : (pills[0] || '');
+  const target = activeRoom ? (arr(entries).find((e) => e.roomId === activeRoom.roomId && effSurface(e) === activeSurface) || null) : null;
+  const focusGoal = activeRoom ? focusGoalFor(blocks, activeRoom.roomId, activeSurface, S.current.aspect) : null;
+  const focusSig = activeRoom ? activeRoom.roomId + '|' + activeSurface : '';
+
+  S.current.slide = slide;
+  S.current.mode = slide === 1 ? 'room' : 'top';
+  S.current.activeRoomId = activeRoom ? activeRoom.roomId : '';
+  S.current.focusGoal = focusGoal;
+
   useEffect(() => {
     const host = hostEl;
     if (!host) return undefined;
@@ -211,6 +263,7 @@ export default function WholeHouse3DModal({ onClose }) {
     const size = () => {
       cw = host.clientWidth; ch = host.clientHeight;
       if (cw < 2 || ch < 2) return;
+      st.aspect = cw / ch;
       renderer.setSize(cw, ch, false);
       camera.aspect = cw / ch; camera.updateProjectionMatrix();
     };
@@ -233,7 +286,7 @@ export default function WholeHouse3DModal({ onClose }) {
       if (ptrs.size === 2) {
         const a = Array.from(ptrs.values());
         const d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]);
-        if (pinch && d) c.dist = Math.min(220, Math.max(5, c.dist * (pinch / d)));
+        if (pinch && d) c.dist = Math.min(220, Math.max(4, c.dist * (pinch / d)));
         pinch = d; st.anim = false; return;
       }
       if (!moved && Math.hypot(e.clientX - sx, e.clientY - sy) < 8) return;
@@ -243,7 +296,7 @@ export default function WholeHouse3DModal({ onClose }) {
       lx = e.clientX; ly = e.clientY;
     };
     const pu = (e) => { ptrs.delete(e.pointerId); };
-    const wh = (e) => { e.preventDefault(); st.anim = false; st.cur.dist = Math.min(220, Math.max(5, st.cur.dist + e.deltaY * 0.05)); };
+    const wh = (e) => { e.preventDefault(); st.anim = false; st.cur.dist = Math.min(220, Math.max(4, st.cur.dist + e.deltaY * 0.05)); };
     el.addEventListener('pointerdown', pd); el.addEventListener('pointermove', pm);
     el.addEventListener('pointerup', pu); el.addEventListener('pointercancel', pu);
     el.addEventListener('wheel', wh, { passive: false });
@@ -259,7 +312,7 @@ export default function WholeHouse3DModal({ onClose }) {
       if (st.anim && st.goal) {
         let done = true;
         new Array('tx', 'ty', 'tz', 'yaw', 'pitch', 'dist').forEach((k) => {
-          const d = st.goal[k] - c[k]; c[k] += d * 0.1;
+          const d = st.goal[k] - c[k]; c[k] += d * 0.12;
           if (Math.abs(d) > 0.02) done = false;
         });
         if (done) { Object.assign(c, st.goal); st.anim = false; }
@@ -267,11 +320,24 @@ export default function WholeHouse3DModal({ onClose }) {
       camera.position.set(c.tx + c.dist * Math.sin(c.yaw) * Math.cos(c.pitch), c.ty + c.dist * Math.sin(c.pitch), c.tz + c.dist * Math.cos(c.yaw) * Math.cos(c.pitch));
       camera.lookAt(c.tx, c.ty, c.tz);
       renderer.render(scene, camera);
+
+      const mode = st.mode;
       arr(st.labels).forEach((l) => {
+        const show = mode === 'top' || l.roomId === st.activeRoomId;
+        if (!show) { l.box.style.display = 'none'; l.leader.style.display = 'none'; l.dot.style.display = 'none'; return; }
         v.copy(l.pos).project(camera);
-        if (v.z > 1 || v.z < -1) { l.el.style.display = 'none'; return; }
-        l.el.style.display = 'block';
-        l.el.style.transform = 'translate(-50%,-50%) translate(' + ((v.x * 0.5 + 0.5) * cw) + 'px,' + ((-v.y * 0.5 + 0.5) * ch) + 'px)';
+        if (v.z > 1 || v.z < -1) { l.box.style.display = 'none'; l.leader.style.display = 'none'; l.dot.style.display = 'none'; return; }
+        const ax = (v.x * 0.5 + 0.5) * cw, ay = (-v.y * 0.5 + 0.5) * ch;
+        const off = mode === 'top' ? 28 + l.level * 24 : 62;
+        if (l.mode !== mode) { l.det.style.display = mode === 'top' ? 'none' : 'block'; l.mode = mode; }
+        l.box.style.display = 'block';
+        l.box.style.transform = 'translate(-50%,-50%) translate(' + ax + 'px,' + (ay - off) + 'px)';
+        l.leader.style.display = 'block';
+        l.leader.style.left = ax + 'px';
+        l.leader.style.top = (ay - off) + 'px';
+        l.leader.style.height = off + 'px';
+        l.dot.style.display = 'block';
+        l.dot.style.transform = 'translate(-50%,-50%) translate(' + ax + 'px,' + ay + 'px)';
       });
     };
     loop();
@@ -330,6 +396,7 @@ export default function WholeHouse3DModal({ onClose }) {
     const solid = (hex, rough) => reg(new THREE.MeshStandardMaterial({ color: hex, roughness: rough || 0.85 }));
     const wallN = solid(0xe9e5dc), floorN = solid(0xcdc7ba), counterM = solid(0x6b5a48), groundM = solid(0x1c2024), topM = solid(0xf4f1ea);
     const ceramicM = solid(0xf8fafc, 0.2), chromeM = solid(0x94a3b8, 0.3), bedM = solid(0x8c5a32, 0.7), sheetM = solid(0xf1f5f9, 0.85), sofaM = solid(0x475569, 0.8), tvM = solid(0x0f172a, 0.2);
+    const doorM = solid(0x1a1410, 0.6), capM = solid(0x3a3f45, 0.5);
 
     const add = (geo, mat, x, y, z, rx) => {
       reg(geo);
@@ -340,25 +407,36 @@ export default function WholeHouse3DModal({ onClose }) {
       return m;
     };
     const pick = (roomId, surface) => arr(entries).find((e) => e.roomId === roomId && effSurface(e) === surface) || null;
-    const extFor = (roomId) => pick(roomId, 'exterior_wall') || arr(entries).find((e) => effSurface(e) === 'exterior_wall') || null;
+    const extFor = (roomId) => pick(roomId, 'exterior_wall') || arr(entries).find((e) => effSurface(e) === 'exterior_wall' && e.roomCategory !== 'elevation') || null;
     const tag = (e) => (e && e.status === 'confirmed' ? ' [CONFIRMED]' : ' [PENDING]');
     const nm = (e) => (e.item.design_code || e.item.name);
-    const addLabel = (lines, x, y, z) => {
-      const div = document.createElement('div');
-      div.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;background:rgba(0,0,0,0.72);color:#fff;border:1px solid ' + G + ';border-radius:6px;padding:3px 6px;font:11px/1.3 sans-serif;white-space:nowrap;text-align:center;';
+
+    let labelIdx = 0;
+    const addLabel = (room, lines, x, y, z) => {
+      const mine = arr(entries).filter((e) => e.roomId === room.roomId);
+      const dotColor = mine.length === 0 ? '#888888' : (mine.every((e) => e.status === 'confirmed') ? '#6fdc8c' : '#ffcf70');
+      const box = document.createElement('div');
+      box.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;background:rgba(0,0,0,0.8);color:#fff;border:1px solid ' + G + ';border-radius:6px;padding:2px 6px;font:11px/1.3 sans-serif;white-space:nowrap;text-align:center;display:none;z-index:2;';
       const head = document.createElement('div');
       head.style.cssText = 'color:' + G + ';font-weight:700;';
       head.textContent = lines[0];
-      div.appendChild(head);
-      arr(lines).slice(1).forEach((t) => { const d = document.createElement('div'); d.textContent = t; div.appendChild(d); });
-      overlay.appendChild(div);
-      labels.push({ el: div, pos: new THREE.Vector3(x, y, z) });
+      box.appendChild(head);
+      const det = document.createElement('div');
+      det.style.display = 'none';
+      arr(lines).slice(1).forEach((t) => { const d = document.createElement('div'); d.textContent = t; det.appendChild(d); });
+      box.appendChild(det);
+      const leader = document.createElement('div');
+      leader.style.cssText = 'position:absolute;left:0;top:0;width:1px;background:' + G + ';opacity:0.85;pointer-events:none;display:none;z-index:1;';
+      const dot = document.createElement('div');
+      dot.style.cssText = 'position:absolute;left:0;top:0;width:8px;height:8px;border-radius:4px;background:' + dotColor + ';border:1px solid #000;pointer-events:none;display:none;z-index:2;';
+      overlay.appendChild(leader); overlay.appendChild(dot); overlay.appendChild(box);
+      labels.push({ box, det, leader, dot, pos: new THREE.Vector3(x, y, z), roomId: room.roomId, level: labelIdx % 3, mode: '' });
+      labelIdx += 1;
     };
 
     let maxX = 20, maxZ = 20;
     arr(blocks).forEach((b) => { maxX = Math.max(maxX, b.x + b.w); maxZ = Math.max(maxZ, b.z + b.d); });
     add(new THREE.PlaneGeometry(maxX + 60, maxZ + 60), groundM, maxX / 2, -0.06, maxZ / 2, -Math.PI / 2);
-
     arr(blocks).forEach((b) => {
       const r = b.room;
       const fl = pick(r.roomId, 'floor');
@@ -399,11 +477,11 @@ export default function WholeHouse3DModal({ onClose }) {
 
         if (fl) lines.push('Floor: ' + nm(fl) + tag(fl));
         if (wl) lines.push('Wall: ' + nm(wl) + tag(wl));
-        if (fw) lines.push('Feature Wall: ' + nm(fw) + tag(fw));
+        if (fw) lines.push((r.roomCategory === 'hall' ? 'TV Wall: ' : 'Feature Wall: ') + nm(fw) + tag(fw));
         if (bs) lines.push('Backsplash: ' + nm(bs) + tag(bs));
         if (ex) lines.push('Exterior: ' + nm(ex) + tag(ex));
         if (!hasAny) lines.push('No tile selected yet');
-        addLabel(lines, b.x + b.w / 2, h + 1.2, b.z + b.d / 2);
+        addLabel(r, lines, b.x + b.w / 2, 0.3, b.z + b.d / 2);
       } else if (b.kind === 'stairs') {
         const n = Math.max(2, Math.min(40, Number(r.stepCount) || 18));
         const st2 = pick(r.roomId, 'steps');
@@ -416,38 +494,61 @@ export default function WholeHouse3DModal({ onClose }) {
         }
         lines[0] = r.roomName + ' (' + n + ' steps)';
         if (st2) lines.push('Steps: ' + nm(st2) + tag(st2)); else lines.push('No tile selected yet');
-        addLabel(lines, b.x + b.w / 2, n * RISER_FT + 2, b.z + b.d / 2);
+        addLabel(r, lines, b.x + b.w / 2, n * RISER_FT * 0.5, b.z + b.d / 2);
+      } else if (b.kind === 'elevation') {
+        const ef = pick(r.roomId, 'exterior_wall');
+        const th = b.d;
+        const cx = b.x + b.w / 2, cz = b.z + th / 2;
+        const faceM = ef ? tiled(ef, b.w, b.h) : wallN;
+        add(new THREE.BoxGeometry(b.w, b.h, th), new Array(capM, capM, topM, topM, faceM, wallN), cx, b.h / 2, cz);
+        add(new THREE.BoxGeometry(b.w + 0.8, 0.5, th + 0.6), capM, cx, b.h + 0.25, cz);
+        add(new THREE.BoxGeometry(b.w + 0.4, 0.6, th + 0.3), counterM, cx, 0.3, cz);
+        add(new THREE.PlaneGeometry(3.5, Math.min(7, b.h - 1)), doorM, cx, Math.min(7, b.h - 1) / 2 + 0.6, b.z + th + 0.03);
+        if (ef) lines.push('Elevation Wall: ' + nm(ef) + tag(ef)); else lines.push('No tile selected yet');
+        addLabel(r, lines, cx, b.h * 0.5, b.z + th + 0.1);
       } else {
         add(new THREE.PlaneGeometry(b.w, b.d), fl ? tiled(fl, b.w, b.d) : floorN, b.x + b.w / 2, 0.03, b.z + b.d / 2, -Math.PI / 2);
         if (fl) lines.push('Tile: ' + nm(fl) + tag(fl)); else lines.push('No tile selected yet');
-        addLabel(lines, b.x + b.w / 2, 2, b.z + b.d / 2);
+        addLabel(r, lines, b.x + b.w / 2, 0.3, b.z + b.d / 2);
       }
     });
 
+    const asp = st.aspect;
     const top = bboxOf(blocks, () => true) || { cx: 10, cz: 8, bw: 20, bd: 16 };
-    const P = { top: goalFrom(top, 1.3, 0.15) };
-    const set = (key, fn, pitch, yaw) => { const bb = bboxOf(blocks, fn); P[key] = bb ? goalFrom(bb, pitch, yaw) : null; };
+    const P = { top: goalFrom(top, 1.3, 0.15, asp, 8) };
+    const set = (key, fn, pitch, yaw) => { const bb = bboxOf(blocks, fn); P[key] = bb ? goalFrom(bb, pitch, yaw, asp, 10) : null; };
     set('hall', (k) => k.kind === 'room' && k.room.roomCategory === 'hall', 0.75, 0.2);
     set('bedroom', (k) => k.kind === 'room' && k.room.roomCategory === 'bedroom', 0.8, 0.2);
     set('kitbath', (k) => k.kind === 'room' && (k.room.roomCategory === 'kitchen' || k.room.roomCategory === 'bathroom'), 0.8, 0.5);
     set('staircase', (k) => k.kind === 'stairs', 0.5, 0.9);
     set('faliyu', (k) => k.kind === 'faliyu', 0.8, 0.1);
+    const eb = bboxOf(blocks, (k) => k.kind === 'elevation');
+    const eh = arr(blocks).filter((k) => k.kind === 'elevation').reduce((m, k) => Math.max(m, k.h), 10);
+    P.elevation = eb ? { tx: eb.cx, ty: eh * 0.45, tz: eb.cz, yaw: 0, pitch: 0.2, dist: Math.min(200, distFor(eb.bw * 1.1 + 2, eh * 1.3, asp)) } : null;
     st.presets = P;
     st.labels = labels;
-    if (st.first || st.snap) { Object.assign(st.cur, P.top); st.anim = false; st.goal = null; st.first = false; st.snap = false; }
+    if (st.first || st.snap) {
+      const g0 = st.slide === 1 && st.focusGoal ? st.focusGoal : P.top;
+      Object.assign(st.cur, g0); st.anim = false; st.goal = null; st.first = false; st.snap = false;
+    }
 
     return () => {
       dead = true;
       st.labels = new Array();
       while (group.children.length) group.remove(group.children[0]);
       arr(disp).forEach((d) => { if (d && d.dispose) d.dispose(); });
-      arr(labels).forEach((l) => { if (l.el.parentNode) l.el.parentNode.removeChild(l.el); });
+      arr(labels).forEach((l) => {
+        if (l.box.parentNode) l.box.parentNode.removeChild(l.box);
+        if (l.leader.parentNode) l.leader.parentNode.removeChild(l.leader);
+        if (l.dot.parentNode) l.dot.parentNode.removeChild(l.dot);
+      });
     };
   }, new Array(blocks, entries, sceneVer, showSetup));
-  function snapTop() {
+  function snapView() {
     const st = S.current;
-    const g = st.presets && st.presets.top;
+    const g = st.slide === 1 ? (st.focusGoal || (st.presets && st.presets.top)) : (st.presets && st.presets.top);
     if (!g) { st.snap = true; return; }
+    if (st.resize) st.resize();
     Object.assign(st.cur, g);
     st.anim = false; st.goal = null; st.snap = false;
   }
@@ -464,52 +565,74 @@ export default function WholeHouse3DModal({ onClose }) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, new Array(showSetup, tab, sceneVer));
+  }, new Array(showSetup, tab, slide, sceneVer));
 
   useEffect(() => {
     if (showSetup || !hp.ready) return undefined;
     const st = S.current;
     st.snap = true;
-    const t1 = setTimeout(snapTop, 80);
-    const t2 = setTimeout(snapTop, 350);
+    const t1 = setTimeout(snapView, 80);
+    const t2 = setTimeout(snapView, 350);
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, new Array(showSetup, sceneVer, hp.ready));
 
-  const targetSlot = arr(slots).find((s) => s.key === targetKey) || arr(slots).find((s) => s.entry && s.entry.status !== 'confirmed') || arr(slots)[0] || null;
-  const target = targetSlot ? targetSlot.entry : null;
+  useEffect(() => {
+    if (showSetup || tab !== 1) return;
+    const st = S.current;
+    const g = slide === 1 ? st.focusGoal : (st.presets && st.presets.top);
+    if (!g) return;
+    st.goal = { ...g }; st.anim = true;
+  }, new Array(slide, focusSig, blocks, sceneVer, showSetup, tab));
+
   const samples = arr(hp.shortlist);
   const pendingCount = arr(entries).filter((e) => e.status !== 'confirmed').length;
-  const targetWarn = !!(targetSlot && target && isSlippery(target.item) && needsAntiSlip(targetSlot.roomCategory, targetSlot.surface));
-  const slotLabel = (s) => s.roomName + ' - ' + (SHORT[s.surface] || s.surface);
+  const targetWarn = !!(activeRoom && target && isSlippery(target.item) && needsAntiSlip(activeRoom.roomCategory, activeSurface));
+  const activeLabel = activeRoom ? activeRoom.roomName + ' - ' + pillLabel(activeSurface, activeRoom.roomCategory) : '';
+  const sl = (e) => pillLabel(effSurface(e), e.roomCategory);
+
+  function chooseRoom(id) {
+    setSelRoomId(id);
+    setSelSurface('');
+    setToast('');
+  }
 
   function applySample(sm) {
-    if (!targetSlot) return;
-    if (targetSlot.entry) {
-      hp.swapEntryItem(targetSlot.entry.entryId, sm);
+    if (!activeRoom || !activeSurface) return;
+    if (target) {
+      hp.swapEntryItem(target.entryId, sm);
     } else {
-      const r = targetSlot.room;
+      const r = activeRoom;
       hp.saveEntry({
         room: { roomId: r.roomId, roomName: r.roomName, roomCategory: r.roomCategory, lengthFt: r.lengthFt, widthFt: r.widthFt, wallHeightFt: r.wallHeightFt, stepCount: r.stepCount, stepWidthFt: r.stepWidthFt, virtual: false },
-        surface: targetSlot.surface,
+        surface: activeSurface,
         wallScope: 'all',
         bookmatch: false,
         item: sm,
         status: 'pending',
       });
     }
-    setTargetKey(targetSlot.key);
-    setToast('Showing ' + (sm.design_code || sm.name) + ' on ' + slotLabel(targetSlot) + '. Tap Lock to confirm.');
-    trackActivity({ id: sm.factory_id, name: sm.factory_name }, { design_code: sm.design_code, name: sm.name, size_code: sm.size, finish: sm.finish }, 'room_test', { roomType: targetSlot.roomCategory, area: target ? target.areaSqft : undefined });
+    setToast('Showing ' + (sm.design_code || sm.name) + ' on ' + activeLabel + '. Tap Lock / Confirm This Tile to keep it.');
+    trackActivity({ id: sm.factory_id, name: sm.factory_name }, { design_code: sm.design_code, name: sm.name, size_code: sm.size, finish: sm.finish }, 'room_test', { roomType: activeRoom.roomCategory, area: target ? target.areaSqft : undefined });
   }
 
   function lockTarget(entry) {
     const t = entry || target;
-    if (!t) { setToast('Tap a sample above first, then lock it for this surface.'); return; }
+    if (!t) { setToast('Tap a sample first, then lock it for this surface.'); return; }
     hp.lockEntry(t.entryId);
     trackActivity({ id: t.item.factory_id, name: t.item.factory_name }, { design_code: t.item.design_code, name: t.item.name, size_code: t.item.size, finish: t.item.finish }, 'lock_tile', { boxes: t.boxes, roomType: t.roomCategory, area: t.areaSqft });
     const nxt = arr(entries).find((e) => e.entryId !== t.entryId && e.status !== 'confirmed');
-    if (nxt) { setTargetKey(nxt.roomId + '|' + effSurface(nxt)); setToast('Locked ' + t.roomName + ' - ' + (SHORT[effSurface(t)] || '') + '. Next: ' + nxt.roomName + ' - ' + (SHORT[effSurface(nxt)] || '') + '.'); }
-    else { setToast('Locked ' + t.roomName + ' - ' + (SHORT[effSurface(t)] || '') + '. Every added surface is confirmed. Pick another room surface or place your order.'); }
+    if (nxt) {
+      setSelRoomId(nxt.roomId); setSelSurface(effSurface(nxt));
+      setToast('Locked ' + t.roomName + ' - ' + sl(t) + '. Next: ' + nxt.roomName + ' - ' + sl(nxt) + '.');
+    } else {
+      setToast('Locked ' + t.roomName + ' - ' + sl(t) + '. Every added surface is confirmed. Pick another room or place your order.');
+    }
+  }
+
+  function removeTile() {
+    if (!target) return;
+    hp.removeEntry(target.entryId);
+    setToast('Removed the tile from ' + activeLabel + '.');
   }
 
   function goPreset(key) {
@@ -523,12 +646,14 @@ export default function WholeHouse3DModal({ onClose }) {
   function generateHouse(rooms) {
     hp.setHouseMap(rooms);
     setEditMap(false);
-    setTargetKey('');
+    setSelRoomId('');
+    setSelSurface('');
+    setSlide(2);
+    S.current.slide = 2;
     S.current.snap = true;
-    setTimeout(snapTop, 250);
-    setTimeout(snapTop, 600);
+    setTimeout(snapView, 250);
+    setTimeout(snapView, 600);
   }
-
   const calc = useMemo(() => {
     let sub = 0, unpriced = 0, fill = 0, totalKg = 0;
     arr(entries).forEach((e) => {
@@ -568,7 +693,7 @@ export default function WholeHouse3DModal({ onClose }) {
 
   function lineText(e) {
     const per = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, code, rates);
-    return '- [' + (e.status === 'confirmed' ? 'CONFIRMED' : 'PENDING') + '] ' + e.roomName + (e.roomCategory === 'staircase' ? ' (' + e.stepCount + ' steps)' : '') + ' / ' + (SURFACES[effSurface(e)] || '') + ': ' + (e.item.design_code || e.item.name) + ', ' + e.item.size + ' mm, ' + (e.item.finish || '-') + ', ' + e.areaSqft + ' sq.ft, ' + e.boxes + ' boxes' + (e.pieces ? ' (' + e.pieces + ' pcs)' : '') + (e.bookmatch ? ', bookmatch' : '') + (per > 0 ? ', ' + formatMoney(per * e.boxes, code) : ', price on request');
+    return '- [' + (e.status === 'confirmed' ? 'CONFIRMED' : 'PENDING') + '] ' + e.roomName + (e.roomCategory === 'staircase' ? ' (' + e.stepCount + ' steps)' : '') + ' / ' + surfaceLabel(effSurface(e), e.roomCategory) + ': ' + (e.item.design_code || e.item.name) + ', ' + e.item.size + ' mm, ' + (e.item.finish || '-') + ', ' + e.areaSqft + ' sq.ft, ' + e.boxes + ' boxes' + (e.pieces ? ' (' + e.pieces + ' pcs)' : '') + (e.bookmatch ? ', bookmatch' : '') + (per > 0 ? ', ' + formatMoney(per * e.boxes, code) : ', price on request');
   }
 
   function buyerPhone() {
@@ -596,7 +721,7 @@ export default function WholeHouse3DModal({ onClose }) {
         factory_id: e.item.factory_id !== undefined && e.item.factory_id !== null ? String(e.item.factory_id) : null,
         factory_name: e.item.factory_name || null,
         buyer_name: buyer.name.trim(), buyer_phone: ph, buyer_city: buyer.city.trim(),
-        design_code: (e.item.design_code || e.item.name) + ' | ' + e.roomName + ' ' + (SHORT[effSurface(e)] || ''),
+        design_code: (e.item.design_code || e.item.name) + ' | ' + e.roomName + ' ' + sl(e),
         size_key: e.item.size || null, finish: e.item.finish || null, boxes: e.boxes,
         estimated_total: e.item.price_inr > 0 ? Math.round(e.item.price_inr * e.boxes) : (p > 0 ? Math.round(p * e.boxes) : null),
         status: 'new',
@@ -644,7 +769,7 @@ export default function WholeHouse3DModal({ onClose }) {
     return (
       <div key={e.entryId} style={{ padding: '8px 0', borderTop: '1px solid #262626', fontSize: 13 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-          <span>{e.roomName} - {SURFACES[effSurface(e)]}: <strong>{e.item.design_code || e.item.name}</strong> - {e.item.size} mm {e.bookmatch ? '- bookmatch' : ''} <StatusBadge status={e.status} /></span>
+          <span>{e.roomName} - {surfaceLabel(effSurface(e), e.roomCategory)}: <strong>{e.item.design_code || e.item.name}</strong> - {e.item.size} mm {e.bookmatch ? '- bookmatch' : ''} <StatusBadge status={e.status} /></span>
           <button onClick={() => hp.removeEntry(e.entryId)} style={{ background: 'none', border: '1px solid #666', color: '#ddd', borderRadius: 6, padding: '4px 8px', fontSize: 12, height: 28 }}>Remove</button>
         </div>
         <div style={{ color: '#999', fontSize: 12 }}>{e.areaSqft} sq.ft{e.pieces ? ' | ' + e.pieces + ' pcs' : ''}{e.item.pcs_per_box ? ' (' + e.item.pcs_per_box + ' pcs/box)' : ''}</div>
@@ -685,30 +810,52 @@ export default function WholeHouse3DModal({ onClose }) {
         </div>
 
         <div style={{ display: tab === 1 ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-          <div style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 0, overflow: 'hidden' }}>
+          <div style={{ position: 'relative', zIndex: 30, display: 'flex', gap: 6, padding: '0 10px 6px' }}>
+            <button style={{ ...chip(slide === 1), flex: 1, whiteSpace: 'normal', lineHeight: 1.2 }} onClick={() => setSlide(1)}>Slide 1: Active Room Focus</button>
+            <button style={{ ...chip(slide === 2), flex: 1, whiteSpace: 'normal', lineHeight: 1.2 }} onClick={() => setSlide(2)}>Slide 2: Full House Top View</button>
+          </div>
+
+          {slide === 1 ? (
+            <div style={{ position: 'relative', zIndex: 30, padding: '0 10px 6px' }}>
+              <select value={activeRoom ? activeRoom.roomId : ''} onChange={(e) => chooseRoom(e.target.value)} style={{ width: '100%', boxSizing: 'border-box', padding: 10, fontSize: 15, borderRadius: 8, border: '1px solid ' + G, background: '#111', color: '#fff' }}>
+                {arr(mapRooms).map((r) => {
+                  const n = arr(entries).filter((e) => e.roomId === r.roomId).length;
+                  return <option key={r.roomId} value={r.roomId}>{r.roomName}{n ? ' (' + n + ' tile' + (n > 1 ? 's' : '') + ')' : ''}</option>;
+                })}
+              </select>
+              <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingTop: 6, WebkitOverflowScrolling: 'touch' }}>
+                {arr(pills).map((s) => {
+                  const en = activeRoom ? arr(entries).find((e) => e.roomId === activeRoom.roomId && effSurface(e) === s) : null;
+                  return (
+                    <button key={s} style={chip(s === activeSurface)} onClick={() => { setSelSurface(s); setToast(''); }}>
+                      {pillLabel(s, activeRoom ? activeRoom.roomCategory : '')}{en ? (en.status === 'confirmed' ? ' - Locked' : ' - Pending') : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          <div style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 140, overflow: 'hidden' }}>
             <div ref={setHostEl} style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1 }} />
             {!webglOk ? <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, textAlign: 'center', color: '#ccc', zIndex: 3 }}>3D is not supported on this device. Your room list and estimate still work.</div> : null}
             <div ref={overlayRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 2 }} />
-            {arr(entries).length === 0 ? (
-              <div style={{ position: 'absolute', left: 0, right: 0, top: '38%', textAlign: 'center', color: '#ccc', padding: 20, fontSize: 14, pointerEvents: 'none', zIndex: 3 }}>
-                Your rooms are ready. Choose a room surface below and tap a shortlisted sample to see it here.
+            {slide === 1 && arr(entries).length === 0 ? (
+              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 8, textAlign: 'center', color: '#ccc', padding: '0 20px', fontSize: 12, pointerEvents: 'none', zIndex: 3 }}>
+                Pick a room and a surface above, then tap a sample below to see it here.
               </div>
             ) : null}
           </div>
-          <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#121212', borderTop: '1px solid ' + G, padding: '6px 10px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <button onClick={() => setSampleOpen(!sampleOpen)} style={{ flex: '0 0 auto', padding: '8px 10px', minHeight: 40, fontSize: 12, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 8 }}>
-                Samples ({samples.length}) {sampleOpen ? 'Hide' : 'Show'}
-              </button>
-              {targetSlot ? (
-                <select value={targetSlot.key} onChange={(e) => { setTargetKey(e.target.value); setToast(''); }} style={{ flex: 1, minWidth: 0, padding: 9, fontSize: 13, borderRadius: 8, border: '1px solid #444', background: '#111', color: '#fff' }}>
-                  {arr(slots).map((s) => <option key={s.key} value={s.key}>{slotLabel(s)} ({s.entry ? (s.entry.status === 'confirmed' ? 'CONFIRMED' : 'PENDING') : 'NOT ADDED'})</option>)}
-                </select>
-              ) : null}
-              <span style={{ fontSize: 11, color: '#bbb', whiteSpace: 'nowrap' }}>{pendingCount} pending</span>
-            </div>
-            {sampleOpen && targetSlot ? (
-              <div>
+          {slide === 1 ? (
+            <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#121212', borderTop: '1px solid ' + G, padding: '6px 10px calc(8px + env(safe-area-inset-bottom, 0px))', maxHeight: '42vh', overflowY: 'auto' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <button onClick={() => setSampleOpen(!sampleOpen)} style={{ flex: '0 0 auto', padding: '8px 10px', minHeight: 40, fontSize: 12, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 8 }}>
+                  Samples ({samples.length}) {sampleOpen ? 'Hide' : 'Show'}
+                </button>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: '#ddd', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeLabel}</span>
+                <span style={{ fontSize: 11, color: '#bbb', whiteSpace: 'nowrap' }}>{pendingCount} pending</span>
+              </div>
+              {sampleOpen ? (
                 <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '10px 0 8px', WebkitOverflowScrolling: 'touch' }}>
                   {samples.length === 0 ? <div style={{ fontSize: 12, color: '#999' }}>Shortlist samples in the showroom with + Shortlist Sample, then tap them here to try on this surface.</div> : null}
                   {arr(samples).map((sm, i) => {
@@ -724,28 +871,34 @@ export default function WholeHouse3DModal({ onClose }) {
                     );
                   })}
                 </div>
-                {targetWarn ? <div style={{ padding: 8, marginBottom: 6, background: '#3a2a08', border: '1px solid #e0a030', borderRadius: 8, color: '#ffd98a', fontSize: 12 }}>{SAFETY_NOTE}</div> : null}
-                {toast ? <div style={{ fontSize: 12, color: '#9fe0ae', marginBottom: 6 }}>{toast}</div> : null}
-                {!target ? (
-                  <div style={{ textAlign: 'center', fontSize: 12, color: '#bbb', padding: '6px 0' }}>Nothing added for {slotLabel(targetSlot)} yet. Tap a sample above to place it here.</div>
-                ) : target.status === 'confirmed' ? (
-                  <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#6fdc8c', padding: '8px 0' }}>Locked / Confirmed. Tap a sample above to try another tile.</div>
-                ) : (
-                  <button onClick={() => lockTarget(null)} style={{ width: '100%', minHeight: 48, padding: 10, fontSize: 14, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 10, marginBottom: 6 }}>
-                    Lock / Confirm This Tile for {slotLabel(targetSlot)}
-                  </button>
-                )}
-                <button onClick={() => setCadId(target ? target.entryId : (arr(entries)[0] ? arr(entries)[0].entryId : 'none'))} style={{ width: '100%', minHeight: 44, padding: 10, fontSize: 13, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 10, marginBottom: 4 }}>
-                  2D Mason Cutting Plan (Tile-CAD)
-                </button>
-              </div>
-            ) : null}
-          </div>
-          <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '8px 10px calc(10px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid #2a2a2a', background: '#101010' }}>
-            {arr(PRESETS).map((p) => <button key={p.key} style={chip(false)} onClick={() => goPreset(p.key)}>{p.label}</button>)}
-          </div>
-        </div>
+              ) : null}
+              {targetWarn ? <div style={{ padding: 8, marginBottom: 6, background: '#3a2a08', border: '1px solid #e0a030', borderRadius: 8, color: '#ffd98a', fontSize: 12 }}>{SAFETY_NOTE}</div> : null}
+              {toast ? <div style={{ fontSize: 12, color: '#9fe0ae', marginBottom: 6 }}>{toast}</div> : null}
 
+              {!target ? (
+                <div style={{ textAlign: 'center', fontSize: 12, color: '#bbb', padding: '6px 0' }}>No tile on {activeLabel} yet. Tap a sample above to preview it.</div>
+              ) : target.status === 'confirmed' ? (
+                <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#6fdc8c', padding: '8px 0' }}>Locked / Confirmed. Tap a sample to try another tile.</div>
+              ) : (
+                <button onClick={() => lockTarget(null)} style={{ width: '100%', minHeight: 52, padding: 10, fontSize: 15, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 10, marginBottom: 6 }}>
+                  Lock / Confirm This Tile
+                </button>
+              )}
+              {target ? (
+                <button onClick={removeTile} style={{ width: '100%', minHeight: 44, padding: 10, fontSize: 14, fontWeight: 700, background: '#111', color: '#ffb4b4', border: '1px solid #ef4444', borderRadius: 10, marginBottom: 6 }}>
+                  Remove Tile
+                </button>
+              ) : null}
+              <button onClick={() => setCadId(target ? target.entryId : (arr(entries)[0] ? arr(entries)[0].entryId : 'none'))} style={{ width: '100%', minHeight: 44, padding: 10, fontSize: 13, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 10 }}>
+                2D Mason Cutting Plan (Tile-CAD)
+              </button>
+            </div>
+          ) : (
+            <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '8px 10px calc(10px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid #2a2a2a', background: '#101010' }}>
+              {arr(PRESETS).map((p) => <button key={p.key} style={chip(false)} onClick={() => goPreset(p.key)}>{p.label}</button>)}
+            </div>
+          )}
+        </div>
         <div style={{ display: tab === 2 ? 'block' : 'none', flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 12px 24px' }}>
           {arr(entries).length === 0 ? <div style={{ color: '#aaa', fontSize: 14, padding: 16 }}>No tiles chosen yet. Rooms without a tile are not counted in boxes, weight or price.</div> : null}
 
