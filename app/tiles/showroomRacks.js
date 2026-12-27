@@ -62,7 +62,8 @@ function resolveSize(sizeKey, firstItem) {
   return { mm, key: '' };
 }
 
-function gridFor(size) {
+function gridFor(size, count) {
+  if (count === 1) return new Array(1, 1);
   if (GRID[size.key]) return GRID[size.key];
   const ar = size.mm[1] / size.mm[0];
   if (ar > 1.6) return new Array(3, 2);
@@ -77,7 +78,7 @@ export function slotCapacity(sizeKey, firstItem) {
 
 function slotLayout(sizeKey, count, firstItem) {
   const size = resolveSize(sizeKey, firstItem);
-  const g = gridFor(size);
+  const g = gridFor(size, count);
   const cols = g[0];
   const rows = g[1];
   const s = Math.min(
@@ -197,10 +198,6 @@ export function populateRackPanels(content, flatPanels, activeIdx, panelObjs, ti
   const panels = safeArr(flatPanels);
   const frameGeo = new THREE.BoxGeometry(2.55, 3.05, 0.07);
   const frameMat = new THREE.MeshStandardMaterial({ color: '#141416', metalness: 0.5, roughness: 0.4 });
-  const holder = new THREE.Group();
-  holder.add(new THREE.Mesh(frameGeo, frameMat));
-  content.add(holder);
-  holder.visible = false;
 
   for (let i = 0; i < panels.length; i++) {
     const p = panels[i];
@@ -271,7 +268,6 @@ export function populateRackPanels(content, flatPanels, activeIdx, panelObjs, ti
     content.add(g);
     panelObjs.push({ group: g, idx: i });
   }
-  content.remove(holder);
 }
 export function createSelectionRing(scene) {
   const ring = new THREE.Mesh(
