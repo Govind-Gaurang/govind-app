@@ -14,10 +14,10 @@ const S = {
 
 const GRIDS = {
   auto: null,
-  one:,
-  two:,
-  four:,
-  six:,
+  one: new Array(1, 1),
+  two: new Array(2, 1),
+  four: new Array(2, 2),
+  six: new Array(3, 2),
 };
 
 function detectSizeFromText(txt) {
