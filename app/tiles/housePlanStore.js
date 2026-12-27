@@ -7,6 +7,7 @@ const EVT = 'morbi-house';
 export const WASTAGE = 10;
 export const TREAD_FT = 1.0;
 export const RISER_FT = 0.58;
+export const DEFAULT_KG_PER_BOX = 27;
 
 export const CATEGORIES = [
   { key: 'hall', label: 'Hall / Living' },
@@ -20,6 +21,8 @@ export const CATEGORIES = [
 export const SURFACES = {
   floor: 'Floor',
   wall: 'Wall',
+  feature_wall: 'Feature / TV Wall',
+  backsplash: 'Kitchen Backsplash',
   exterior_wall: 'Bathroom Exterior Wall',
   steps: 'Staircase Steps',
 };
@@ -36,18 +39,62 @@ export const ROOM_TEMPLATES = [
   { roomId: 'faliyu', roomName: 'Faliyu / Parking', roomCategory: 'faliyu', lengthFt: 20, widthFt: 15, wallHeightFt: 0 },
 ];
 
+function R(roomId, roomName, roomCategory, L, W, H, extra) {
+  return { roomId, roomName, roomCategory, lengthFt: L, widthFt: W, wallHeightFt: H, ...(extra || {}) };
+}
+
+export const HOUSE_PRESETS = [
+  { key: '1bhk', label: '1 BHK Flat', rooms: [
+    R('hall', 'Living Hall', 'hall', 14, 12, 10), R('master', 'Bedroom 1', 'bedroom', 12, 11, 10),
+    R('kitchen', 'Kitchen', 'kitchen', 9, 8, 10), R('bath1', 'Bathroom 1', 'bathroom', 7, 5, 9),
+  ] },
+  { key: '2bhk', label: '2 BHK Flat', rooms: [
+    R('hall', 'Living Hall', 'hall', 16, 13, 10), R('master', 'Master Bedroom', 'bedroom', 13, 12, 10),
+    R('bed2', 'Bedroom 2', 'bedroom', 12, 11, 10), R('kitchen', 'Kitchen', 'kitchen', 10, 9, 10),
+    R('bath1', 'Bathroom 1', 'bathroom', 8, 5, 9), R('bath2', 'Bathroom 2', 'bathroom', 7, 5, 9),
+  ] },
+  { key: '3bhk', label: '3 BHK Flat', rooms: [
+    R('hall', 'Living Hall', 'hall', 18, 14, 10), R('master', 'Master Bedroom', 'bedroom', 14, 12, 10),
+    R('bed2', 'Bedroom 2', 'bedroom', 12, 11, 10), R('kids', 'Bedroom 3', 'bedroom', 11, 10, 10),
+    R('kitchen', 'Kitchen', 'kitchen', 12, 10, 10), R('bath1', 'Bathroom 1', 'bathroom', 8, 6, 9),
+    R('bath2', 'Bathroom 2', 'bathroom', 8, 5, 9), R('bath3', 'Bathroom 3', 'bathroom', 7, 5, 9),
+  ] },
+  { key: '4bhk', label: '4 BHK Bungalow / Duplex', rooms: [
+    R('hall', 'Living Hall', 'hall', 22, 16, 10), R('master', 'Master Bedroom', 'bedroom', 15, 13, 10),
+    R('bed2', 'Bedroom 2', 'bedroom', 13, 12, 10), R('kids', 'Bedroom 3', 'bedroom', 12, 11, 10),
+    R('bed4', 'Bedroom 4', 'bedroom', 12, 11, 10), R('kitchen', 'Kitchen', 'kitchen', 13, 11, 10),
+    R('bath1', 'Bathroom 1', 'bathroom', 8, 6, 9), R('bath2', 'Bathroom 2', 'bathroom', 8, 6, 9),
+    R('bath3', 'Bathroom 3', 'bathroom', 7, 5, 9), R('bath4', 'Bathroom 4', 'bathroom', 7, 5, 9),
+    R('stairs', 'Staircase', 'staircase', 4, 4, 10, { stepCount: 18, stepWidthFt: 4 }),
+    R('faliyu', 'Faliyu / Parking', 'faliyu', 25, 15, 0),
+  ] },
+];
 export function allowedSurfaces(room) {
   const c = room && room.roomCategory;
   if (c === 'staircase') return ['steps'];
   if (c === 'faliyu') return ['floor'];
   if (c === 'bathroom') return ['floor', 'wall', 'exterior_wall'];
-  return ['floor', 'wall'];
+  if (c === 'kitchen') return ['floor', 'wall', 'backsplash'];
+  return ['floor', 'wall', 'feature_wall'];
+}
+
+export function effSurface(e) {
+  if (e && e.surface === 'wall' && e.wallScope === 'feature') return e.roomCategory === 'kitchen' ? 'backsplash' : 'feature_wall';
+  return e ? e.surface : '';
 }
 
 const SKEY = 'morbi_shortlist_v1';
 const SEVT = 'morbi-shortlist';
 export const SHORTLIST_MAX = 20;
 export const SAFETY_NOTE = 'Expert Safety Note: High-Glossy tiles become slippery when wet. Matt, Rustic, or Anti-Skid finish is recommended for Bathroom Floor & Parking.';
+
+export const FLOORS = [
+  { key: 'ground', label: 'Ground Floor' },
+  { key: 'first', label: 'First Floor' },
+  { key: 'second', label: 'Second Floor' },
+  { key: 'terrace', label: 'Terrace' },
+];
+export function floorLabel(k) { const f = FLOORS.find((x) => x.key === k); return f ? f.label : 'Ground Floor'; }
 
 export function isSlippery(item) {
   if (!item) return false;
@@ -148,7 +195,6 @@ export function lookDataUrl(item) {
   lookCache[txt] = url;
   return url;
 }
-
 function num(v, d) { const n = Number(v); return isFinite(n) && n > 0 ? n : d; }
 function r1(n) { return Math.round(n * 10) / 10; }
 
@@ -158,6 +204,8 @@ export function areaFor(surface, room, wallScope) {
   if (surface === 'floor') return r1(L * W);
   if (surface === 'steps') return r1(num(room && room.stepCount, 18) * num(room && room.stepWidthFt, 4) * (TREAD_FT + RISER_FT));
   if (surface === 'exterior_wall') return r1((L + 2 * W) * H);
+  if (surface === 'feature_wall') return r1(L * H);
+  if (surface === 'backsplash') return r1(L * 3);
   if (surface === 'wall') {
     if (wallScope === 'feature') return r1(cat === 'kitchen' ? L * 3 : L * H);
     return r1(2 * (L + W) * H);
@@ -170,7 +218,73 @@ export function calcEntry(e) {
   const area = areaFor(e.surface, room, e.wallScope);
   const spb = num(e.item && e.item.sqft_per_box, 16);
   const manual = Number(e.boxesManual) > 0 ? Math.round(Number(e.boxesManual)) : 0;
-  return { ...e, areaSqft: area, boxes: manual || boxesFor(area, spb, WASTAGE) };
+  const boxes = manual || boxesFor(area, spb, WASTAGE);
+  const pcs = Number(e.item && e.item.pcs_per_box) || 0;
+  return { ...e, areaSqft: area, boxes, pieces: pcs > 0 ? boxes * pcs : 0 };
+}
+
+export function entryKg(e) {
+  const kg = Number(e && e.item && e.item.kg_per_box) || DEFAULT_KG_PER_BOX;
+  return (Number(e && e.boxes) || 0) * kg;
+}
+
+export function vehiclePlan(tons, isExport) {
+  const t = Number(tons) || 0;
+  if (t <= 0) return { label: 'No load yet', capacity: 0, count: 0, fillPct: 0 };
+  if (isExport) {
+    const n = Math.max(1, Math.ceil(t / 26));
+    return { label: (n > 1 ? n + ' x ' : '') + '20ft Export Container', capacity: 26, count: n, fillPct: Math.min(100, (t / (26 * n)) * 100) };
+  }
+  if (t <= 10) return { label: '10-Ton Eicher Truck', capacity: 10, count: 1, fillPct: (t / 10) * 100 };
+  if (t <= 16) return { label: '16-Ton 6-Wheeler Truck', capacity: 16, count: 1, fillPct: (t / 16) * 100 };
+  if (t <= 28) return { label: '28-Ton Trailer', capacity: 28, count: 1, fillPct: (t / 28) * 100 };
+  const n = Math.ceil(t / 28);
+  return { label: n + ' x 28-Ton Trailer', capacity: 28, count: n, fillPct: Math.min(100, (t / (28 * n)) * 100) };
+}
+
+const renderCache = {};
+export async function renderTileDataUrl(item) {
+  if (!item) return '';
+  const real = imgOf(item);
+  if (real) return real;
+  const key = [item.design_code, item.name, item.finish, item.kind].join('|');
+  if (renderCache[key]) return renderCache[key];
+  let url = '';
+  try {
+    const tx = await import('./textures');
+    const dp = await import('./demoPanels');
+    let kind;
+    try { kind = dp.kindFor ? dp.kindFor(item) : undefined; } catch (e) { kind = undefined; }
+    const r = await tx.proceduralTexture(kind);
+    const src = r && r.image ? r.image : r;
+    if (typeof r === 'string') {
+      url = r;
+    } else if (src && typeof document !== 'undefined') {
+      const c = document.createElement('canvas');
+      c.width = 384; c.height = 384;
+      const x = c.getContext('2d');
+      if (src.data && src.width && src.height && typeof src.data.length === 'number') {
+        const tmp = document.createElement('canvas');
+        tmp.width = src.width; tmp.height = src.height;
+        tmp.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(src.data), src.width, src.height), 0, 0);
+        x.drawImage(tmp, 0, 0, 384, 384);
+      } else {
+        x.drawImage(src, 0, 0, 384, 384);
+      }
+      url = c.toDataURL('image/jpeg', 0.8);
+    }
+  } catch (e) { url = ''; }
+  if (!url) url = lookDataUrl(item);
+  renderCache[key] = url;
+  return url;
+}
+
+export async function snapshotItemAsync(item, factory) {
+  const snap = snapshotItem(item, factory);
+  if (snap.texReady || imgOf(item)) return { ...snap, texReady: true };
+  let url = snap.texture_url;
+  try { url = (await renderTileDataUrl(item)) || url; } catch (e) {}
+  return { ...snap, texture_url: url, texReady: true };
 }
 
 export function snapshotItem(item, factory) {
@@ -191,7 +305,8 @@ export function snapshotItem(item, factory) {
     kind: (item && (item.kind || item.body_type)) || 'tile',
     price_inr: pi.inr,
     price_usd: pi.usd,
-    sqft_per_box: pi.sqft,
+    sqft_per_box: Number(sku.sqft_per_box) || pi.sqft,
+    pcs_per_box: Number(sku.pcs_per_box) || 0,
     boxes_20ft: Number(sku.boxes_20ft) || 0,
     kg_per_box: Number(sku.kg_per_box) || 0,
     factory_id: f.id !== undefined ? f.id : (item && item.factory_id),
@@ -207,7 +322,7 @@ export function nextSlot(rooms, entries, cur) {
     arr(allowedSurfaces(r)).forEach((s) => { slots.push({ roomId: r.roomId, roomName: r.roomName, surface: s }); });
   });
   if (!slots.length) return null;
-  const done = (s) => arr(entries).some((e) => e.roomId === s.roomId && e.surface === s.surface && e.status === 'confirmed');
+  const done = (s) => arr(entries).some((e) => e.roomId === s.roomId && effSurface(e) === s.surface && e.status === 'confirmed');
   const start = cur ? slots.findIndex((s) => s.roomId === cur.roomId && s.surface === cur.surface) : -1;
   for (let i = 1; i <= slots.length; i++) {
     const s = slots[(start + i + slots.length) % slots.length];
@@ -232,12 +347,12 @@ function writeShortlist(l) {
 
 export function uid(p) { return (p || 'id') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
-function empty() { return { rooms: [], entries: [] }; }
+function empty() { return { rooms: [], entries: [], mapReady: false }; }
 
 export function readPlan() {
   try {
     const p = JSON.parse(window.localStorage.getItem(KEY) || 'null');
-    if (p && Array.isArray(p.rooms) && Array.isArray(p.entries)) return p;
+    if (p && Array.isArray(p.rooms) && Array.isArray(p.entries)) return { ...p, mapReady: p.mapReady === true };
   } catch (e) {}
   return empty();
 }
@@ -249,6 +364,34 @@ function writePlan(p) {
   } catch (e) {}
 }
 
+export function normRoom(room) {
+  const cat = room.roomCategory || 'hall';
+  return {
+    roomId: room.roomId || uid('r'),
+    roomName: room.roomName || 'Room',
+    roomCategory: cat,
+    lengthFt: num(room.lengthFt, 10),
+    widthFt: num(room.widthFt, 10),
+    wallHeightFt: cat === 'faliyu' ? 0 : num(room.wallHeightFt, 10),
+    stepCount: num(room.stepCount, 18),
+    stepWidthFt: num(room.stepWidthFt, 4),
+    virtual: !!room.virtual,
+  };
+}
+
+export function newRoomFor(kind, existingRooms, customName) {
+  const base = { kitchen: 'Kitchen', bathroom: 'Bathroom', bedroom: 'Bedroom' }[kind];
+  const cat = kind === 'custom' ? 'hall' : kind;
+  const dims = { kitchen:, bathroom:, bedroom:, custom: [12, 10, 10] }[kind] ||;
+  const count = arr(existingRooms).filter((r) => r.roomCategory === cat && !r.virtual).length + 1;
+  return normRoom({
+    roomId: uid('r'),
+    roomName: kind === 'custom' ? (customName || 'Custom Room') : base + ' ' + count,
+    roomCategory: cat,
+    lengthFt: dims[0], widthFt: dims[1], wallHeightFt: dims[2],
+  });
+}
+
 function recalcRoom(plan, roomId) {
   const room = arr(plan.rooms).find((r) => r.roomId === roomId);
   if (!room) return plan;
@@ -257,13 +400,13 @@ function recalcRoom(plan, roomId) {
     entries: arr(plan.entries).map((e) => (e.roomId === roomId ? calcEntry({ ...e, roomName: room.roomName, roomCategory: room.roomCategory, lengthFt: room.lengthFt, widthFt: room.widthFt, wallHeightFt: room.wallHeightFt, stepCount: room.stepCount, stepWidthFt: room.stepWidthFt }) : e)),
   };
 }
-
 export function useHousePlan() {
   const [plan, setPlan] = useState(empty());
   const [shortlist, setShortlist] = useState([]);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const sync = () => setPlan(readPlan());
+    const sync = () => { setPlan(readPlan()); setReady(true); };
     sync();
     window.addEventListener(EVT, sync);
     window.addEventListener('storage', sync);
@@ -284,14 +427,7 @@ export function useHousePlan() {
   }, []);
 
   const addRoom = useCallback((room) => {
-    const r = {
-      roomId: room.roomId || uid('r'),
-      roomName: room.roomName || 'Room',
-      roomCategory: room.roomCategory || 'hall',
-      lengthFt: num(room.lengthFt, 10), widthFt: num(room.widthFt, 10), wallHeightFt: room.roomCategory === 'faliyu' ? 0 : num(room.wallHeightFt, 10),
-      stepCount: num(room.stepCount, 18), stepWidthFt: num(room.stepWidthFt, 4),
-      virtual: !!room.virtual,
-    };
+    const r = normRoom(room);
     mutate((p) => {
       const exists = arr(p.rooms).some((x) => x.roomId === r.roomId);
       const rooms = exists ? arr(p.rooms).map((x) => (x.roomId === r.roomId ? { ...x, ...r } : x)) : arr(p.rooms).concat([r]);
@@ -300,26 +436,43 @@ export function useHousePlan() {
     return r;
   }, [mutate]);
 
+  const setHouseMap = useCallback((rooms) => {
+    const norm = arr(rooms).map(normRoom);
+    mutate((p) => {
+      const ids = {};
+      norm.forEach((r) => { ids[r.roomId] = true; });
+      let np = { ...p, rooms: norm, entries: arr(p.entries).filter((e) => ids[e.roomId]), mapReady: true };
+      norm.forEach((r) => { np = recalcRoom(np, r.roomId); });
+      return np;
+    });
+  }, [mutate]);
+
   const updateRoom = useCallback((roomId, patch) => {
     mutate((p) => recalcRoom({ ...p, rooms: arr(p.rooms).map((x) => (x.roomId === roomId ? { ...x, ...patch } : x)) }, roomId));
   }, [mutate]);
 
   const removeRoom = useCallback((roomId) => {
-    mutate((p) => ({ rooms: arr(p.rooms).filter((x) => x.roomId !== roomId), entries: arr(p.entries).filter((e) => e.roomId !== roomId) }));
+    mutate((p) => ({ ...p, rooms: arr(p.rooms).filter((x) => x.roomId !== roomId), entries: arr(p.entries).filter((e) => e.roomId !== roomId) }));
   }, [mutate]);
 
   const saveEntry = useCallback((input) => {
     const room = addRoom(input.room);
+    let surface = input.surface;
+    let scope = input.wallScope || 'all';
+    if (surface === 'wall' && scope === 'feature') {
+      surface = room.roomCategory === 'kitchen' ? 'backsplash' : 'feature_wall';
+      scope = 'all';
+    }
     const base = {
       entryId: uid('e'), roomId: room.roomId, roomName: room.roomName, roomCategory: room.roomCategory,
-      surface: input.surface, lengthFt: room.lengthFt, widthFt: room.widthFt, wallHeightFt: room.wallHeightFt,
-      stepCount: room.stepCount, stepWidthFt: room.stepWidthFt, wallScope: input.wallScope || 'all',
+      surface, lengthFt: room.lengthFt, widthFt: room.widthFt, wallHeightFt: room.wallHeightFt,
+      stepCount: room.stepCount, stepWidthFt: room.stepWidthFt, wallScope: scope,
       bookmatch: !!input.bookmatch, item: input.item, boxesManual: 0,
       status: input.status === 'confirmed' ? 'confirmed' : 'pending',
     };
     const entry = calcEntry(base);
     mutate((p) => {
-      const rest = arr(p.entries).filter((e) => !(e.roomId === entry.roomId && e.surface === entry.surface));
+      const rest = arr(p.entries).filter((e) => !(e.roomId === entry.roomId && effSurface(e) === entry.surface));
       return { ...p, entries: rest.concat([entry]) };
     });
     return entry;
@@ -350,6 +503,12 @@ export function useHousePlan() {
     if (cur.some((s) => shortlistKey(s) === k)) return 'exists';
     if (cur.length >= SHORTLIST_MAX) return 'full';
     writeShortlist(cur.concat([snap]));
+    if (!imgOf(item)) {
+      snapshotItemAsync(item, factory).then((sn) => {
+        const list = readShortlist();
+        writeShortlist(list.map((x) => (shortlistKey(x) === shortlistKey(sn) ? { ...x, texture_url: sn.texture_url } : x)));
+      }).catch(() => {});
+    }
     return 'added';
   }, []);
 
@@ -366,12 +525,19 @@ export function useHousePlan() {
     entries.forEach((e) => { roomIds[e.roomId] = true; });
     return {
       rooms: Object.keys(roomIds).length,
+      mapRooms: arr(plan.rooms).filter((r) => !r.virtual).length,
       entries: entries.length,
       confirmed: entries.filter((e) => e.status === 'confirmed').length,
       sqft: r1(entries.reduce((s, e) => s + (Number(e.areaSqft) || 0), 0)),
       boxes: entries.reduce((s, e) => s + (Number(e.boxes) || 0), 0),
+      pieces: entries.reduce((s, e) => s + (Number(e.pieces) || 0), 0),
+      tons: Math.round((entries.reduce((s, e) => s + entryKg(e), 0) / 1000) * 100) / 100,
     };
   }, [plan]);
 
-  return { plan, shortlist, rooms: arr(plan.rooms), entries: arr(plan.entries), totals, lockEntry, swapEntryItem, addToShortlist, removeFromShortlist, clearShortlist, addRoom, updateRoom, removeRoom, saveEntry, updateEntry, removeEntry, clearPlan };
+  return {
+    plan, ready, mapReady: plan.mapReady === true, shortlist, rooms: arr(plan.rooms), entries: arr(plan.entries), totals,
+    setHouseMap, lockEntry, swapEntryItem, addToShortlist, removeFromShortlist, clearShortlist,
+    addRoom, updateRoom, removeRoom, saveEntry, updateEntry, removeEntry, clearPlan,
+  };
 }
