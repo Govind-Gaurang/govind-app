@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { proceduralTexture } from './textures';
 import { kindFor, safeArr } from './demoPanels';
 
-export const RACK_POS = [4.2, 0, -4.6];
+export const RACK_POS = new Array(4.2, 0, -4.6);
 
 const USE_W = 2.35;
 const USE_H = 2.85;
@@ -11,39 +11,47 @@ const CENTER_Y = 1.72;
 const TILE_WINDOW = 2;
 const FRAME_WINDOW = 6;
 
-const KNOWN_MM = [, [400, 400], [600, 600], [600, 1200], [1200, 600], [800, 2400], [1200, 1800], [1200, 2400],
-];
+const KNOWN_MM = new Array(
+  new Array(300, 450),
+  new Array(400, 400),
+  new Array(600, 600),
+  new Array(600, 1200),
+  new Array(1200, 600),
+  new Array(800, 2400),
+  new Array(1200, 1800),
+  new Array(1200, 2400)
+);
 
 const GRID = {
-  '300x450':,
-  '400x400':,
-  '600x600':,
-  '600x1200':,
-  '1200x600':,
-  '800x2400':,
-  '1200x1800':,
-  '1200x2400':,
+  '300x450': new Array(3, 2),
+  '400x400': new Array(3, 3),
+  '600x600': new Array(2, 2),
+  '600x1200': new Array(3, 2),
+  '1200x600': new Array(2, 3),
+  '800x2400': new Array(3, 1),
+  '1200x1800': new Array(2, 1),
+  '1200x2400': new Array(2, 1),
 };
 
 function parseMm(str) {
   const s = String(str || '').toLowerCase();
   let m = s.match(/(\d{3,4})\s*[x*\u00d7]\s*(\d{3,4})/);
-  if (m) return [Number(m[1]), Number(m[2])];
+  if (m) return new Array(Number(m[1]), Number(m[2]));
   m = s.match(/(\d+(?:\.\d+)?)\s*[x*\u00d7]\s*(\d+(?:\.\d+)?)\s*(in|inch|inches|ft|feet)/);
   if (m) {
     const f = /^in/.test(m[3]) ? 25.4 : 304.8;
-    return [Number(m[1]) * f, Number(m[2]) * f];
+    return new Array(Number(m[1]) * f, Number(m[2]) * f);
   }
-  if (/15\s*mm|counter/.test(s)) return;
+  if (/15\s*mm|counter/.test(s)) return new Array(800, 2400);
   return null;
 }
 
 function resolveSize(sizeKey, firstItem) {
-  const cands = [sizeKey];
+  const cands = new Array(sizeKey);
   if (firstItem) cands.push(firstItem.size_code, firstItem.size_label, firstItem.size_key, firstItem.size);
   let mm = null;
   for (let i = 0; i < cands.length && !mm; i++) mm = parseMm(cands[i]);
-  if (!mm) mm =;
+  if (!mm) mm = new Array(600, 600);
   let best = null;
   let bestErr = 1e9;
   KNOWN_MM.forEach((k) => {
@@ -57,9 +65,9 @@ function resolveSize(sizeKey, firstItem) {
 function gridFor(size) {
   if (GRID[size.key]) return GRID[size.key];
   const ar = size.mm[1] / size.mm[0];
-  if (ar > 1.6) return;
-  if (ar < 0.62) return;
-  return;
+  if (ar > 1.6) return new Array(3, 2);
+  if (ar < 0.62) return new Array(2, 3);
+  return new Array(2, 2);
 }
 
 export function slotCapacity(sizeKey, firstItem) {
@@ -82,7 +90,7 @@ function slotLayout(sizeKey, count, firstItem) {
   const usedRows = Math.max(1, Math.ceil(n / cols));
   const blockH = usedRows * th + (usedRows - 1) * GAP;
   const topY = CENTER_Y + blockH / 2 - th / 2;
-  const out = [];
+  const out = new Array();
   for (let r = 0; r < usedRows; r++) {
     const inRow = Math.min(cols, n - r * cols);
     const startX = -((inRow * tw + (inRow - 1) * GAP) / 2) + tw / 2;
@@ -97,7 +105,7 @@ function disposeObject(root) {
   root.traverse((o) => {
     if (o.userData) o.userData.disposed = true;
     if (o.geometry && o.geometry.dispose) o.geometry.dispose();
-    const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+    const mats = Array.isArray(o.material) ? o.material : (o.material ? new Array(o.material) : new Array());
     mats.forEach((m) => {
       if (!m) return;
       if (m.map && m.map.dispose) m.map.dispose();
