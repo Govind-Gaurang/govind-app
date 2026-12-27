@@ -382,7 +382,7 @@ export function normRoom(room) {
 export function newRoomFor(kind, existingRooms, customName) {
   const base = { kitchen: 'Kitchen', bathroom: 'Bathroom', bedroom: 'Bedroom' }[kind];
   const cat = kind === 'custom' ? 'hall' : kind;
-  const dims = { kitchen:, bathroom:, bedroom:, custom: [12, 10, 10] }[kind] ||;
+  const dims = { kitchen: new Array(12, 10, 10), bathroom: new Array(8, 6, 9), bedroom: new Array(12, 11, 10), custom: new Array(12, 10, 10) }[kind] || new Array(12, 10, 10);
   const count = arr(existingRooms).filter((r) => r.roomCategory === cat && !r.virtual).length + 1;
   return normRoom({
     roomId: uid('r'),
