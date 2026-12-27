@@ -299,3 +299,4 @@ export async function stickerTexture(text) {
   x.fillText(String(text || '').toUpperCase(), 256, 50, 490);
   return finish(c, 4);
 }
+export function createTileTexture(kind) { return proceduralTexture(kind); }
