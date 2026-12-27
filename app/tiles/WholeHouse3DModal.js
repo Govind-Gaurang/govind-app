@@ -1108,14 +1108,12 @@ export default function WholeHouse3DModal({ onClose }) {
                 <button onClick={masterOrder} style={{ width: '100%', minHeight: 50, padding: 12, marginBottom: 10, background: G, color: '#000', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 10 }}>
                   Send Master Multi-Factory Order
                 </button>
-              ) : null}
+                            ) : null}
               <button onClick={() => hp.clearPlan()} style={{ width: '100%', padding: 10, background: 'none', color: '#ddd', border: '1px solid #555', borderRadius: 8, fontSize: 13 }}>Clear my house plan</button>
             </div>
-          ) : null}
         </div>
       </div>
-
-      {docOpen && docData ? (
+  {docOpen && docData ? (
         <div style={{ position: 'fixed', inset: 0, zIndex: 95, background: '#0d0d0d', color: '#fff', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderBottom: '1px solid #2a2a2a' }}>
             <button onClick={() => setDocOpen(false)} style={{ padding: '8px 12px', minHeight: 40, background: 'none', color: '#fff', border: '1px solid #555', borderRadius: 8, fontSize: 13 }}>Close</button>
