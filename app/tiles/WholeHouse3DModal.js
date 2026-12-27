@@ -125,21 +125,24 @@ function StatusBadge({ status }) {
     </span>
   );
 }
-function HouseMapSetup({ initialRooms, hasEntries, onGenerate, onCancel }) {
+function HouseMapSetup({ initialRooms, initialLabel, hasEntries, onGenerate, onCancel }) {
   const [draft, setDraft] = useState(() => arr(initialRooms).filter((r) => !r.virtual).map((r) => ({ ...r })));
   const [customName, setCustomName] = useState('');
   const [note, setNote] = useState('');
+  const [label, setLabel] = useState(initialLabel || 'Custom House Map');
 
   const usePreset = (p) => {
     setDraft(arr(p.rooms).map((r) => ({ ...r })));
+    setLabel(p.label);
     setNote(hasEntries ? 'Rooms that are not part of this map will lose their tile selection.' : '');
   };
   const add = (kind) => {
     setDraft((d) => arr(d).concat(new Array(newRoomFor(kind, d, customName.trim()))));
+    setLabel('Custom House Map');
     if (kind === 'custom') setCustomName('');
   };
   const edit = (id, k, v) => setDraft((d) => arr(d).map((r) => (r.roomId === id ? { ...r, [k]: v } : r)));
-  const remove = (id) => setDraft((d) => arr(d).filter((r) => r.roomId !== id));
+  const remove = (id) => { setDraft((d) => arr(d).filter((r) => r.roomId !== id)); setLabel('Custom House Map'); };
 
   const sbtn = { padding: '11px 12px', minHeight: 44, fontSize: 13, fontWeight: 700, borderRadius: 10, border: '1px solid ' + G, background: '#111', color: G };
   const num = { width: '100%', boxSizing: 'border-box', padding: 8, fontSize: 15, borderRadius: 8, border: '1px solid #444', background: '#111', color: '#fff' };
@@ -148,6 +151,7 @@ function HouseMapSetup({ initialRooms, hasEntries, onGenerate, onCancel }) {
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 12 }}>
       <div style={{ color: G, fontWeight: 700, fontSize: 16, marginBottom: 4 }}>Set up your house map</div>
+      <div style={{ display: 'inline-block', padding: '4px 10px', borderRadius: 14, border: '1px solid ' + G, color: G, fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Selected layout: {label}</div>
       <div style={{ fontSize: 12, color: '#aaa', marginBottom: 10 }}>Pick a quick preset or add rooms one by one. Edit each room size, then generate your 3D house. You only pay for the rooms where you choose tiles.</div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
@@ -192,7 +196,7 @@ function HouseMapSetup({ initialRooms, hasEntries, onGenerate, onCancel }) {
         </div>
       ))}
 
-      <button disabled={arr(draft).length === 0} onClick={() => onGenerate(draft)} style={{ width: '100%', minHeight: 52, padding: 12, marginTop: 6, background: G, color: '#000', fontWeight: 700, fontSize: 16, border: 'none', borderRadius: 12, opacity: arr(draft).length === 0 ? 0.5 : 1 }}>
+      <button disabled={arr(draft).length === 0} onClick={() => onGenerate(draft, label)} style={{ width: '100%', minHeight: 52, padding: 12, marginTop: 6, background: G, color: '#000', fontWeight: 700, fontSize: 16, border: 'none', borderRadius: 12, opacity: arr(draft).length === 0 ? 0.5 : 1 }}>
         Generate My 3D House
       </button>
       {onCancel ? <button onClick={onCancel} style={{ width: '100%', minHeight: 44, padding: 10, marginTop: 8, background: 'none', color: '#ddd', border: '1px solid #555', borderRadius: 10, fontSize: 14 }}>Cancel</button> : null}
@@ -454,7 +458,7 @@ export default function WholeHouse3DModal({ onClose }) {
         const sideWall = () => (wl ? tiled(wl, b.d, h) : wallN);
         const extBack = ex ? tiled(ex, b.w, h) : wallN;
         add(new THREE.BoxGeometry(b.w, h, t), new Array(wallN, wallN, topM, topM, intBack, extBack), b.x + b.w / 2, h / 2, b.z + t / 2);
-        add(new THREE.BoxGeometry(t, h, b.d), new Array(sideWall(), ex ? tiled(ex, b.d, h) : wallN, topM, topM, wallN, wallN), b.x + t / 2, h / 2, b.z + b.d / 2);
+        add(new THREE.BoxGeometry(t, h, b.d), new Array(sideWall(), ex ? tiled(ex, b.d, h) : wallN, topM, topM, wallN, wallN], b.x + t / 2, h / 2, b.z + b.d / 2);
         add(new THREE.BoxGeometry(t, h, b.d), new Array(ex ? tiled(ex, b.d, h) : wallN, sideWall(), topM, topM, wallN, wallN), b.x + b.w - t / 2, h / 2, b.z + b.d / 2);
 
         if (kitchen) {
@@ -591,9 +595,27 @@ export default function WholeHouse3DModal({ onClose }) {
   const sl = (e) => pillLabel(effSurface(e), e.roomCategory);
 
   function chooseRoom(id) {
+    const r = arr(mapRooms).find((x) => x.roomId === id);
+    const first = r ? (pillSurfaces(r)[0] || '') : '';
+    const en = arr(entries).find((e) => e.roomId === id && effSurface(e) === first);
     setSelRoomId(id);
     setSelSurface('');
     setToast('');
+    setSampleOpen(!(en && en.status === 'confirmed'));
+  }
+
+  function chooseSurface(s) {
+    const en = activeRoom ? arr(entries).find((e) => e.roomId === activeRoom.roomId && effSurface(e) === s) : null;
+    setSelSurface(s);
+    setToast('');
+    setSampleOpen(!(en && en.status === 'confirmed'));
+  }
+
+  function applyAll() {
+    if (!activeRoom) return;
+    const r = hp.applyToSimilarRooms(activeRoom.roomId);
+    if (r.tiles > 0) setToast('Copied Floor / Wall tiles of ' + activeRoom.roomName + ' to ' + r.rooms + ' other room' + (r.rooms > 1 ? 's' : '') + '.');
+    else setToast('Add a Floor or Wall tile to ' + activeRoom.roomName + ' first.');
   }
 
   function applySample(sm) {
@@ -623,8 +645,10 @@ export default function WholeHouse3DModal({ onClose }) {
     const nxt = arr(entries).find((e) => e.entryId !== t.entryId && e.status !== 'confirmed');
     if (nxt) {
       setSelRoomId(nxt.roomId); setSelSurface(effSurface(nxt));
+      setSampleOpen(true);
       setToast('Locked ' + t.roomName + ' - ' + sl(t) + '. Next: ' + nxt.roomName + ' - ' + sl(nxt) + '.');
     } else {
+      setSampleOpen(false);
       setToast('Locked ' + t.roomName + ' - ' + sl(t) + '. Every added surface is confirmed. Pick another room or place your order.');
     }
   }
@@ -643,8 +667,8 @@ export default function WholeHouse3DModal({ onClose }) {
     st.goal = { ...g }; st.anim = true;
   }
 
-  function generateHouse(rooms) {
-    hp.setHouseMap(rooms);
+  function generateHouse(rooms, label) {
+    hp.setHouseMap(rooms, label);
     setEditMap(false);
     setSelRoomId('');
     setSelSurface('');
@@ -785,18 +809,33 @@ export default function WholeHouse3DModal({ onClose }) {
     );
   }
 
+  const shortMap = (hp.mapLabel || (arr(hp.rooms).length ? 'Custom House Map' : '')).split(' / ')[0];
+  const cat0 = activeRoom ? activeRoom.roomCategory : '';
+  const similarCount = activeRoom ? arr(mapRooms).filter((r) => r.roomId !== activeRoom.roomId && r.roomCategory === cat0).length : 0;
+  const canApplyAll = !!activeRoom && (cat0 === 'bedroom' || cat0 === 'bathroom') && similarCount > 0
+    && arr(entries).some((e) => e.roomId === activeRoom.roomId && (effSurface(e) === 'floor' || effSurface(e) === 'wall'));
+  const applyLabel = cat0 === 'bedroom' ? 'Apply to All Bedrooms' : 'Apply to All Bathrooms';
+  const chipO = (on) => ({ flex: '0 0 auto', padding: '6px 10px', minHeight: 34, fontSize: 12, fontWeight: 700, borderRadius: 16, border: '1px solid ' + G, background: on ? G : 'rgba(0,0,0,0.72)', color: on ? '#000' : G, whiteSpace: 'nowrap' });
+
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 90, background: '#0d0d0d', color: '#fff', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ position: 'relative', zIndex: 30, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderBottom: '1px solid #2a2a2a', flexWrap: 'wrap' }}>
-        <button onClick={onClose} style={{ padding: '10px 12px', minHeight: 40, background: 'none', color: '#fff', border: '1px solid #555', borderRadius: 8, fontSize: 14 }}>Back</button>
-        <strong style={{ color: G, flex: 1, fontSize: 15 }}>My 3D House and Multi-Room Order</strong>
-        {!showSetup ? <button onClick={() => setEditMap(true)} style={{ padding: '9px 12px', minHeight: 40, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 8, fontSize: 12, fontWeight: 700 }}>Edit House Map</button> : null}
-        <CurrencySwitcher code={code} setCode={setCode} live={live} />
+      <div style={{ position: 'relative', zIndex: 30, display: 'flex', alignItems: 'center', gap: 6, padding: '6px 8px', borderBottom: '1px solid #2a2a2a' }}>
+        <button onClick={onClose} style={{ padding: '8px 10px', minHeight: 40, background: 'none', color: '#fff', border: '1px solid #555', borderRadius: 8, fontSize: 13 }}>Back</button>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 10, color: '#999', lineHeight: 1.1 }}>My 3D House</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: G, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Active Map: {shortMap || 'Not set yet'}</div>
+        </div>
+        {!showSetup ? (
+          <button onClick={() => setEditMap(true)} style={{ padding: '6px 10px', minHeight: 40, maxWidth: 132, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 8, fontSize: 11, fontWeight: 700, lineHeight: 1.15 }}>
+            Change House (1/2/3/4 BHK)
+          </button>
+        ) : null}
       </div>
 
       {showSetup ? (
         <HouseMapSetup
           initialRooms={hp.rooms}
+          initialLabel={hp.mapLabel}
           hasEntries={arr(entries).length > 0}
           onGenerate={generateHouse}
           onCancel={hp.mapReady ? () => setEditMap(false) : null}
@@ -804,42 +843,44 @@ export default function WholeHouse3DModal({ onClose }) {
       ) : null}
 
       <div style={{ display: showSetup ? 'none' : 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-        <div style={{ position: 'relative', zIndex: 30, display: 'flex', gap: 6, padding: '8px 10px' }}>
-          <button style={{ ...chip(tab === 1), flex: 1 }} onClick={() => setTab(1)}>3D House Walkthrough</button>
-          <button style={{ ...chip(tab === 2), flex: 1 }} onClick={() => setTab(2)}>Room-by-Room Estimate and Bulk Order</button>
+        <div style={{ position: 'relative', zIndex: 30, display: 'flex', gap: 6, padding: '5px 8px' }}>
+          <button style={{ ...chip(tab === 1), flex: 1, minHeight: 36 }} onClick={() => setTab(1)}>3D House Walkthrough</button>
+          <button style={{ ...chip(tab === 2), flex: 1, minHeight: 36 }} onClick={() => setTab(2)}>Room-by-Room Estimate</button>
         </div>
 
         <div style={{ display: tab === 1 ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-          <div style={{ position: 'relative', zIndex: 30, display: 'flex', gap: 6, padding: '0 10px 6px' }}>
-            <button style={{ ...chip(slide === 1), flex: 1, whiteSpace: 'normal', lineHeight: 1.2 }} onClick={() => setSlide(1)}>Slide 1: Active Room Focus</button>
-            <button style={{ ...chip(slide === 2), flex: 1, whiteSpace: 'normal', lineHeight: 1.2 }} onClick={() => setSlide(2)}>Slide 2: Full House Top View</button>
-          </div>
-
-          {slide === 1 ? (
-            <div style={{ position: 'relative', zIndex: 30, padding: '0 10px 6px' }}>
-              <select value={activeRoom ? activeRoom.roomId : ''} onChange={(e) => chooseRoom(e.target.value)} style={{ width: '100%', boxSizing: 'border-box', padding: 10, fontSize: 15, borderRadius: 8, border: '1px solid ' + G, background: '#111', color: '#fff' }}>
-                {arr(mapRooms).map((r) => {
-                  const n = arr(entries).filter((e) => e.roomId === r.roomId).length;
-                  return <option key={r.roomId} value={r.roomId}>{r.roomName}{n ? ' (' + n + ' tile' + (n > 1 ? 's' : '') + ')' : ''}</option>;
-                })}
-              </select>
-              <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingTop: 6, WebkitOverflowScrolling: 'touch' }}>
-                {arr(pills).map((s) => {
-                  const en = activeRoom ? arr(entries).find((e) => e.roomId === activeRoom.roomId && effSurface(e) === s) : null;
-                  return (
-                    <button key={s} style={chip(s === activeSurface)} onClick={() => { setSelSurface(s); setToast(''); }}>
-                      {pillLabel(s, activeRoom ? activeRoom.roomCategory : '')}{en ? (en.status === 'confirmed' ? ' - Locked' : ' - Pending') : ''}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-
-          <div style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 140, overflow: 'hidden' }}>
+          <div style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 200, overflow: 'hidden' }}>
             <div ref={setHostEl} style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1 }} />
             {!webglOk ? <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, textAlign: 'center', color: '#ccc', zIndex: 3 }}>3D is not supported on this device. Your room list and estimate still work.</div> : null}
             <div ref={overlayRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 2 }} />
+
+            <div style={{ position: 'absolute', top: 6, left: 6, right: 6, zIndex: 6, pointerEvents: 'none' }}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <button style={{ ...chipO(slide === 1), pointerEvents: 'auto' }} onClick={() => setSlide(1)}>Room Focus</button>
+                <button style={{ ...chipO(slide === 2), pointerEvents: 'auto' }} onClick={() => setSlide(2)}>Top View</button>
+                {slide === 1 ? (
+                  <select value={activeRoom ? activeRoom.roomId : ''} onChange={(e) => chooseRoom(e.target.value)} style={{ pointerEvents: 'auto', flex: 1, minWidth: 90, boxSizing: 'border-box', minHeight: 36, padding: '6px 8px', fontSize: 13, borderRadius: 8, border: '1px solid ' + G, background: 'rgba(0,0,0,0.78)', color: '#fff' }}>
+                    {arr(mapRooms).map((r) => {
+                      const n = arr(entries).filter((e) => e.roomId === r.roomId).length;
+                      return <option key={r.roomId} value={r.roomId}>{r.roomName}{n ? ' (' + n + ')' : ''}</option>;
+                    })}
+                  </select>
+                ) : null}
+              </div>
+              {slide === 1 ? (
+                <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingTop: 6, pointerEvents: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                  {arr(pills).map((s) => {
+                    const en = activeRoom ? arr(entries).find((e) => e.roomId === activeRoom.roomId && effSurface(e) === s) : null;
+                    return (
+                      <button key={s} style={chipO(s === activeSurface)} onClick={() => chooseSurface(s)}>
+                        {pillLabel(s, activeRoom ? activeRoom.roomCategory : '')}{en ? (en.status === 'confirmed' ? ' - Locked' : ' - Pending') : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+
             {slide === 1 && arr(entries).length === 0 ? (
               <div style={{ position: 'absolute', left: 0, right: 0, bottom: 8, textAlign: 'center', color: '#ccc', padding: '0 20px', fontSize: 12, pointerEvents: 'none', zIndex: 3 }}>
                 Pick a room and a surface above, then tap a sample below to see it here.
@@ -847,59 +888,73 @@ export default function WholeHouse3DModal({ onClose }) {
             ) : null}
           </div>
           {slide === 1 ? (
-            <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#121212', borderTop: '1px solid ' + G, padding: '6px 10px calc(8px + env(safe-area-inset-bottom, 0px))', maxHeight: '42vh', overflowY: 'auto' }}>
+            <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#121212', borderTop: '1px solid ' + G, padding: '5px 8px calc(6px + env(safe-area-inset-bottom, 0px))', maxHeight: '34vh', overflowY: 'auto' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <button onClick={() => setSampleOpen(!sampleOpen)} style={{ flex: '0 0 auto', padding: '8px 10px', minHeight: 40, fontSize: 12, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 8 }}>
+                <button onClick={() => setSampleOpen(!sampleOpen)} style={{ flex: '0 0 auto', padding: '6px 10px', minHeight: 34, fontSize: 11, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 8 }}>
                   Samples ({samples.length}) {sampleOpen ? 'Hide' : 'Show'}
                 </button>
                 <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: '#ddd', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeLabel}</span>
                 <span style={{ fontSize: 11, color: '#bbb', whiteSpace: 'nowrap' }}>{pendingCount} pending</span>
               </div>
               {sampleOpen ? (
-                <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '10px 0 8px', WebkitOverflowScrolling: 'touch' }}>
+                <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 0 4px', WebkitOverflowScrolling: 'touch' }}>
                   {samples.length === 0 ? <div style={{ fontSize: 12, color: '#999' }}>Shortlist samples in the showroom with + Shortlist Sample, then tap them here to try on this surface.</div> : null}
                   {arr(samples).map((sm, i) => {
                     const on = !!(target && String(target.item.id) === String(sm.id) && target.item.design_code === sm.design_code);
                     return (
-                      <div key={String(sm.id) + sm.design_code + i} style={{ position: 'relative', flex: '0 0 auto', width: 60 }}>
+                      <div key={String(sm.id) + sm.design_code + i} style={{ position: 'relative', flex: '0 0 auto', width: 62 }}>
                         <button onClick={() => applySample(sm)} style={{ width: '100%', padding: 0, background: 'none', border: 'none', color: '#ddd', textAlign: 'center' }}>
-                          <div style={{ width: 54, height: 54, margin: '0 auto', borderRadius: 8, border: on ? '3px solid ' + G : '1px solid #444', boxSizing: 'border-box', backgroundColor: '#222', backgroundImage: sm.texture_url ? 'url(' + sm.texture_url + ')' : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }} />
+                          <div style={{ width: 46, height: 46, margin: '0 auto', borderRadius: 8, border: on ? '3px solid ' + G : '1px solid #444', boxSizing: 'border-box', backgroundColor: '#222', backgroundImage: sm.texture_url ? 'url(' + sm.texture_url + ')' : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }} />
                           <div style={{ fontSize: 9, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(i + 1) + '. ' + (sm.design_code || sm.name)}</div>
+                          <div style={{ fontSize: 9, color: G, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sm.size || sm.size_code || '-'}</div>
                         </button>
-                        <button aria-label="Remove sample" onClick={() => { hp.removeFromShortlist(sm); setToast('Removed ' + (sm.design_code || sm.name) + ' from your samples.'); }} style={{ position: 'absolute', top: -6, right: -2, width: 22, height: 22, borderRadius: 11, border: '1px solid #000', background: '#e5e7eb', color: '#000', fontSize: 14, lineHeight: '18px', fontWeight: 700, padding: 0, cursor: 'pointer' }}>&times;</button>
+                        <button aria-label="Remove sample" onClick={() => { hp.removeFromShortlist(sm); setToast('Removed ' + (sm.design_code || sm.name) + ' from your samples.'); }} style={{ position: 'absolute', top: -6, right: 0, width: 22, height: 22, borderRadius: 11, border: '1px solid #000', background: '#e5e7eb', color: '#000', fontSize: 14, lineHeight: '18px', fontWeight: 700, padding: 0, cursor: 'pointer' }}>&times;</button>
                       </div>
                     );
                   })}
                 </div>
               ) : null}
-              {targetWarn ? <div style={{ padding: 8, marginBottom: 6, background: '#3a2a08', border: '1px solid #e0a030', borderRadius: 8, color: '#ffd98a', fontSize: 12 }}>{SAFETY_NOTE}</div> : null}
-              {toast ? <div style={{ fontSize: 12, color: '#9fe0ae', marginBottom: 6 }}>{toast}</div> : null}
+              {targetWarn ? <div style={{ padding: 6, margin: '4px 0', background: '#3a2a08', border: '1px solid #e0a030', borderRadius: 8, color: '#ffd98a', fontSize: 11 }}>{SAFETY_NOTE}</div> : null}
+              {toast ? <div style={{ fontSize: 11.5, color: '#9fe0ae', margin: '4px 0' }}>{toast}</div> : null}
 
-              {!target ? (
-                <div style={{ textAlign: 'center', fontSize: 12, color: '#bbb', padding: '6px 0' }}>No tile on {activeLabel} yet. Tap a sample above to preview it.</div>
-              ) : target.status === 'confirmed' ? (
-                <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#6fdc8c', padding: '8px 0' }}>Locked / Confirmed. Tap a sample to try another tile.</div>
-              ) : (
-                <button onClick={() => lockTarget(null)} style={{ width: '100%', minHeight: 52, padding: 10, fontSize: 15, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 10, marginBottom: 6 }}>
-                  Lock / Confirm This Tile
+              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                {!target ? (
+                  <div style={{ flex: 1, textAlign: 'center', fontSize: 12, color: '#bbb', padding: '8px 0' }}>No tile on {activeLabel} yet. Tap a sample to preview it.</div>
+                ) : target.status === 'confirmed' ? (
+                  <div style={{ flex: 1, textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#6fdc8c', padding: '10px 0' }}>Locked / Confirmed</div>
+                ) : (
+                  <button onClick={() => lockTarget(null)} style={{ flex: 2, minHeight: 44, padding: 8, fontSize: 14, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 10 }}>
+                    Lock / Confirm This Tile
+                  </button>
+                )}
+                {target ? (
+                  <button onClick={removeTile} style={{ flex: 1, minHeight: 44, padding: 8, fontSize: 13, fontWeight: 700, background: '#111', color: '#ffb4b4', border: '1px solid #ef4444', borderRadius: 10 }}>
+                    Remove Tile
+                  </button>
+                ) : null}
+              </div>
+              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                {canApplyAll ? (
+                  <button onClick={applyAll} style={{ flex: 1, minHeight: 38, padding: 6, fontSize: 12, fontWeight: 700, background: G, color: '#000', border: 'none', borderRadius: 10 }}>
+                    {applyLabel}
+                  </button>
+                ) : null}
+                <button onClick={() => setCadId(target ? target.entryId : (arr(entries)[0] ? arr(entries)[0].entryId : 'none'))} style={{ flex: 1, minHeight: 38, padding: 6, fontSize: 12, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 10 }}>
+                  2D Mason Cutting Plan (Tile-CAD)
                 </button>
-              )}
-              {target ? (
-                <button onClick={removeTile} style={{ width: '100%', minHeight: 44, padding: 10, fontSize: 14, fontWeight: 700, background: '#111', color: '#ffb4b4', border: '1px solid #ef4444', borderRadius: 10, marginBottom: 6 }}>
-                  Remove Tile
-                </button>
-              ) : null}
-              <button onClick={() => setCadId(target ? target.entryId : (arr(entries)[0] ? arr(entries)[0].entryId : 'none'))} style={{ width: '100%', minHeight: 44, padding: 10, fontSize: 13, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 10 }}>
-                2D Mason Cutting Plan (Tile-CAD)
-              </button>
+              </div>
             </div>
           ) : (
-            <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '8px 10px calc(10px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid #2a2a2a', background: '#101010' }}>
+            <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '6px 8px calc(8px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid #2a2a2a', background: '#101010' }}>
               {arr(PRESETS).map((p) => <button key={p.key} style={chip(false)} onClick={() => goPreset(p.key)}>{p.label}</button>)}
             </div>
           )}
         </div>
         <div style={{ display: tab === 2 ? 'block' : 'none', flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 12px 24px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 0 8px' }}>
+            <span style={{ fontSize: 12, color: '#aaa' }}>Currency</span>
+            <CurrencySwitcher code={code} setCode={setCode} live={live} />
+          </div>
           {arr(entries).length === 0 ? <div style={{ color: '#aaa', fontSize: 14, padding: 16 }}>No tiles chosen yet. Rooms without a tile are not counted in boxes, weight or price.</div> : null}
 
           {arr(entries).length ? (
@@ -956,3 +1011,11 @@ export default function WholeHouse3DModal({ onClose }) {
     </div>
   );
 }
+
+
+
+
+
+
+
+
