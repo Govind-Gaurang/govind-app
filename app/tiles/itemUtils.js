@@ -3,7 +3,7 @@ import { DEFAULT_SQFT_PER_BOX } from './demoPanels';
 
 export const G = typeof GOLD === 'string' && GOLD ? GOLD : '#d4af37';
 
-export const SIZE_TABS = [
+export const SIZE_TABS = new Array(
   { key: '600x1200', label: '600x1200 mm (2x4 ft)' },
   { key: '300x450', label: '300x450 mm (12x18 in)' },
   { key: '600x600', label: '600x600 mm (2x2 ft)' },
@@ -12,18 +12,18 @@ export const SIZE_TABS = [
   { key: '800x2400', label: '800x2400 mm (15mm Counter)' },
   { key: '1200x1800', label: '1200x1800 mm (4x6 Slab)' },
   { key: '1200x2400', label: '1200x2400 mm (4x8 Slab)' },
-  { key: 'all', label: 'All Sizes' },
-];
+  { key: 'all', label: 'All Sizes' }
+);
 
 const FT_MM = {
   '2x4': '600x1200', '4x2': '1200x600', '2x2': '600x600', '12x18': '300x450',
   '16x16': '400x400', '15mm': '800x2400', '4x6': '1200x1800', '4x8': '1200x2400',
 };
 
-export function arr(x) { return Array.isArray(x) ? x : []; }
+export function arr(x) { return Array.isArray(x) ? x : new Array(); }
 
 export function normSize(it) {
-  const src = it ? [it.size_code, it.size_label, it.size_key, it.size] : [];
+  const src = it ? new Array(it.size_code, it.size_label, it.size_key, it.size) : new Array();
   for (let i = 0; i < src.length; i++) {
     const raw = String(src[i] || '');
     const m = raw.match(/(\d{3,4})\s*[xX*\u00d7]\s*(\d{3,4})/);
@@ -39,16 +39,15 @@ export function normSize(it) {
 
 export function tileMm(it) {
   const k = normSize(it);
-  if (!k) return;
+  if (!k) return new Array(600, 600);
   const p = k.split('x').map(Number);
-  return [p[0] || 600, p[1] || 600];
+  return new Array(p[0] || 600, p[1] || 600);
 }
 
 export function skuOf(it) {
   const s = arr(it && (it.tile_skus || it.skus));
   return s[0] || {};
 }
-
 export function imgOf(it) {
   if (!it) return '';
   if (it.texture_url) return it.texture_url;
@@ -109,13 +108,13 @@ export function waLink(phone, text) {
 
 export function specText(it, factory, extra) {
   const ex = extra || {};
-  const lines = [
+  const lines = new Array(
     'Enquiry via Morbi Tiles by Govind',
     'Factory: ' + ((factory && (factory.business_name || factory.name)) || '-'),
     'Design: ' + ((it && (it.design_code || it.name)) || '-'),
     'Size: ' + (normSize(it) || (it && it.size) || '-'),
-    'Finish: ' + ((it && it.finish) || '-'),
-  ];
+    'Finish: ' + ((it && it.finish) || '-')
+  );
   if (ex.boxes) lines.push('Boxes: ' + ex.boxes);
   if (ex.room) lines.push('Room: ' + ex.room);
   if (ex.buyer) lines.push('Name: ' + ex.buyer);
