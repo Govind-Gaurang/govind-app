@@ -59,13 +59,18 @@ export function toRoomProduct(item) {
   if (!item) return null;
   return {
     id: item.product_id || item.key, product_id: item.product_id, name: itemTitle(item), design_code: item.design_code,
-    finish: item.finish, size: item.size, size_label: sizeLabelOf(sizeKeyOf(item.size)), sku_code: item.sku_code,
+    finish: item.finish, body_type: item.body_type, size: item.size, size_label: sizeLabelOf(sizeKeyOf(item.size)), sku_code: item.sku_code,
     image_url: item.texture_url || null, url: item.texture_url || null, texture_url: item.texture_url || null,
     tile_media: item.texture_url ? new Array({ url: item.texture_url }) : new Array(),
     kind: item.kind || null, factory_id: item.factory_id,
+    price_inr: item.price_inr, price_usd: item.price_usd, sqft_per_box: item.sqft_per_box,
+    pcs_per_box: item.pcs_per_box, kg_per_box: item.kg_per_box, boxes_20ft: item.boxes_20ft,
+    tile_skus: new Array({
+      sku_code: item.sku_code, price_per_box_inr: item.price_inr, price_inr: item.price_inr, price_usd: item.price_usd,
+      sqft_per_box: item.sqft_per_box, pcs_per_box: item.pcs_per_box, kg_per_box: item.kg_per_box, boxes_20ft: item.boxes_20ft,
+    }),
   };
 }
-
 export const DEFAULT_SQFT_PER_BOX = 15.5;
 export const WASTAGE_PCT = 10;
 export const ROOM_TYPES = {
@@ -87,7 +92,7 @@ export function aspectFor(size) {
   if (info && info.w && info.h) return info.w / info.h;
   const m = String(size || '').match(/(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)/i);
   if (!m) return 1;
-  const a = Number(m.at(1)), b = Number(m.at(2));
+  const a = Number(m[1]), b = Number(m[2]);
   return a > 0 && b > 0 ? a / b : 1;
 }
 
@@ -119,9 +124,9 @@ function panel(id, size, codes, kinds, finishes, no, isSlab = false) {
     id, panel_no: no, is_slab: isSlab,
     concept: isSlab ? 'FULL SINGLE SLAB DISPLAY' : 'LIGHT / HIGHLIGHTER / DARK / FLOOR',
     items: list.map((role, i) => ({
-      key: `${id}-${role}`, role, kind: kinds.at(i), size, finish: finishes.at(i), design_code: codes.at(i),
+      key: `${id}-${role}`, role, kind: kinds[i], size, finish: finishes[i], design_code: codes[i],
       name: '', texture_url: null, price_inr: isSlab ? 1850 + i * 200 : 520 + i * 40,
-      price_usd: isSlab ? 22 + i * 2.5 : 6.5 + i * 0.5, sqft_per_box: isSlab ? 20.66 : 15.5, sku_code: codes.at(i),
+      price_usd: isSlab ? 22 + i * 2.5 : 6.5 + i * 0.5, sqft_per_box: isSlab ? 20.66 : 15.5, sku_code: codes[i],
     })),
   };
 }
@@ -129,33 +134,32 @@ function panel(id, size, codes, kinds, finishes, no, isSlab = false) {
 export const DEMO_RACKS = new Array(
   { id: 'r-2x4', size_key: '2x4 ft', title: '2x4 ft Glossy Rack', panels: new Array(
     panel('p-2x4-1', '2x4 ft', new Array('D-101', 'D-102', 'D-103', 'D-104'), K.marbleSet, new Array('High-Glossy', 'Carving', 'High-Glossy', 'Polished'), 1),
-    panel('p-2x4-2', '2x4 ft', new Array('D-105', 'D-106', 'D-107', 'D-108'), K.greenSet, new Array('High-Glossy', 'Carving', 'Polished', 'Matt'), 2),
+    panel('p-2x4-2', '2x4 ft', new Array('D-105', 'D-106', 'D-107', 'D-108'), K.greenSet, new Array('High-Glossy', 'Carving', 'Polished', 'Matt'), 2)
   ) },
   { id: 'r-12x18', size_key: '12x18 in', title: '12x18 in Wall Rack', panels: new Array(
-    panel('p-12x18-1', '12x18 in', new Array('W-301', 'W-302', 'W-303', 'W-304'), K.patSet, new Array('Matt', 'Carving', '3D Elevation', 'Matt'), 1),
+    panel('p-12x18-1', '12x18 in', new Array('W-301', 'W-302', 'W-303', 'W-304'), K.patSet, new Array('Matt', 'Carving', '3D Elevation', 'Matt'), 1)
   ) },
   { id: 'r-2x2', size_key: '2x2 ft', title: '2x2 ft Floor Rack', panels: new Array(
-    panel('p-2x2-1', '2x2 ft', new Array('S-201', 'S-202', 'S-203', 'S-204'), K.patSet, new Array('Polished', 'Matt', 'Rustic', 'Crystal Polished'), 1),
+    panel('p-2x2-1', '2x2 ft', new Array('S-201', 'S-202', 'S-203', 'S-204'), K.patSet, new Array('Polished', 'Matt', 'Rustic', 'Crystal Polished'), 1)
   ) },
   { id: 'r-4x2', size_key: '4x2 ft', title: '4x2 ft Wooden Plank Rack', panels: new Array(
-    panel('p-4x2-1', '4x2 ft', new Array('WP-401', 'WP-402', 'WP-403', 'WP-404'), K.woodSet, new Array('Matt', 'Matt', 'Rustic', 'Rustic'), 1),
+    panel('p-4x2-1', '4x2 ft', new Array('WP-401', 'WP-402', 'WP-403', 'WP-404'), K.woodSet, new Array('Matt', 'Matt', 'Rustic', 'Rustic'), 1)
   ) },
   { id: 'r-16x16', size_key: '16x16 in', title: '16x16 in Parking Rack', panels: new Array(
-    panel('p-16x16-1', '16x16 in', new Array('P-501', 'P-502', 'P-503', 'P-504'), K.stoneSet, new Array('Matt', 'Matt', 'Rustic', 'Cleft'), 1),
+    panel('p-16x16-1', '16x16 in', new Array('P-501', 'P-502', 'P-503', 'P-504'), K.stoneSet, new Array('Matt', 'Matt', 'Rustic', 'Cleft'), 1)
   ) },
   { id: 'r-15mm', size_key: '15mm Counter', title: '15mm Counter and Stair Rack', panels: new Array(
     panel('p-15mm-1', '15mm Counter', new Array('CT-701'), new Array('marble-dark'), new Array('15mm Full-Body Glossy'), 1, true),
-    panel('p-15mm-2', '15mm Counter', new Array('CT-702'), new Array('marble-light'), new Array('15mm Full-Body Polished'), 2, true),
+    panel('p-15mm-2', '15mm Counter', new Array('CT-702'), new Array('marble-light'), new Array('15mm Full-Body Polished'), 2, true)
   ) },
   { id: 'r-4x6', size_key: '4x6 Slabs', title: '4x6 ft Slab Rack', panels: new Array(
     panel('p-4x6-1', '4x6 Slabs', new Array('SL-601'), new Array('marble-light'), new Array('High-Glossy'), 1, true),
-    panel('p-4x6-2', '4x6 Slabs', new Array('SL-602'), new Array('marble-green'), new Array('High-Glossy'), 2, true),
+    panel('p-4x6-2', '4x6 Slabs', new Array('SL-602'), new Array('marble-green'), new Array('High-Glossy'), 2, true)
   ) },
   { id: 'r-4x8', size_key: '4x8 Slabs', title: '4x8 ft Slab Rack', panels: new Array(
-    panel('p-4x8-1', '4x8 Slabs', new Array('SL-801'), new Array('marble-dark'), new Array('Mirror High-Glossy'), 1, true),
+    panel('p-4x8-1', '4x8 Slabs', new Array('SL-801'), new Array('marble-dark'), new Array('Mirror High-Glossy'), 1, true)
   ) }
 );
-
 export const SLAB_ITEMS = new Array(
   { key: 'sl-1', kind: 'marble-light', size: '4x6 ft', finish: 'High-Glossy', design_code: 'SL-101', w: 1.2, h: 1.8 },
   { key: 'sl-2', kind: 'marble-green', size: '4x6 ft', finish: 'High-Glossy', design_code: 'SL-102', w: 1.2, h: 1.8 },
@@ -181,15 +185,16 @@ export function racksFromSupabase(rows) {
       concept: isSlab ? 'FULL SINGLE SLAB DISPLAY' : (p.concept || 'LIGHT / HIGHLIGHTER / DARK / FLOOR'),
       items: safeArr(p.tile_rack_panel_items).slice().sort((a, b) => (a.sort || 0) - (b.sort || 0)).map((i) => {
         const pr = i.tile_products || {};
-        const sku = safeArr(pr.tile_skus).at(0) || {};
+        const sku = safeArr(pr.tile_skus)[0] || {};
         const media = safeArr(pr.tile_media).slice().sort((a, b) => (a.sort ?? a.sort_order ?? 0) - (b.sort ?? b.sort_order ?? 0));
-        const m = media.find((x) => x.kind === 'design') || media.at(0) || {};
+        const m = media.find((x) => x.kind === 'design') || media[0] || {};
         return {
           key: `${p.id}-${i.role}-${i.id}`, role: isSlab ? 'FULL_SLAB' : i.role, product_id: pr.id,
           name: pr.name || '', design_code: pr.design_code || '', finish: pr.finish || '',
           size: sizeKey || shortSize(pr.size_label || ''), body_type: pr.body_type,
           texture_url: m.image_url || m.url || null, price_inr: sku.price_per_box_inr ?? sku.price_inr ?? null,
           price_usd: sku.price_usd ?? null, sqft_per_box: sku.sqft_per_box ?? null,
+          pcs_per_box: sku.pcs_per_box ?? null, kg_per_box: sku.kg_per_box ?? null, boxes_20ft: sku.boxes_20ft ?? null,
           sku_code: sku.sku_code || pr.design_code || '', factory_id: pr.factory_id, kind: null,
         };
       }),
