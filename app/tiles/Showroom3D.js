@@ -35,7 +35,7 @@ const LIGHTS = {
   spot: { label: 'Showroom Spotlight', bg: '#221d18', hemi: 0.55, dir: 1.15, spot: 16, color: '#fff2d6' },
 };
 
-const FINISH_TABS = [
+const FINISH_TABS = new Array(
   { key: 'all', label: 'All Finishes' },
   { key: 'gvt', label: 'GVT' },
   { key: 'pgvt', label: 'PGVT' },
@@ -45,8 +45,8 @@ const FINISH_TABS = [
   { key: 'matt', label: 'Matt' },
   { key: 'rustic', label: 'Rustic' },
   { key: 'elevation', label: 'Elevation' },
-  { key: 'parking', label: 'Parking' },
-];
+  { key: 'parking', label: 'Parking' }
+);
 
 function matchFinish(it, key) {
   if (key === 'all') return true;
@@ -63,6 +63,17 @@ function matchFinish(it, key) {
   return true;
 }
 
+function panelsFor(racks, size, finishKey) {
+  const base = flattenPanels(racks, size);
+  if (finishKey === 'all') return base;
+  return base.map((p) => ({ ...p, items: safeArr(p.items).filter((it) => matchFinish(it, finishKey)) })).filter((p) => p.items.length > 0);
+}
+
+function startSize(initialSize) {
+  const s = initialSize ? sizeKeyOf(initialSize) : '2x4 ft';
+  return arr(SIZE_FILTERS).indexOf(s) >= 0 ? s : '2x4 ft';
+}
+
 const normLang = (l) => (/gu|ગુ/i.test(String(l)) ? 'gu' : /hi|हि/i.test(String(l)) ? 'hi' : 'en');
 export default function Showroom3D({ factory, racks: propRacks, lang = 'en', initialDesignCode, initialSize, onClose }) {
   const { code, setCode, rates, live } = useCurrency();
@@ -70,7 +81,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
   const mountRef = useRef(null);
   const api = useRef({});
   const [racks, setRacks] = useState(Array.isArray(propRacks) && propRacks.length ? propRacks : DEMO_RACKS);
-  const [filter, setFilter] = useState(initialSize || '2x4 ft');
+  const [filter, setFilter] = useState(startSize(initialSize));
   const [finishTab, setFinishTab] = useState('all');
   const [lightMode, setLightMode] = useState('daylight');
   const [panelIdx, setPanelIdx] = useState(0);
@@ -90,10 +101,10 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
   const [houseOpen, setHouseOpen] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
 
-  const factoryName = factory?.name || factory?.business_name || 'Govind Morbi Showroom';
+  const factoryName = (factory && (factory.name || factory.business_name)) || 'Govind Morbi Showroom';
 
   useEffect(() => {
-    if (!factory?.id) return;
+    if (!factory || !factory.id) return;
     supabase.from('tile_racks')
       .select('*, tile_rack_panels(*, tile_rack_panel_items(*, tile_products(*, tile_skus(*), tile_media(*))))')
       .eq('factory_id', factory.id)
@@ -101,34 +112,39 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
         const mapped = racksFromSupabase(data);
         if (mapped.length) setRacks(mapped);
       });
-  }, [factory?.id]);
+  }, new Array(factory && factory.id));
 
-  const flat = useMemo(() => {
-    const base = flattenPanels(racks, filter);
-    if (finishTab === 'all') return base;
-    return base.map((p) => ({ ...p, items: safeArr(p.items).filter((it) => matchFinish(it, finishTab)) })).filter((p) => p.items.length > 0);
-  }, [racks, filter, finishTab]);
+  const flat = useMemo(() => panelsFor(racks, filter, finishTab), new Array(racks, filter, finishTab));
+
+  function chooseSize(size) {
+    if (finishTab !== 'all' && panelsFor(racks, size, finishTab).length === 0) setFinishTab('all');
+    setFilter(size);
+  }
+
+  useEffect(() => {
+    if (finishTab !== 'all' && flat.length === 0 && flattenPanels(racks, filter).length > 0) setFinishTab('all');
+  }, new Array(flat, finishTab, racks, filter));
 
   const safeIdx = Math.min(panelIdx, Math.max(0, flat.length - 1));
-  const activePanel = flat.at(safeIdx) || null;
+  const activePanel = flat[safeIdx] || null;
   const items = safeArr(activePanel && activePanel.items);
-  const selected = items.find((i) => i.key === selKey) || items.at(0) || null;
+  const selected = items.find((i) => i.key === selKey) || items[0] || null;
 
   useEffect(() => {
     if (!initialDesignCode || !flat.length) return;
     const q = String(initialDesignCode).toLowerCase();
     for (let i = 0; i < flat.length; i++) {
-      const hit = safeArr(flat.at(i).items).find((x) => String(x.design_code || '').toLowerCase() === q);
+      const hit = safeArr(flat[i].items).find((x) => String(x.design_code || '').toLowerCase() === q);
       if (hit) { setPanelIdx(i); setSelKey(hit.key); setPopOn(true); break; }
     }
-  }, [initialDesignCode, flat]);
+  }, new Array(initialDesignCode, flat));
 
   const activeRef = useRef(0); activeRef.current = safeIdx;
   const popRef = useRef(''); popRef.current = popOn && selKey ? selKey : '';
   const gLangRef = useRef(gLang); gLangRef.current = gLang;
   const keysRef = useRef({});
-  useEffect(() => { setPanelIdx(0); setSelKey(''); }, [filter, finishTab]);
-  useEffect(() => { setSelKey(''); }, [safeIdx]);
+  useEffect(() => { setPanelIdx(0); setSelKey(''); }, new Array(filter, finishTab));
+  useEffect(() => { setSelKey(''); }, new Array(safeIdx));
   useEffect(() => {
     const el = mountRef.current;
     if (!el) return undefined;
@@ -145,6 +161,16 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     const cam = new THREE.PerspectiveCamera(62, W / H, 0.1, 100);
     cam.position.set(0, 1.75, 17.5);
+
+    const onResize = () => {
+      const w = el.clientWidth, h = el.clientHeight;
+      if (w < 2 || h < 2) return;
+      ren.setSize(w, h);
+      cam.aspect = w / h;
+      cam.updateProjectionMatrix();
+    };
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(onResize); ro.observe(el); }
 
     const hemi = new THREE.HemisphereLight('#ffffff', '#c8c0b0', 0.95);
     const dir = new THREE.DirectionalLight('#ffffff', 0.95);
@@ -191,7 +217,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
             window.speechSynthesis.cancel();
             window.speechSynthesis.speak(u);
           }
-        } catch {}
+        } catch (e) {}
       }
       setTimeout(() => { if (!disposed) setSub(''); }, 5500);
     };
@@ -208,7 +234,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
       const r = ren.domElement.getBoundingClientRect();
       mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(mouse, cam);
-      const hit = ray.intersectObjects(tileMeshes.filter((t) => t.userData.panelIdx === activeRef.current), false).at(0);
+      const hit = ray.intersectObjects(tileMeshes.filter((t) => t.userData.panelIdx === activeRef.current), false)[0];
       if (hit && hit.object.userData.item) {
         setSelKey(hit.object.userData.item.key);
         setPopOn(true);
@@ -249,7 +275,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
 
       const a = activeRef.current;
       for (let k = 0; k < panelObjs.length; k++) {
-        const po = panelObjs.at(k);
+        const po = panelObjs[k];
         if (!po) continue;
         const d = po.idx - a;
         const tx = d === 0 ? 0 : d * 0.12 + (d > 0 ? 1.05 : -1.05);
@@ -265,32 +291,54 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
+      if (ro) ro.disconnect();
+      ren.domElement.removeEventListener('pointerdown', pd);
       window.removeEventListener('pointermove', pm);
       window.removeEventListener('pointerup', pu);
+      try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+      const seen = new Set();
+      scene.traverse((o) => {
+        if (o.geometry && o.geometry.dispose) o.geometry.dispose();
+        const mats = Array.isArray(o.material) ? o.material : (o.material ? new Array(o.material) : new Array());
+        mats.forEach((m) => {
+          if (!m || seen.has(m)) return;
+          seen.add(m);
+          Object.keys(m).forEach((k) => { const v = m[k]; if (v && v.isTexture && v.dispose) v.dispose(); });
+          if (m.dispose) m.dispose();
+        });
+      });
+      if (scene.environment && scene.environment.dispose) scene.environment.dispose();
+      pmrem.dispose();
       ren.dispose();
+      if (ren.forceContextLoss) ren.forceContextLoss();
       el.innerHTML = '';
     };
   }, new Array());
+  useEffect(() => { if (api.current.buildDecor) api.current.buildDecor(racks); }, new Array(racks));
+  useEffect(() => { if (api.current.buildRack) api.current.buildRack(flat); }, new Array(flat));
+  useEffect(() => { if (api.current.applyLight) api.current.applyLight(lightMode); }, new Array(lightMode));
+  useEffect(() => { if (selected && api.current.select) api.current.select(selected.key); }, new Array(selected && selected.key, safeIdx, flat));
 
-  useEffect(() => { api.current.buildDecor?.(racks); }, new Array(racks));
-  useEffect(() => { api.current.buildRack?.(flat); }, new Array(flat));
-  useEffect(() => { api.current.applyLight?.(lightMode); }, new Array(lightMode));
-  useEffect(() => { if (selected) api.current.select?.(selected.key); }, new Array(selected && selected.key, safeIdx, flat));
   const sizeKey = sizeKeyOf(selected && selected.size);
   const sizeInfo = SIZE_INFO[sizeKey] || null;
   const sqftPerBox = Number(selected && selected.sqft_per_box) > 0 ? Number(selected.sqft_per_box) : DEFAULT_SQFT_PER_BOX;
   const calc = calcBoxes({ lengthFt: lenFt, widthFt: widFt, sqftPerBox, wastagePct: WASTAGE_PCT });
 
-  const roomProd = useMemo(() => (selected ? toRoomProduct(selected) : null), [selected]);
-  const shortlisted = !!(roomProd && arr(house.shortlist).some((x) => String(x.id) === String(roomProd.id) && x.design_code === (roomProd.design_code || '')));
+  const roomProd = useMemo(() => (selected ? toRoomProduct(selected) : null), new Array(selected));
+  const shortlistArr = arr(house.shortlist);
+  const shortlisted = !!(roomProd && shortlistArr.some((x) => String(x.id) === String(roomProd.id) && x.design_code === (roomProd.design_code || '')));
 
   function toggleShortlist() {
     if (!roomProd) return;
-    if (shortlisted) { house.removeFromShortlist(roomProd); api.current.greet?.('Removed from Sample Tray.'); return; }
+    if (shortlisted) {
+      house.removeFromShortlist(roomProd);
+      if (api.current.greet) api.current.greet('Removed from Sample Tray (' + Math.max(0, shortlistArr.length - 1) + '/20).');
+      return;
+    }
     const res = house.addToShortlist(roomProd, factory);
-    if (res === 'full') { api.current.greet?.('Sample Tray is full (20/20).'); return; }
+    if (res === 'full') { if (api.current.greet) api.current.greet('Sample Tray is full (20/20). Remove one sample to add another.'); return; }
     trackActivity(factory, selected, 'shortlist');
-    api.current.greet?.(`Added to Sample Tray (${arr(house.shortlist).length + 1}/20). Open Fit in Room to compare live!`);
+    if (api.current.greet) api.current.greet('Added to Sample Tray (' + (shortlistArr.length + 1) + '/20). Open Fit in Room to compare live!');
   }
 
   const pullOut = () => {
@@ -315,6 +363,9 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
   const chip = (on) => ({ flex: '0 0 auto', padding: '5px 10px', borderRadius: 20, border: '1px solid #d4a84b', background: on ? '#d4a84b' : '#262117', color: on ? '#111' : '#eee', cursor: 'pointer', fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap' });
   const nb = (dis) => ({ padding: '8px 10px', borderRadius: 9, border: 0, background: dis ? '#555' : '#d4a84b', color: dis ? '#ccc' : '#111', fontWeight: 800, cursor: dis ? 'default' : 'pointer', opacity: dis ? 0.6 : 1, fontSize: 11.5 });
   const hold = (k, v) => () => { keysRef.current[k] = v; };
+  const shortBtn = shortlisted
+    ? { ...nb(!selected), background: '#fff3ee', color: '#9a2f1f', border: '1.5px solid #c9503c' }
+    : { ...nb(!selected), background: '#14110c', color: LIB.GOLD, border: `1px solid ${LIB.GOLD}` };
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 55, background: '#14110c', display: 'flex', flexDirection: 'column', color: '#fff', fontFamily: 'system-ui, sans-serif', overflow: 'hidden' }}>
@@ -330,11 +381,11 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
       </div>
 
       <div style={{ flexShrink: 0, position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 5, overflowX: 'auto', padding: '5px 8px', background: '#1c1810', borderTop: '1px solid #2c2518' }}>
-        {SIZE_FILTERS.map((s) => <button key={s} type="button" style={chip(filter === s)} onClick={() => setFilter(s)}>{sizeLabelOf(s)}</button>)}
+        {arr(SIZE_FILTERS).map((s) => <button key={s} type="button" style={chip(filter === s)} onClick={() => chooseSize(s)}>{sizeLabelOf(s)}</button>)}
       </div>
 
       <div style={{ flexShrink: 0, position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 5, overflowX: 'auto', padding: '4px 8px', background: '#18140d' }}>
-        {FINISH_TABS.map((t) => <button key={t.key} type="button" style={{ ...chip(finishTab === t.key), borderColor: finishTab === t.key ? '#fff' : '#665a40', background: finishTab === t.key ? '#fff' : '#18140d', color: finishTab === t.key ? '#111' : '#ddd' }} onClick={() => setFinishTab(t.key)}>{t.label}</button>)}
+        {arr(FINISH_TABS).map((t) => <button key={t.key} type="button" style={{ ...chip(finishTab === t.key), borderColor: finishTab === t.key ? '#fff' : '#665a40', background: finishTab === t.key ? '#fff' : '#18140d', color: finishTab === t.key ? '#111' : '#ddd' }} onClick={() => setFinishTab(t.key)}>{t.label}</button>)}
       </div>
 
       <div style={{ flexShrink: 0, position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 5, overflowX: 'auto', padding: '4px 8px 5px', background: '#1c1810' }}>
@@ -369,7 +420,6 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
           <button type="button" style={nb(safeIdx >= flat.length - 1)} disabled={safeIdx >= flat.length - 1} onClick={() => setPanelIdx((i) => Math.min(flat.length - 1, i + 1))}>Next →</button>
         </div>
       </div>
-
       <div style={{ flexShrink: 0, maxHeight: '42vh', overflowY: 'auto', position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#fff', color: '#14110c', padding: 9 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 6 }}>
           <div style={{ flex: '1 1 170px' }}>
@@ -386,10 +436,28 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
             <button type="button" style={nb(false)} onClick={() => setQty((q) => Math.min(9999, q + 1))}>+</button>
           </div>
         </div>
+
+        <div style={{ marginBottom: 8 }}>
+          <div style={{ fontSize: 11, fontWeight: 800, marginBottom: 2 }}>My Shortlisted Samples ({shortlistArr.length}/20)</div>
+          {shortlistArr.length === 0 ? (
+            <div style={{ fontSize: 11, color: '#7a705c' }}>Tap a tile in the rack, then press + Shortlist Sample.</div>
+          ) : (
+            <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 0 2px', WebkitOverflowScrolling: 'touch' }}>
+              {shortlistArr.map((sm, i) => (
+                <div key={String(sm.id) + '|' + String(sm.design_code) + '|' + i} style={{ position: 'relative', flex: '0 0 auto', width: 54, textAlign: 'center' }}>
+                  <div style={{ width: 48, height: 48, margin: '0 auto', borderRadius: 8, border: '1px solid #cfc8b8', boxSizing: 'border-box', backgroundColor: '#ddd', backgroundImage: sm.texture_url ? 'url(' + sm.texture_url + ')' : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }} />
+                  <div style={{ fontSize: 9, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sm.design_code || sm.name}</div>
+                  <button type="button" aria-label="Remove sample" onClick={() => house.removeFromShortlist(sm)} style={{ position: 'absolute', top: -6, right: -2, width: 22, height: 22, borderRadius: 11, border: '1px solid #000', background: '#e5e7eb', color: '#000', fontSize: 14, lineHeight: '18px', fontWeight: 700, padding: 0, cursor: 'pointer' }}>&times;</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 7 }}>
           <button type="button" style={nb(!selected)} disabled={!selected} onClick={pullOut}>{popOn && selKey ? 'Push Back' : 'Pull Out'}</button>
-          <button type="button" style={{ ...nb(!selected), background: shortlisted ? '#d4a84b' : '#14110c', color: shortlisted ? '#111' : LIB.GOLD, border: `1px solid ${LIB.GOLD}` }} disabled={!selected} onClick={toggleShortlist}>
-            {shortlisted ? `Sample (${arr(house.shortlist).length}/20) ✓` : `+ Shortlist Sample (${arr(house.shortlist).length}/20)`}
+          <button type="button" style={shortBtn} disabled={!selected} onClick={toggleShortlist}>
+            {shortlisted ? `Remove Sample (${shortlistArr.length}/20)` : `+ Shortlist Sample (${shortlistArr.length}/20)`}
           </button>
           <button type="button" style={{ ...nb(!selected), background: selected ? '#14110c' : '#777', color: LIB.GOLD, border: `1px solid ${LIB.GOLD}` }} disabled={!selected} onClick={() => setAddOpen(true)}>+ Add to House</button>
           <button type="button" style={{ ...nb(!selected), background: selected ? '#1a56db' : '#777', color: '#fff' }} disabled={!selected} onClick={() => { setBookView(false); setRoomOpen(true); }}>Fit in Room</button>
@@ -425,7 +493,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
         )}
       </div>
 
-      {addOpen && roomProd ? <AddToHouseModal item={roomProd} factory={factory} onClose={() => setAddOpen(false)} onOpenHouse={() => { setAddOpen(false); setHouseOpen(true); }} onSaved={() => api.current.greet?.('Saved! Pick another tile for Wall/Next Room or tap My 3D House.')} /> : null}
+      {addOpen && roomProd ? <AddToHouseModal item={roomProd} factory={factory} onClose={() => setAddOpen(false)} onOpenHouse={() => { setAddOpen(false); setHouseOpen(true); }} onSaved={() => { if (api.current.greet) api.current.greet('Saved! Pick another tile for Wall/Next Room or tap My 3D House.'); }} /> : null}
       {houseOpen ? <WholeHouse3DModal onClose={() => setHouseOpen(false)} /> : null}
       {roomOpen && roomProd ? <RoomModal item={roomProd} factory={factory} initialBookmatch={bookView} onClose={() => setRoomOpen(false)} /> : null}
       {liveOpen ? <LiveVideoHelpModal factory={factory} item={selected} onClose={() => setLiveOpen(false)} /> : null}
