@@ -420,6 +420,7 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
           <button type="button" style={nb(safeIdx >= flat.length - 1)} disabled={safeIdx >= flat.length - 1} onClick={() => setPanelIdx((i) => Math.min(flat.length - 1, i + 1))}>Next →</button>
         </div>
       </div>
+
       <div style={{ flexShrink: 0, maxHeight: '42vh', overflowY: 'auto', position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#fff', color: '#14110c', padding: 9 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 6 }}>
           <div style={{ flex: '1 1 170px' }}>
@@ -444,16 +445,16 @@ export default function Showroom3D({ factory, racks: propRacks, lang = 'en', ini
           ) : (
             <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 0 2px', WebkitOverflowScrolling: 'touch' }}>
               {shortlistArr.map((sm, i) => (
-                <div key={String(sm.id) + '|' + String(sm.design_code) + '|' + i} style={{ position: 'relative', flex: '0 0 auto', width: 54, textAlign: 'center' }}>
+                <div key={String(sm.id) + '|' + String(sm.design_code) + '|' + i} style={{ position: 'relative', flex: '0 0 auto', width: 62, textAlign: 'center' }}>
                   <div style={{ width: 48, height: 48, margin: '0 auto', borderRadius: 8, border: '1px solid #cfc8b8', boxSizing: 'border-box', backgroundColor: '#ddd', backgroundImage: sm.texture_url ? 'url(' + sm.texture_url + ')' : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }} />
-                  <div style={{ fontSize: 9, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sm.design_code || sm.name}</div>
-                  <button type="button" aria-label="Remove sample" onClick={() => house.removeFromShortlist(sm)} style={{ position: 'absolute', top: -6, right: -2, width: 22, height: 22, borderRadius: 11, border: '1px solid #000', background: '#e5e7eb', color: '#000', fontSize: 14, lineHeight: '18px', fontWeight: 700, padding: 0, cursor: 'pointer' }}>&times;</button>
+                  <div style={{ fontSize: 9, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(i + 1) + '. ' + (sm.design_code || sm.name)}</div>
+                  <div style={{ fontSize: 9, fontWeight: 700, color: '#8a5a12', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sm.size || sm.size_code || '-'}</div>
+                  <button type="button" aria-label="Remove sample" onClick={() => house.removeFromShortlist(sm)} style={{ position: 'absolute', top: -6, right: 0, width: 22, height: 22, borderRadius: 11, border: '1px solid #000', background: '#e5e7eb', color: '#000', fontSize: 14, lineHeight: '18px', fontWeight: 700, padding: 0, cursor: 'pointer' }}>&times;</button>
                 </div>
               ))}
             </div>
           )}
         </div>
-
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 7 }}>
           <button type="button" style={nb(!selected)} disabled={!selected} onClick={pullOut}>{popOn && selKey ? 'Push Back' : 'Pull Out'}</button>
           <button type="button" style={shortBtn} disabled={!selected} onClick={toggleShortlist}>
