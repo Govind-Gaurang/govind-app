@@ -158,7 +158,9 @@ export default function WholeHouse3DModal({ onClose }) {
   const [sampleOpen, setSampleOpen] = useState(true);
   const [editMap, setEditMap] = useState(false);
   const [cadId, setCadId] = useState('');
-  const hostRef = useRef(null);
+  const [hostEl, setHostEl] = useState(null);
+  const [sceneVer, setSceneVer] = useState(0);
+  const [webglOk, setWebglOk] = useState(true);
   const overlayRef = useRef(null);
   const imgCache = useRef({});
   const S = useRef({ cur: { tx: 10, ty: 1.5, tz: 8, yaw: 0.25, pitch: 1.0, dist: 40 }, goal: null, anim: false, labels: new Array(), presets: {}, first: true, group: null, scene: null });
@@ -188,10 +190,10 @@ export default function WholeHouse3DModal({ onClose }) {
     return out;
   }, new Array(entries, hp.rooms));
   useEffect(() => {
-    const host = hostRef.current;
+    const host = hostEl;
     if (!host) return undefined;
     let renderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { return undefined; }
+    try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { setWebglOk(false); return undefined; }
     const st = S.current;
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     const el = renderer.domElement;
@@ -213,6 +215,7 @@ export default function WholeHouse3DModal({ onClose }) {
       camera.aspect = cw / ch; camera.updateProjectionMatrix();
     };
     size();
+    st.resize = size;
     let ro = null;
     if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(size); ro.observe(host); }
 
@@ -272,9 +275,11 @@ export default function WholeHouse3DModal({ onClose }) {
       });
     };
     loop();
+    setSceneVer((n) => n + 1);
 
     return () => {
       dead = true; cancelAnimationFrame(raf);
+      st.resize = null;
       if (ro) ro.disconnect();
       el.removeEventListener('pointerdown', pd); el.removeEventListener('pointermove', pm);
       el.removeEventListener('pointerup', pu); el.removeEventListener('pointercancel', pu);
@@ -284,7 +289,7 @@ export default function WholeHouse3DModal({ onClose }) {
       if (el.parentNode) el.parentNode.removeChild(el);
       st.scene = null; st.group = null;
     };
-  }, new Array());
+  }, new Array(hostEl));
   useEffect(() => {
     const st = S.current;
     const group = st.group;
@@ -429,7 +434,7 @@ export default function WholeHouse3DModal({ onClose }) {
     set('faliyu', (k) => k.kind === 'faliyu', 0.8, 0.1);
     st.presets = P;
     st.labels = labels;
-    if (st.first) { Object.assign(st.cur, P.top); st.first = false; }
+    if (st.first || st.snap) { Object.assign(st.cur, P.top); st.anim = false; st.goal = null; st.first = false; st.snap = false; }
 
     return () => {
       dead = true;
@@ -438,7 +443,38 @@ export default function WholeHouse3DModal({ onClose }) {
       arr(disp).forEach((d) => { if (d && d.dispose) d.dispose(); });
       arr(labels).forEach((l) => { if (l.el.parentNode) l.el.parentNode.removeChild(l.el); });
     };
-  }, new Array(blocks, entries));
+  }, new Array(blocks, entries, sceneVer, showSetup));
+  function snapTop() {
+    const st = S.current;
+    const g = st.presets && st.presets.top;
+    if (!g) { st.snap = true; return; }
+    Object.assign(st.cur, g);
+    st.anim = false; st.goal = null; st.snap = false;
+  }
+
+  useEffect(() => {
+    if (showSetup || tab !== 1) return undefined;
+    const st = S.current;
+    let n = 0;
+    let raf = 0;
+    const tick = () => {
+      if (st.resize) st.resize();
+      n += 1;
+      if (n < 4) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, new Array(showSetup, tab, sceneVer));
+
+  useEffect(() => {
+    if (showSetup || !hp.ready) return undefined;
+    const st = S.current;
+    st.snap = true;
+    const t1 = setTimeout(snapTop, 80);
+    const t2 = setTimeout(snapTop, 350);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, new Array(showSetup, sceneVer, hp.ready));
+
   const targetSlot = arr(slots).find((s) => s.key === targetKey) || arr(slots).find((s) => s.entry && s.entry.status !== 'confirmed') || arr(slots)[0] || null;
   const target = targetSlot ? targetSlot.entry : null;
   const samples = arr(hp.shortlist);
@@ -478,8 +514,9 @@ export default function WholeHouse3DModal({ onClose }) {
 
   function goPreset(key) {
     const st = S.current;
-    const g = st.presets[key] || st.presets.top;
+    const g = (st.presets && (st.presets[key] || st.presets.top)) || null;
     if (!g) return;
+    if (st.resize) st.resize();
     st.goal = { ...g }; st.anim = true;
   }
 
@@ -487,7 +524,9 @@ export default function WholeHouse3DModal({ onClose }) {
     hp.setHouseMap(rooms);
     setEditMap(false);
     setTargetKey('');
-    S.current.first = true;
+    S.current.snap = true;
+    setTimeout(snapTop, 250);
+    setTimeout(snapTop, 600);
   }
 
   const calc = useMemo(() => {
@@ -621,10 +660,6 @@ export default function WholeHouse3DModal({ onClose }) {
     );
   }
 
-  if (!hp.ready) {
-    return <div style={{ position: 'fixed', inset: 0, zIndex: 90, background: '#0d0d0d' }} />;
-  }
-
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 90, background: '#0d0d0d', color: '#fff', display: 'flex', flexDirection: 'column' }}>
       <div style={{ position: 'relative', zIndex: 30, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderBottom: '1px solid #2a2a2a', flexWrap: 'wrap' }}>
@@ -651,7 +686,8 @@ export default function WholeHouse3DModal({ onClose }) {
 
         <div style={{ display: tab === 1 ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0 }}>
           <div style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 0, overflow: 'hidden' }}>
-            <div ref={hostRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1 }} />
+            <div ref={setHostEl} style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1 }} />
+            {!webglOk ? <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, textAlign: 'center', color: '#ccc', zIndex: 3 }}>3D is not supported on this device. Your room list and estimate still work.</div> : null}
             <div ref={overlayRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 2 }} />
             {arr(entries).length === 0 ? (
               <div style={{ position: 'absolute', left: 0, right: 0, top: '38%', textAlign: 'center', color: '#ccc', padding: 20, fontSize: 14, pointerEvents: 'none', zIndex: 3 }}>
@@ -762,6 +798,7 @@ export default function WholeHouse3DModal({ onClose }) {
         </div>
       </div>
 
+      {!hp.ready ? <div style={{ position: 'absolute', inset: 0, zIndex: 50, background: '#0d0d0d' }} /> : null}
       {cadId ? <TileCadModal entries={entries} rooms={hp.rooms} initialEntryId={cadId} onClose={() => setCadId('')} /> : null}
     </div>
   );
