@@ -6,29 +6,30 @@ import { useCurrency, priceInCurrency, formatMoney } from '../../lib/currency';
 import CurrencySwitcher from './CurrencySwitcher';
 import { G, arr, tileMm, waLink } from './itemUtils';
 import { trackActivity, getBuyer, saveBuyer } from './track';
-import { useHousePlan, SURFACES, TREAD_FT, RISER_FT, lookDataUrl, isSlippery, needsAntiSlip, SAFETY_NOTE } from './housePlanStore';
+import { useHousePlan, SURFACES, TREAD_FT, RISER_FT, lookDataUrl, isSlippery, needsAntiSlip, SAFETY_NOTE, ROOM_TEMPLATES, allowedSurfaces } from './housePlanStore';
 
-const PRESETS = [
+const PRESETS = new Array(
   { key: 'top', label: 'Full House Top View' },
   { key: 'hall', label: 'Hall' },
   { key: 'bedroom', label: 'Bedrooms' },
   { key: 'kitbath', label: 'Kitchen & Bath' },
   { key: 'staircase', label: 'Staircase' },
-  { key: 'faliyu', label: 'Faliyu' },
-];
+  { key: 'faliyu', label: 'Faliyu' }
+);
 const SHORT = { floor: 'Floor', wall: 'Wall', exterior_wall: 'Exterior', steps: 'Steps' };
+const STANDARD_ROOM_IDS = new Array('hall', 'master', 'bed2', 'kitchen', 'bath1', 'stairs', 'faliyu');
 
 function clampDim(v, d) { const n = Number(v); return Math.max(3, Math.min(60, isFinite(n) && n > 0 ? n : d)); }
 
 function layoutHouse(rooms) {
-  const indoor = [], stairs = [], outdoor = [];
+  const indoor = new Array(), stairs = new Array(), outdoor = new Array();
   arr(rooms).forEach((r) => {
     if (r.virtual) return;
     if (r.roomCategory === 'staircase') stairs.push(r);
     else if (r.roomCategory === 'faliyu') outdoor.push(r);
     else indoor.push(r);
   });
-  const blocks = [];
+  const blocks = new Array();
   const MAXW = 50, GAPW = 0.8;
   let x = 0, z = 0, rowD = 0;
   const place = (kind, room, fw, fd, h) => {
@@ -79,18 +80,41 @@ export default function WholeHouse3DModal({ onClose }) {
   const [tab, setTab] = useState(1);
   const [buyer, setBuyer] = useState({ name: '', phone: '', city: '' });
   const [msg, setMsg] = useState('');
-  const [targetId, setTargetId] = useState('');
+  const [targetKey, setTargetKey] = useState('');
   const [toast, setToast] = useState('');
   const [sampleOpen, setSampleOpen] = useState(true);
   const hostRef = useRef(null);
   const overlayRef = useRef(null);
   const imgCache = useRef({});
-  const S = useRef({ cur: { tx: 10, ty: 1.5, tz: 8, yaw: 0.25, pitch: 1.0, dist: 40 }, goal: null, anim: false, labels: [], presets: {}, first: true, group: null, scene: null });
+  const S = useRef({ cur: { tx: 10, ty: 1.5, tz: 8, yaw: 0.25, pitch: 1.0, dist: 40 }, goal: null, anim: false, labels: new Array(), presets: {}, first: true, group: null, scene: null });
 
-  useEffect(() => { const b = getBuyer(); setBuyer({ name: b.name || '', phone: b.phone || '', city: b.city || '' }); }, []);
+  useEffect(() => { const b = getBuyer(); setBuyer({ name: b.name || '', phone: b.phone || '', city: b.city || '' }); }, new Array());
 
   const entries = hp.entries;
-  const blocks = useMemo(() => layoutHouse(hp.rooms), [hp.rooms]);
+  const blocks = useMemo(() => layoutHouse(hp.rooms), new Array(hp.rooms));
+
+  const slots = useMemo(() => {
+    const out = new Array();
+    const seen = {};
+    const push = (room, surface) => {
+      const k = room.roomId + '|' + surface;
+      if (seen[k]) return;
+      seen[k] = true;
+      const entry = arr(entries).find((x) => x.roomId === room.roomId && x.surface === surface) || null;
+      out.push({ key: k, roomId: room.roomId, roomName: room.roomName, roomCategory: room.roomCategory, surface, room, entry });
+    };
+    STANDARD_ROOM_IDS.forEach((id) => {
+      const t = arr(ROOM_TEMPLATES).find((x) => x.roomId === id);
+      if (!t) return;
+      const room = arr(hp.rooms).find((r) => r.roomId === id) || t;
+      arr(allowedSurfaces(room)).filter((s) => s !== 'exterior_wall').forEach((s) => push(room, s));
+    });
+    arr(entries).forEach((e) => {
+      const room = arr(hp.rooms).find((r) => r.roomId === e.roomId) || { roomId: e.roomId, roomName: e.roomName, roomCategory: e.roomCategory, lengthFt: e.lengthFt, widthFt: e.widthFt, wallHeightFt: e.wallHeightFt, stepCount: e.stepCount, stepWidthFt: e.stepWidthFt };
+      push(room, e.surface);
+    });
+    return out;
+  }, new Array(entries, hp.rooms));
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return undefined;
@@ -123,13 +147,13 @@ export default function WholeHouse3DModal({ onClose }) {
     const ptrs = new Map();
     let sx = 0, sy = 0, lx = 0, ly = 0, moved = false, pinch = 0;
     const pd = (e) => {
-      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      ptrs.set(e.pointerId, new Array(e.clientX, e.clientY));
       if (ptrs.size === 1) { sx = lx = e.clientX; sy = ly = e.clientY; moved = false; }
       if (ptrs.size === 2) { const a = Array.from(ptrs.values()); pinch = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); moved = true; }
     };
     const pm = (e) => {
       if (!ptrs.has(e.pointerId)) return;
-      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      ptrs.set(e.pointerId, new Array(e.clientX, e.clientY));
       const c = st.cur;
       if (ptrs.size === 2) {
         const a = Array.from(ptrs.values());
@@ -159,7 +183,7 @@ export default function WholeHouse3DModal({ onClose }) {
       const c = st.cur;
       if (st.anim && st.goal) {
         let done = true;
-        ['tx', 'ty', 'tz', 'yaw', 'pitch', 'dist'].forEach((k) => {
+        new Array('tx', 'ty', 'tz', 'yaw', 'pitch', 'dist').forEach((k) => {
           const d = st.goal[k] - c[k]; c[k] += d * 0.1;
           if (Math.abs(d) > 0.02) done = false;
         });
@@ -188,16 +212,16 @@ export default function WholeHouse3DModal({ onClose }) {
       if (el.parentNode) el.parentNode.removeChild(el);
       st.scene = null; st.group = null;
     };
-  }, []);
+  }, new Array());
   useEffect(() => {
     const st = S.current;
     const group = st.group;
     const overlay = overlayRef.current;
     if (!group || !overlay) return undefined;
     let dead = false;
-    const disp = [];
+    const disp = new Array();
     const reg = (o) => { disp.push(o); return o; };
-    const labels = [];
+    const labels = new Array();
 
     const getImg = (item) => {
       const key = item.texture_url || ('p:' + item.design_code + item.name);
@@ -260,7 +284,7 @@ export default function WholeHouse3DModal({ onClose }) {
     arr(blocks).forEach((b) => {
       const r = b.room;
       const fl = pick(r.roomId, 'floor');
-      const lines = [r.roomName];
+      const lines = new Array(r.roomName);
       if (b.kind === 'room') {
         const wl = pick(r.roomId, 'wall');
         const ex = r.roomCategory === 'bathroom' ? extFor(r.roomId) : null;
@@ -271,9 +295,9 @@ export default function WholeHouse3DModal({ onClose }) {
         const intBack = wl && !(kitchen && feature) ? tiled(wl, b.w, h) : wallN;
         const sideWall = () => (wl && !feature ? tiled(wl, b.d, h) : wallN);
         const extBack = ex ? tiled(ex, b.w, h) : wallN;
-        add(new THREE.BoxGeometry(b.w, h, t), [wallN, wallN, topM, topM, intBack, extBack], b.x + b.w / 2, h / 2, b.z + t / 2);
-        add(new THREE.BoxGeometry(t, h, b.d), [sideWall(), ex ? tiled(ex, b.d, h) : wallN, topM, topM, wallN, wallN], b.x + t / 2, h / 2, b.z + b.d / 2);
-        add(new THREE.BoxGeometry(t, h, b.d), [ex ? tiled(ex, b.d, h) : wallN, sideWall(), topM, topM, wallN, wallN], b.x + b.w - t / 2, h / 2, b.z + b.d / 2);
+        add(new THREE.BoxGeometry(b.w, h, t), new Array(wallN, wallN, topM, topM, intBack, extBack), b.x + b.w / 2, h / 2, b.z + t / 2);
+        add(new THREE.BoxGeometry(t, h, b.d), new Array(sideWall(), ex ? tiled(ex, b.d, h) : wallN, topM, topM, wallN, wallN), b.x + t / 2, h / 2, b.z + b.d / 2);
+        add(new THREE.BoxGeometry(t, h, b.d), new Array(ex ? tiled(ex, b.d, h) : wallN, sideWall(), topM, topM, wallN, wallN), b.x + b.w - t / 2, h / 2, b.z + b.d / 2);
 
         if (kitchen) {
           add(new THREE.BoxGeometry(b.w - 1, 2.9, 2), counterM, b.x + b.w / 2, 1.45, b.z + t + 1.05);
@@ -305,7 +329,7 @@ export default function WholeHouse3DModal({ onClose }) {
         for (let i = 0; i < n; i++) {
           const hgt = (i + 1) * RISER_FT;
           const zc = b.z + b.d - (i + 1) * TREAD_FT + TREAD_FT / 2;
-          add(new THREE.BoxGeometry(b.w, hgt, TREAD_FT), [wallN, wallN, tread, wallN, riser, wallN], b.x + b.w / 2, hgt / 2, zc);
+          add(new THREE.BoxGeometry(b.w, hgt, TREAD_FT), new Array(wallN, wallN, tread, wallN, riser, wallN), b.x + b.w / 2, hgt / 2, zc);
         }
         lines[0] = r.roomName + ' (' + n + ' steps)';
         if (st2) lines.push('Steps: ' + (st2.item.design_code || st2.item.name) + tag(st2));
@@ -331,33 +355,47 @@ export default function WholeHouse3DModal({ onClose }) {
 
     return () => {
       dead = true;
-      st.labels = [];
+      st.labels = new Array();
       while (group.children.length) group.remove(group.children[0]);
       arr(disp).forEach((d) => { if (d && d.dispose) d.dispose(); });
       arr(labels).forEach((l) => { if (l.el.parentNode) l.el.parentNode.removeChild(l.el); });
     };
-  }, [blocks, entries]);
-  const target = arr(entries).find((e) => e.entryId === targetId) || arr(entries).find((e) => e.status !== 'confirmed') || arr(entries)[0] || null;
+  }, new Array(blocks, entries));
+  const targetSlot = arr(slots).find((s) => s.key === targetKey) || arr(slots).find((s) => s.entry && s.entry.status !== 'confirmed') || arr(slots)[0] || null;
+  const target = targetSlot ? targetSlot.entry : null;
   const samples = arr(hp.shortlist);
   const pendingCount = arr(entries).filter((e) => e.status !== 'confirmed').length;
-  const targetWarn = !!(target && isSlippery(target.item) && needsAntiSlip(target.roomCategory, target.surface));
+  const targetWarn = !!(targetSlot && target && isSlippery(target.item) && needsAntiSlip(targetSlot.roomCategory, targetSlot.surface));
+  const slotLabel = (s) => s.roomName + ' - ' + SHORT[s.surface];
 
   function applySample(sm) {
-    if (!target) return;
-    hp.swapEntryItem(target.entryId, sm);
-    setTargetId(target.entryId);
-    setToast('Showing ' + (sm.design_code || sm.name) + ' on ' + target.roomName + ' - ' + SURFACES[target.surface] + '. Tap Lock to confirm.');
-    trackActivity({ id: sm.factory_id, name: sm.factory_name }, { design_code: sm.design_code, name: sm.name, size_code: sm.size, finish: sm.finish }, 'room_test', { roomType: target.roomCategory, area: target.areaSqft });
+    if (!targetSlot) return;
+    if (targetSlot.entry) {
+      hp.swapEntryItem(targetSlot.entry.entryId, sm);
+    } else {
+      const r = targetSlot.room;
+      hp.saveEntry({
+        room: { roomId: r.roomId, roomName: r.roomName, roomCategory: r.roomCategory, lengthFt: r.lengthFt, widthFt: r.widthFt, wallHeightFt: r.wallHeightFt, stepCount: r.stepCount, stepWidthFt: r.stepWidthFt, virtual: false },
+        surface: targetSlot.surface,
+        wallScope: 'all',
+        bookmatch: false,
+        item: sm,
+        status: 'pending',
+      });
+    }
+    setTargetKey(targetSlot.key);
+    setToast('Showing ' + (sm.design_code || sm.name) + ' on ' + slotLabel(targetSlot) + '. Tap Lock to confirm.');
+    trackActivity({ id: sm.factory_id, name: sm.factory_name }, { design_code: sm.design_code, name: sm.name, size_code: sm.size, finish: sm.finish }, 'room_test', { roomType: targetSlot.roomCategory, area: target ? target.areaSqft : undefined });
   }
 
   function lockTarget(entry) {
     const t = entry || target;
-    if (!t) return;
+    if (!t) { setToast('Tap a sample above first, then lock it for this surface.'); return; }
     hp.lockEntry(t.entryId);
     trackActivity({ id: t.item.factory_id, name: t.item.factory_name }, { design_code: t.item.design_code, name: t.item.name, size_code: t.item.size, finish: t.item.finish }, 'lock_tile', { boxes: t.boxes, roomType: t.roomCategory, area: t.areaSqft });
     const nxt = arr(entries).find((e) => e.entryId !== t.entryId && e.status !== 'confirmed');
-    if (nxt) { setTargetId(nxt.entryId); setToast('Locked ' + t.roomName + ' - ' + SURFACES[t.surface] + '. Next: ' + nxt.roomName + ' - ' + SURFACES[nxt.surface] + '.'); }
-    else { setToast('Locked ' + t.roomName + ' - ' + SURFACES[t.surface] + '. Every surface is confirmed. You can place your order now.'); }
+    if (nxt) { setTargetKey(nxt.roomId + '|' + nxt.surface); setToast('Locked ' + t.roomName + ' - ' + SHORT[t.surface] + '. Next: ' + nxt.roomName + ' - ' + SHORT[nxt.surface] + '.'); }
+    else { setToast('Locked ' + t.roomName + ' - ' + SHORT[t.surface] + '. Every added surface is confirmed. Pick another room surface or place your order.'); }
   }
 
   function goPreset(key) {
@@ -369,13 +407,13 @@ export default function WholeHouse3DModal({ onClose }) {
 
   const grouped = useMemo(() => {
     const map = {};
-    const order = [];
+    const order = new Array();
     arr(entries).forEach((e) => {
-      if (!map[e.roomId]) { map[e.roomId] = { roomId: e.roomId, name: e.roomName, category: e.roomCategory, steps: e.stepCount, list: [] }; order.push(e.roomId); }
+      if (!map[e.roomId]) { map[e.roomId] = { roomId: e.roomId, name: e.roomName, category: e.roomCategory, steps: e.stepCount, list: new Array() }; order.push(e.roomId); }
       map[e.roomId].list.push(e);
     });
     return order.map((id) => map[id]);
-  }, [entries]);
+  }, new Array(entries));
 
   const calc = useMemo(() => {
     let sub = 0, unpriced = 0, fill = 0, totalKg = 0;
@@ -389,17 +427,17 @@ export default function WholeHouse3DModal({ onClose }) {
     const tons = Math.round((totalKg / 1000) * 100) / 100;
     const vehicle = tons <= 10 ? '10-Ton Eicher Truck' : tons <= 16 ? '16-Ton 6-Wheeler Truck' : '28-Ton Trailer / 20ft Container';
     return { sub, gst, total: sub + gst, unpriced, fill, tons, vehicle };
-  }, [entries, code, rates]);
+  }, new Array(entries, code, rates));
 
   const factories = useMemo(() => {
-    const m = {}; const o = [];
+    const m = {}; const o = new Array();
     arr(entries).forEach((e) => {
       const k = String(e.item.factory_id) + '|' + e.item.factory_name;
-      if (!m[k]) { m[k] = { id: e.item.factory_id, name: e.item.factory_name, whatsapp: e.item.factory_whatsapp, list: [] }; o.push(k); }
+      if (!m[k]) { m[k] = { id: e.item.factory_id, name: e.item.factory_name, whatsapp: e.item.factory_whatsapp, list: new Array() }; o.push(k); }
       m[k].list.push(e);
     });
     return o.map((k) => m[k]);
-  }, [entries]);
+  }, new Array(entries));
 
   function lineText(e) {
     const per = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, code, rates);
@@ -417,7 +455,7 @@ export default function WholeHouse3DModal({ onClose }) {
     let sub = 0, any = false;
     list.forEach((e) => { const p = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, code, rates); if (p > 0) { sub += p * e.boxes; any = true; } });
     const gst = code === 'INR' ? sub * 0.18 : 0;
-    const text = [
+    const text = new Array(
       'Complete House Order - Morbi Tiles by Govind',
       'Factory: ' + f.name,
       'Buyer: ' + buyer.name.trim() + ', ' + buyer.city.trim() + ', ' + ph,
@@ -426,8 +464,8 @@ export default function WholeHouse3DModal({ onClose }) {
       '',
       'Total area: ' + Math.round(sq * 10) / 10 + ' sq.ft',
       'Total boxes: ' + bx + ' (~' + calc.tons + ' Tons - ' + calc.vehicle + ')',
-      any ? 'Estimated subtotal: ' + formatMoney(sub, code) + (code === 'INR' ? ' + GST 18% ' + formatMoney(gst, code) + ' = ' + formatMoney(sub + gst, code) : '') : 'Please share live factory rates.',
-    ].join('\n');
+      any ? 'Estimated subtotal: ' + formatMoney(sub, code) + (code === 'INR' ? ' + GST 18% ' + formatMoney(gst, code) + ' = ' + formatMoney(sub + gst, code) : '') : 'Please share live factory rates.'
+    ).join('\n');
     try { window.open(waLink(f.whatsapp, text), '_blank'); } catch (er) {}
     const rows = list.map((e) => {
       const p = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, 'INR', rates);
@@ -469,50 +507,50 @@ export default function WholeHouse3DModal({ onClose }) {
           <div ref={overlayRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 2 }} />
           {arr(entries).length === 0 ? (
             <div style={{ position: 'absolute', left: 0, right: 0, top: '38%', textAlign: 'center', color: '#ccc', padding: 20, fontSize: 14, pointerEvents: 'none', zIndex: 3 }}>
-              Your house is empty. Select a tile in the showroom and tap Add to My House.
+              Your house is empty. Choose a room surface below and tap a shortlisted sample to see it here.
             </div>
           ) : null}
         </div>
-        {arr(entries).length > 0 ? (
-          <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#121212', borderTop: '1px solid ' + G, padding: '6px 10px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <button onClick={() => setSampleOpen(!sampleOpen)} style={{ flex: '0 0 auto', padding: '8px 10px', minHeight: 40, fontSize: 12, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 8 }}>
-                Samples ({samples.length}) {sampleOpen ? 'Hide' : 'Show'}
-              </button>
-              {target ? (
-                <select value={target.entryId} onChange={(e) => { setTargetId(e.target.value); setToast(''); }} style={{ flex: 1, minWidth: 0, padding: 9, fontSize: 13, borderRadius: 8, border: '1px solid #444', background: '#111', color: '#fff' }}>
-                  {arr(entries).map((e) => <option key={e.entryId} value={e.entryId}>{e.roomName} - {SURFACES[e.surface]} ({e.status === 'confirmed' ? 'CONFIRMED' : 'PENDING'})</option>)}
-                </select>
-              ) : null}
-              <span style={{ fontSize: 11, color: '#bbb', whiteSpace: 'nowrap' }}>{pendingCount} pending</span>
-            </div>
-            {sampleOpen && target ? (
-              <div>
-                <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 0', WebkitOverflowScrolling: 'touch' }}>
-                  {samples.length === 0 ? <div style={{ fontSize: 12, color: '#999' }}>Shortlist samples in the showroom with + Shortlist Sample, then tap them here to try on this surface.</div> : null}
-                  {arr(samples).map((sm, i) => {
-                    const on = String(target.item.id) === String(sm.id) && target.item.design_code === sm.design_code;
-                    return (
-                      <button key={String(sm.id) + sm.design_code + i} onClick={() => applySample(sm)} style={{ flex: '0 0 auto', width: 58, padding: 0, background: 'none', border: 'none', color: '#ddd', textAlign: 'center' }}>
-                        <div style={{ width: 54, height: 54, borderRadius: 8, border: on ? '3px solid ' + G : '1px solid #444', boxSizing: 'border-box', backgroundColor: '#222', backgroundImage: sm.texture_url ? 'url(' + sm.texture_url + ')' : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }} />
-                        <div style={{ fontSize: 9, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(i + 1) + '. ' + (sm.design_code || sm.name)}</div>
-                      </button>
-                    );
-                  })}
-                </div>
-                {targetWarn ? <div style={{ padding: 8, marginBottom: 6, background: '#3a2a08', border: '1px solid #e0a030', borderRadius: 8, color: '#ffd98a', fontSize: 12 }}>{SAFETY_NOTE}</div> : null}
-                {toast ? <div style={{ fontSize: 12, color: '#9fe0ae', marginBottom: 6 }}>{toast}</div> : null}
-                {target.status === 'confirmed' ? (
-                  <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#6fdc8c', padding: '8px 0' }}>Locked / Confirmed. Tap a sample above to try another tile.</div>
-                ) : (
-                  <button onClick={() => lockTarget(null)} style={{ width: '100%', minHeight: 48, padding: 10, fontSize: 14, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 10, marginBottom: 4 }}>
-                    Lock / Confirm This Tile for {target.roomName} - {SURFACES[target.surface]}
-                  </button>
-                )}
-              </div>
+        <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#121212', borderTop: '1px solid ' + G, padding: '6px 10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button onClick={() => setSampleOpen(!sampleOpen)} style={{ flex: '0 0 auto', padding: '8px 10px', minHeight: 40, fontSize: 12, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 8 }}>
+              Samples ({samples.length}) {sampleOpen ? 'Hide' : 'Show'}
+            </button>
+            {targetSlot ? (
+              <select value={targetSlot.key} onChange={(e) => { setTargetKey(e.target.value); setToast(''); }} style={{ flex: 1, minWidth: 0, padding: 9, fontSize: 13, borderRadius: 8, border: '1px solid #444', background: '#111', color: '#fff' }}>
+                {arr(slots).map((s) => <option key={s.key} value={s.key}>{slotLabel(s)} ({s.entry ? (s.entry.status === 'confirmed' ? 'CONFIRMED' : 'PENDING') : 'NOT ADDED'})</option>)}
+              </select>
             ) : null}
+            <span style={{ fontSize: 11, color: '#bbb', whiteSpace: 'nowrap' }}>{pendingCount} pending</span>
           </div>
-        ) : null}
+          {sampleOpen && targetSlot ? (
+            <div>
+              <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 0', WebkitOverflowScrolling: 'touch' }}>
+                {samples.length === 0 ? <div style={{ fontSize: 12, color: '#999' }}>Shortlist samples in the showroom with + Shortlist Sample, then tap them here to try on this surface.</div> : null}
+                {arr(samples).map((sm, i) => {
+                  const on = !!(target && String(target.item.id) === String(sm.id) && target.item.design_code === sm.design_code);
+                  return (
+                    <button key={String(sm.id) + sm.design_code + i} onClick={() => applySample(sm)} style={{ flex: '0 0 auto', width: 58, padding: 0, background: 'none', border: 'none', color: '#ddd', textAlign: 'center' }}>
+                      <div style={{ width: 54, height: 54, borderRadius: 8, border: on ? '3px solid ' + G : '1px solid #444', boxSizing: 'border-box', backgroundColor: '#222', backgroundImage: sm.texture_url ? 'url(' + sm.texture_url + ')' : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }} />
+                      <div style={{ fontSize: 9, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(i + 1) + '. ' + (sm.design_code || sm.name)}</div>
+                    </button>
+                  );
+                })}
+              </div>
+              {targetWarn ? <div style={{ padding: 8, marginBottom: 6, background: '#3a2a08', border: '1px solid #e0a030', borderRadius: 8, color: '#ffd98a', fontSize: 12 }}>{SAFETY_NOTE}</div> : null}
+              {toast ? <div style={{ fontSize: 12, color: '#9fe0ae', marginBottom: 6 }}>{toast}</div> : null}
+              {!target ? (
+                <div style={{ textAlign: 'center', fontSize: 12, color: '#bbb', padding: '6px 0' }}>Nothing added for {slotLabel(targetSlot)} yet. Tap a sample above to place it here.</div>
+              ) : target.status === 'confirmed' ? (
+                <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#6fdc8c', padding: '8px 0' }}>Locked / Confirmed. Tap a sample above to try another tile.</div>
+              ) : (
+                <button onClick={() => lockTarget(null)} style={{ width: '100%', minHeight: 48, padding: 10, fontSize: 14, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 10, marginBottom: 4 }}>
+                  Lock / Confirm This Tile for {slotLabel(targetSlot)}
+                </button>
+              )}
+            </div>
+          ) : null}
+        </div>
         <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '8px 10px calc(10px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid #2a2a2a', background: '#101010' }}>
           {arr(PRESETS).map((p) => <button key={p.key} style={chip(false)} onClick={() => goPreset(p.key)}>{p.label}</button>)}
         </div>
