@@ -1,11 +1,11 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { G, arr, imgOf, procDataUrl, tileMm, normSize, boxesFor } from './itemUtils';
+import { G, arr, imgOf, procDataUrl, tileMm, skuOf, normSize, boxesFor, priceInfo } from './itemUtils';
 import { trackActivity } from './track';
-import { useHousePlan, snapshotItem, lookDataUrl, isSlippery, needsAntiSlip, SAFETY_NOTE, ROOM_TEMPLATES, SURFACES, allowedSurfaces, nextSlot, readPlan } from './housePlanStore';
+import { useHousePlan, snapshotItem, shortlistKey, lookDataUrl, isSlippery, needsAntiSlip, SAFETY_NOTE, ROOM_TEMPLATES, SURFACES, allowedSurfaces, nextSlot, readPlan } from './housePlanStore';
 
-const ROOMS = ['bathroom', 'kitchen', 'hall', 'staircase'];
+const ROOMS = new Array('bathroom', 'kitchen', 'hall', 'staircase');
 const btn = (on) => ({ flex: 1, padding: '12px 8px', minHeight: 44, fontSize: 14, fontWeight: 700, borderRadius: 8, border: '1px solid ' + G, background: on ? G : '#111', color: on ? '#000' : G });
 
 function loadImg(url, fallback) {
@@ -60,7 +60,7 @@ function homography(p) {
     h = (dx1 * dy3 - dx3 * dy1) / den;
   }
   const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, d = y1 - y0 + g * y1, e = y3 - y0 + h * y3;
-  return (u, v) => { const w = g * u + h * v + 1; return [(a * u + b * v + x0) / w, (d * u + e * v + y0) / w]; };
+  return (u, v) => { const w = g * u + h * v + 1; return new Array((a * u + b * v + x0) / w, (d * u + e * v + y0) / w); };
 }
 
 function drawTri(ctx, img, s0, s1, s2, d0, d1, d2) {
@@ -73,7 +73,7 @@ function drawTri(ctx, img, s0, s1, s2, d0, d1, d2) {
   const e = d0[0] - a * s0[0] - c * s0[1];
   const f = d0[1] - b * s0[0] - d * s0[1];
   const cx = (d0[0] + d1[0] + d2[0]) / 3, cy = (d0[1] + d1[1] + d2[1]) / 3;
-  const ex = (p) => [cx + (p[0] - cx) * 1.04, cy + (p[1] - cy) * 1.04];
+  const ex = (p) => new Array(cx + (p[0] - cx) * 1.04, cy + (p[1] - cy) * 1.04);
   const q0 = ex(d0), q1 = ex(d1), q2 = ex(d2);
   ctx.save();
   ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.lineTo(q2[0], q2[1]); ctx.closePath(); ctx.clip();
@@ -90,8 +90,8 @@ function warp(ctx, pat, pts) {
   for (let i = 0; i < N; i++) {
     for (let j = 0; j < N; j++) {
       const u0 = i / N, u1 = (i + 1) / N, v0 = j / N, v1 = (j + 1) / N;
-      const s = [[u0 * W, v0 * Hh], [u1 * W, v0 * Hh], [u1 * W, v1 * Hh], [u0 * W, v1 * Hh]];
-      const d = [H(u0, v0), H(u1, v0), H(u1, v1), H(u0, v1)];
+      const s = new Array(new Array(u0 * W, v0 * Hh), new Array(u1 * W, v0 * Hh), new Array(u1 * W, v1 * Hh), new Array(u0 * W, v1 * Hh));
+      const d = new Array(H(u0, v0), H(u1, v0), H(u1, v1), H(u0, v1));
       drawTri(ctx, pat, s[0], s[1], s[2], d[0], d[1], d[2]);
       drawTri(ctx, pat, s[0], s[2], s[3], d[0], d[2], d[3]);
     }
@@ -111,7 +111,7 @@ export default function RoomModal({ item: itemProp, product, factory, onClose, i
   const [across, setAcross] = useState(6);
   const [grout, setGrout] = useState(3);
   const [book, setBook] = useState(!!initialBookmatch);
-  const [pins, setPins] = useState([[0.15, 0.55], [0.85, 0.55], [0.98, 0.95], [0.02, 0.95]]);
+  const [pins, setPins] = useState(new Array(new Array(0.15, 0.55), new Array(0.85, 0.55), new Array(0.98, 0.95), new Array(0.02, 0.95)));
   const [room, setRoom] = useState('hall');
   const [L, setL] = useState(15);
   const [Wd, setWd] = useState(12);
@@ -133,10 +133,10 @@ export default function RoomModal({ item: itemProp, product, factory, onClose, i
     const fb = lookDataUrl(item) || procDataUrl(item, 512, 512);
     loadImg(item.texture_url || imgOf(item), fb).then((im) => { if (!dead) setTileImg(im); });
     return () => { dead = true; };
-  }, [item]);
+  }, new Array(item));
 
-  useEffect(() => { trackActivity(factory, item, 'room_test', { roomType: room, area, boxes }); }, [room]);
-  useEffect(() => { if (book) trackActivity(factory, item, 'bookmatch'); }, [book]);
+  useEffect(() => { trackActivity(factory, item, 'room_test', { roomType: room, area, boxes }); }, new Array(room));
+  useEffect(() => { if (book) trackActivity(factory, item, 'bookmatch'); }, new Array(book));
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -146,7 +146,7 @@ export default function RoomModal({ item: itemProp, product, factory, onClose, i
     let ro = null;
     if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(set); ro.observe(el); }
     return () => { if (ro) ro.disconnect(); };
-  }, [tab]);
+  }, new Array(tab));
 
   function onFile(e) {
     const f = e.target.files && e.target.files[0];
@@ -176,15 +176,15 @@ export default function RoomModal({ item: itemProp, product, factory, onClose, i
     if (tileImg) {
       const pat = buildPattern(tileImg, Math.round(across), grout, book, ar);
       ctx.globalAlpha = 0.93;
-      warp(ctx, pat, arr(pins).map((p) => [p[0] * cw, p[1] * ph]));
+      warp(ctx, pat, arr(pins).map((p) => new Array(p[0] * cw, p[1] * ph)));
       ctx.globalAlpha = 1;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
-    ctx.strokeStyle = G; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = G; ctx.lineWidth = 2; ctx.setLineDash(new Array(6, 4));
     ctx.beginPath();
     arr(pins).forEach((p, i) => { if (i === 0) ctx.moveTo(p[0] * cw, p[1] * ph); else ctx.lineTo(p[0] * cw, p[1] * ph); });
-    ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
-  }, [tab, photoImg, tileImg, across, grout, book, pins, cw, ph, ar]);
+    ctx.closePath(); ctx.stroke(); ctx.setLineDash(new Array());
+  }, new Array(tab, photoImg, tileImg, across, grout, book, pins, cw, ph, ar));
 
   function pinMove(e) {
     const i = dragPin.current;
@@ -192,13 +192,13 @@ export default function RoomModal({ item: itemProp, product, factory, onClose, i
     const r = canvasRef.current.getBoundingClientRect();
     const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
     const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
-    setPins((old) => arr(old).map((p, k) => (k === i ? [x, y] : p)));
+    setPins((old) => arr(old).map((p, k) => (k === i ? new Array(x, y) : p)));
   }
   useEffect(() => {
     if (tab !== 'room3d' || !tileImg) return undefined;
     const host = glRef.current;
     if (!host) return undefined;
-    const disposables = [];
+    const disposables = new Array();
     const reg = (o) => { disposables.push(o); return o; };
     const width = host.clientWidth || 320, height = 320;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -245,7 +245,7 @@ export default function RoomModal({ item: itemProp, product, factory, onClose, i
       addMesh(new THREE.PlaneGeometry(sw + 8, steps * riser + 4), plain, 0, (steps * riser + 4) / 2, -(steps * tread) - 0.5);
       for (let i = 0; i < steps; i++) {
         const hgt = (i + 1) * riser;
-        const mats = [plain, plain, tiled(sw, tread), plain, tiled(sw, riser), plain];
+        const mats = new Array(plain, plain, tiled(sw, tread), plain, tiled(sw, riser), plain);
         const g = reg(new THREE.BoxGeometry(sw, hgt, tread));
         const m = new THREE.Mesh(g, mats);
         m.position.set(0, hgt / 2, -(i * tread) - tread / 2);
@@ -304,7 +304,7 @@ export default function RoomModal({ item: itemProp, product, factory, onClose, i
       window.removeEventListener('pointerup', pu); el.removeEventListener('wheel', wh);
       scene.traverse((o) => {
         if (o.geometry && o.geometry.dispose) o.geometry.dispose();
-        const ms = arr(o.material).length ? o.material : (o.material ? [o.material] : []);
+        const ms = arr(o.material).length ? o.material : (o.material ? new Array(o.material) : new Array());
         arr(ms).forEach((m) => { if (m && m.map && m.map.dispose) m.map.dispose(); if (m && m.dispose) m.dispose(); });
       });
       arr(disposables).forEach((d) => { if (d && d.dispose) d.dispose(); });
@@ -312,10 +312,10 @@ export default function RoomModal({ item: itemProp, product, factory, onClose, i
       if (renderer.forceContextLoss) renderer.forceContextLoss();
       if (el.parentNode) el.parentNode.removeChild(el);
     };
-  }, [tab, tileImg, room, L, Wd, book, wmm, hmm]);
+  }, new Array(tab, tileImg, room, L, Wd, book, wmm, hmm));
   const strip = (() => {
-    const seen = {}; const out = [];
-    [origin].concat(arr(hp.shortlist)).forEach((sm) => {
+    const seen = {}; const out = new Array();
+    new Array(origin).concat(arr(hp.shortlist)).forEach((sm) => {
       const k = String(sm.id) + '|' + sm.design_code;
       if (!seen[k]) { seen[k] = true; out.push(sm); }
     });
@@ -323,7 +323,7 @@ export default function RoomModal({ item: itemProp, product, factory, onClose, i
   })();
 
   const slotRooms = (() => {
-    const have = {}; const out = [];
+    const have = {}; const out = new Array();
     arr(hp.rooms).forEach((r) => { have[r.roomId] = true; out.push(r); });
     arr(ROOM_TEMPLATES).forEach((t) => { if (!have[t.roomId]) out.push(t); });
     return out;
@@ -337,7 +337,7 @@ export default function RoomModal({ item: itemProp, product, factory, onClose, i
   useEffect(() => {
     const a = allowedSurfaces(roomDef);
     if (a.indexOf(lockSurface) < 0) setLockSurface(roomDef.defaultSurface || a[0]);
-  }, [lockRoomId]);
+  }, new Array(lockRoomId));
 
   function lockTile() {
     const entry = hp.saveEntry({ room: roomDef, surface: lockSurface, wallScope: 'all', bookmatch: book, item, status: 'confirmed' });
@@ -376,14 +376,24 @@ export default function RoomModal({ item: itemProp, product, factory, onClose, i
 
         <div style={{ marginBottom: 10 }}>
           <div style={{ fontSize: 12, color: G, fontWeight: 700, marginBottom: 6 }}>My Shortlisted Samples ({strip.length})</div>
-          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6, WebkitOverflowScrolling: 'touch' }}>
+          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 0 6px', WebkitOverflowScrolling: 'touch' }}>
             {arr(strip).map((sm, i) => {
               const on = String(sm.id) === String(item.id) && sm.design_code === item.design_code;
+              const inList = arr(hp.shortlist).some((x) => shortlistKey(x) === shortlistKey(sm));
               return (
-                <button key={String(sm.id) + sm.design_code + i} onClick={() => { setItem(sm); setToast(''); trackActivity(factory, sm, 'room_test', { roomType: room }); }} style={{ flex: '0 0 auto', width: 64, padding: 0, background: 'none', border: 'none', color: '#ddd', textAlign: 'center' }}>
-                  <div style={{ width: 60, height: 60, borderRadius: 8, border: on ? '3px solid ' + G : '1px solid #444', boxSizing: 'border-box', backgroundColor: '#222', backgroundImage: sm.texture_url ? 'url(' + sm.texture_url + ')' : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }} />
-                  <div style={{ fontSize: 10, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(i + 1) + '. ' + (sm.design_code || sm.name)}</div>
-                </button>
+                <div key={String(sm.id) + sm.design_code + i} style={{ position: 'relative', flex: '0 0 auto', width: 64 }}>
+                  <button onClick={() => { setItem(sm); setToast(''); trackActivity(factory, sm, 'room_test', { roomType: room }); }} style={{ width: '100%', padding: 0, background: 'none', border: 'none', color: '#ddd', textAlign: 'center' }}>
+                    <div style={{ width: 60, height: 60, margin: '0 auto', borderRadius: 8, border: on ? '3px solid ' + G : '1px solid #444', boxSizing: 'border-box', backgroundColor: '#222', backgroundImage: sm.texture_url ? 'url(' + sm.texture_url + ')' : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }} />
+                    <div style={{ fontSize: 10, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(i + 1) + '. ' + (sm.design_code || sm.name)}</div>
+                  </button>
+                  {inList ? (
+                    <button
+                      aria-label="Remove sample"
+                      onClick={() => { hp.removeFromShortlist(sm); if (on) setItem(origin); setToast('Removed ' + (sm.design_code || sm.name) + ' from your samples.'); }}
+                      style={{ position: 'absolute', top: -6, right: -2, width: 22, height: 22, borderRadius: 11, border: '1px solid #000', background: '#e5e7eb', color: '#000', fontSize: 14, lineHeight: '18px', fontWeight: 700, padding: 0, cursor: 'pointer' }}
+                    >&times;</button>
+                  ) : null}
+                </div>
               );
             })}
           </div>
