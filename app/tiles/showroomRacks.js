@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createTileTexture } from './textures';
+import { proceduralTexture } from './textures';
 import { kindFor, safeArr } from './demoPanels';
 
 export const RACK_POS = [4.2, 0, -4.6];
@@ -90,7 +90,7 @@ export function populateRackPanels(content, flatPanels, activeIdx, panelObjs, ti
     for (let j = 0; j < Math.min(items.length, slots.length); j++) {
       const it = items.at(j);
       const sl = slots.at(j);
-      const tex = createTileTexture(kindFor(it));
+      const tex = proceduralTexture(kindFor(it));
       const isGloss = /gloss|polish|pgvt|carving/i.test(String(it.finish || ''));
       const mat = new THREE.MeshStandardMaterial({
         map: tex,
