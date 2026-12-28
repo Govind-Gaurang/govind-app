@@ -27,6 +27,7 @@ const PRESETS = [
 function clampDim(v, d) { const n = Number(v); return Math.max(3, Math.min(60, isFinite(n) && n > 0 ? n : d)); }
 function r2(n) { return Math.round(n * 100) / 100; }
 
+// Surfaces shown as pills for one room. The bathroom exterior wall is hidden; Front Elevation uses it.
 function pillSurfaces(room) {
   return arr(allowedSurfaces(room)).filter((s) => s !== 'exterior_wall' || (room && room.roomCategory === 'elevation'));
 }
@@ -84,6 +85,7 @@ function bboxOf(blocks, fn) {
   return { cx: (a + b) / 2, cz: (c + d) / 2, bw: b - a, bd: d - c };
 }
 
+// Distance at which a w x h (feet) area fills the screen. Camera field of view is 48 degrees.
 function distFor(w, h, aspect) {
   const a = Math.max(0.3, Math.min(2.5, Number(aspect) || 0.6));
   return Math.max(8, w / (0.89 * a), h / 0.89);
@@ -93,6 +95,7 @@ function goalFrom(bb, pitch, yaw, aspect, extraH) {
   return { tx: bb.cx, ty: 1.5, tz: bb.cz, yaw: yaw, pitch: pitch, dist: Math.min(200, distFor(bb.bw * 1.1 + 3, bb.bd * Math.sin(pitch) + (extraH || 8), aspect)) };
 }
 
+// Camera goal that zooms close onto one room (Slide 1). The surface decides the look angle.
 function focusGoalFor(blocks, roomId, surface, aspect) {
   const b = arr(blocks).find((k) => k.room.roomId === roomId);
   if (!b) return null;
@@ -116,8 +119,10 @@ function focusGoalFor(blocks, roomId, surface, aspect) {
   g.dist = Math.min(200, g.dist);
   return g;
 }
+
 const LOCK_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#6fdc8c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>';
 
+// Export document settings. Origin country and port can be changed per item later (for example item.origin_country for other countries).
 const EXPORT_CFG = {
   exporter: 'MORBI TILES & SANITARYWARE BY GOVIND',
   address: 'Morbi Ceramic Cluster, Gujarat, India',
@@ -149,6 +154,7 @@ function newPiRef() {
   return 'GVD-PI-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
 }
 
+// Groups the house entries by factory + design + size + finish and calculates every export figure (all values in USD).
 function buildExportData(entries, rates, buyer, ref, dateIso) {
   const map = {};
   const order = [];
@@ -201,6 +207,7 @@ function buildExportData(entries, rates, buyer, ref, dateIso) {
     utilPct: Math.min(100, (Math.max(weightFill, volFill) / containers) * 100),
   };
 }
+
 function buildPrintHtml(d) {
   const th = 'border:1px solid #94a3b8;padding:5px 6px;background:#e2e8f0;font-size:11px;text-align:left;';
   const td = 'border:1px solid #94a3b8;padding:5px 6px;font-size:11px;vertical-align:top;';
@@ -244,8 +251,10 @@ function buildShareText(d) {
   lines.push('Total: ' + fmt(d.boxes, 0) + ' boxes' + (d.pieces ? ', ' + fmt(d.pieces, 0) + ' pcs' : '') + ', ' + fmt(d.sqm, 1) + ' sq.m');
   lines.push('Net ' + fmt(d.netTons, 2) + ' Tons | Gross ' + fmt(d.grossTons, 2) + ' Tons | Pallets ' + d.pallets + ' | 20ft containers ' + d.containers);
   lines.push('Total ' + EXPORT_CFG.incoterm + ' value: USD ' + fmt(d.value, 2) + (d.unpriced ? ' (+ ' + d.unpriced + ' item(s) price on request)' : ''));
-  return lines.join('\n');
+  return lines.join('
+');
 }
+
 
 function StatusBadge({ status }) {
   const ok = status === 'confirmed';
@@ -255,6 +264,8 @@ function StatusBadge({ status }) {
     </span>
   );
 }
+
+// First screen: buyer builds the house map in a few taps, edits sizes, then generates the 3D house.
 function HouseMapSetup({ initialRooms, initialLabel, hasEntries, onGenerate, onCancel }) {
   const [draft, setDraft] = useState(() => arr(initialRooms).filter((r) => !r.virtual).map((r) => ({ ...r })));
   const [customName, setCustomName] = useState('');
@@ -366,6 +377,7 @@ export default function WholeHouse3DModal({ onClose }) {
   const blocks = useMemo(() => layoutHouse(hp.rooms), [hp.rooms]);
   const showSetup = hp.ready && (!hp.mapReady || editMap);
 
+  // Active room and surface (Slide 1). Everything below follows these two values.
   const mapRooms = useMemo(() => arr(hp.rooms).filter((r) => !r.virtual), [hp.rooms]);
   const activeRoom = arr(mapRooms).find((r) => r.roomId === selRoomId) || arr(mapRooms)[0] || null;
   const pills = activeRoom ? pillSurfaces(activeRoom) : [];
@@ -374,11 +386,13 @@ export default function WholeHouse3DModal({ onClose }) {
   const focusGoal = activeRoom ? focusGoalFor(blocks, activeRoom.roomId, activeSurface, S.current.aspect) : null;
   const focusSig = activeRoom ? activeRoom.roomId + '|' + activeSurface : '';
 
+  // Values read by the animation loop and the camera helpers.
   S.current.slide = slide;
   S.current.mode = slide === 1 ? 'room' : 'top';
   S.current.activeRoomId = activeRoom ? activeRoom.roomId : '';
   S.current.focusGoal = focusGoal;
 
+  // Create the 3D scene as soon as the host div exists (also while the setup screen is showing first).
   useEffect(() => {
     const host = hostEl;
     if (!host) return undefined;
@@ -459,12 +473,14 @@ export default function WholeHouse3DModal({ onClose }) {
       camera.lookAt(c.tx, c.ty, c.tz);
       renderer.render(scene, camera);
 
+      // Callout labels. Top view: compact name + staggered leader line to each room. Room view: only the active room, with details.
       const mode = st.mode;
       arr(st.labels).forEach((l) => {
         const show = mode === 'top' || l.roomId === st.activeRoomId;
         if (!show) { l.box.style.display = 'none'; l.leader.style.display = 'none'; l.dot.style.display = 'none'; return; }
         v.copy(l.pos).project(camera);
         const ax = (v.x * 0.5 + 0.5) * cw, ay = (-v.y * 0.5 + 0.5) * ch;
+        // Hide the callout when its room centre leaves the safe area, so it never floats over a neighbouring room.
         if (v.z > 1 || v.z < -1 || ax < 16 || ax > cw - 16 || ay < 50 || ay > ch - 20) {
           l.box.style.display = 'none'; l.leader.style.display = 'none'; l.dot.style.display = 'none';
           return;
@@ -504,6 +520,8 @@ export default function WholeHouse3DModal({ onClose }) {
       st.scene = null; st.group = null;
     };
   }, [hostEl]);
+
+  // Build / rebuild every room, wall and label when the map or the tiles change.
   useEffect(() => {
     const st = S.current;
     const group = st.group;
@@ -556,6 +574,8 @@ export default function WholeHouse3DModal({ onClose }) {
     };
     const pick = (roomId, surface) => arr(entries).find((e) => e.roomId === roomId && effSurface(e) === surface) || null;
     const extFor = (roomId) => pick(roomId, 'exterior_wall') || arr(entries).find((e) => effSurface(e) === 'exterior_wall' && e.roomCategory !== 'elevation') || null;
+    // Callout: room name, a short summary (top view) and one line per tiled surface (room view):
+    // "Floor: WP-401 (1200x600)" + [padlock] LOCKED (green) or PENDING (amber).
     let labelIdx = 0;
     const addLabel = (room, title, rows, x, y, z) => {
       const list = arr(rows).filter((rw) => rw && rw[1]);
@@ -607,6 +627,7 @@ export default function WholeHouse3DModal({ onClose }) {
       labels.push({ box, sum, det, leader, dot, pos: new THREE.Vector3(x, y, z), roomId: room.roomId, level: labelIdx % 3, mode: '' });
       labelIdx += 1;
     };
+
     let maxX = 20, maxZ = 20;
     arr(blocks).forEach((b) => { maxX = Math.max(maxX, b.x + b.w); maxZ = Math.max(maxZ, b.z + b.d); });
     add(new THREE.PlaneGeometry(maxX + 60, maxZ + 60), groundM, maxX / 2, -0.06, maxZ / 2, -Math.PI / 2);
@@ -711,6 +732,7 @@ export default function WholeHouse3DModal({ onClose }) {
       });
     };
   }, [blocks, entries, sceneVer, showSetup]);
+  // Jump (no animation) to the current slide's camera: Slide 1 = active room, Slide 2 = Full House Top View.
   function snapView() {
     const st = S.current;
     const g = st.slide === 1 ? (st.focusGoal || (st.presets && st.presets.top)) : (st.presets && st.presets.top);
@@ -720,6 +742,7 @@ export default function WholeHouse3DModal({ onClose }) {
     st.anim = false; st.goal = null; st.snap = false;
   }
 
+  // Force a renderer resize whenever the 3D area becomes visible again.
   useEffect(() => {
     if (showSetup || tab !== 1) return undefined;
     const st = S.current;
@@ -734,6 +757,7 @@ export default function WholeHouse3DModal({ onClose }) {
     return () => cancelAnimationFrame(raf);
   }, [showSetup, tab, slide, sceneVer]);
 
+  // As soon as the setup screen closes, snap the camera.
   useEffect(() => {
     if (showSetup || !hp.ready) return undefined;
     const st = S.current;
@@ -743,6 +767,7 @@ export default function WholeHouse3DModal({ onClose }) {
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [showSetup, sceneVer, hp.ready]);
 
+  // Smooth zoom when the buyer changes slide, room or surface.
   useEffect(() => {
     if (showSetup || tab !== 1) return;
     const st = S.current;
@@ -774,6 +799,7 @@ export default function WholeHouse3DModal({ onClose }) {
     setSampleOpen(!(en && en.status === 'confirmed'));
   }
 
+  // Builder shortcut: copy the active Bedroom/Bathroom Floor + Wall tiles to all similar rooms.
   function applyAll() {
     if (!activeRoom) return;
     const r = hp.applyToSimilarRooms(activeRoom.roomId);
@@ -781,6 +807,7 @@ export default function WholeHouse3DModal({ onClose }) {
     else setToast('Add a Floor or Wall tile to ' + activeRoom.roomName + ' first.');
   }
 
+  // Tapping a sample previews it at once on the active room surface.
   function applySample(sm) {
     if (!activeRoom || !activeSurface) return;
     if (target) {
@@ -816,6 +843,7 @@ export default function WholeHouse3DModal({ onClose }) {
     }
   }
 
+  // One tap clears the tile from the active surface.
   function removeTile() {
     if (!target) return;
     hp.removeEntry(target.entryId);
@@ -841,6 +869,8 @@ export default function WholeHouse3DModal({ onClose }) {
     setTimeout(snapView, 250);
     setTimeout(snapView, 600);
   }
+
+  // Only surfaces that have a tile are counted. Empty rooms never add boxes, weight or price.
   const calc = useMemo(() => {
     let sub = 0, unpriced = 0, fill = 0, totalKg = 0;
     arr(entries).forEach((e) => {
@@ -884,7 +914,7 @@ export default function WholeHouse3DModal({ onClose }) {
   }
 
   function buyerPhone() {
-    const ph = buyer.phone.replace(/\D/g, '');
+    const ph = buyer.phone.replace(/D/g, '');
     if (!buyer.name.trim() || ph.length < 8 || !buyer.city.trim()) { setMsg('Enter buyer name, valid phone and city to place the order.'); return ''; }
     setMsg('');
     saveBuyer({ name: buyer.name.trim(), phone: ph, city: buyer.city.trim() });
@@ -895,10 +925,12 @@ export default function WholeHouse3DModal({ onClose }) {
     const gst = code === 'INR' ? f.sub * 0.18 : 0;
     return [
       'Factory: ' + f.name,
-      arr(f.list).map(lineText).join('\n'),
+      arr(f.list).map(lineText).join('
+'),
       'Area: ' + f.sqft + ' sq.ft | Boxes: ' + f.boxes + (f.pieces ? ' (' + f.pieces + ' pcs)' : '') + ' | Weight: ' + f.tons + ' tons',
       f.sub > 0 ? 'Estimated subtotal: ' + formatMoney(f.sub, code) + (code === 'INR' ? ' + GST 18% ' + formatMoney(gst, code) + ' = ' + formatMoney(f.sub + gst, code) : '') : 'Please share live factory rates.',
-    ].join('\n');
+    ].join('
+');
   }
 
   function rowsFor(list, ph) {
@@ -926,7 +958,8 @@ export default function WholeHouse3DModal({ onClose }) {
   function orderFor(f) {
     const ph = buyerPhone();
     if (!ph) return;
-    const text = ['Complete House Order - Morbi Tiles by Govind', 'Buyer: ' + buyer.name.trim() + ', ' + buyer.city.trim() + ', ' + ph, '', factoryText(f)].join('\n');
+    const text = ['Complete House Order - Morbi Tiles by Govind', 'Buyer: ' + buyer.name.trim() + ', ' + buyer.city.trim() + ', ' + ph, '', factoryText(f)].join('
+');
     try { window.open(waLink(f.whatsapp, text), '_blank'); } catch (er) {}
     saveAndTrack(f.list, ph);
     setMsg('Order enquiry saved and WhatsApp opened for ' + f.name + '.');
@@ -940,8 +973,11 @@ export default function WholeHouse3DModal({ onClose }) {
       'Buyer: ' + buyer.name.trim() + ', ' + buyer.city.trim() + ', ' + ph,
       'Total: ' + hp.totals.sqft + ' sq.ft | ' + hp.totals.boxes + ' boxes' + (hp.totals.pieces ? ' (' + hp.totals.pieces + ' pcs)' : '') + ' | ' + calc.tons + ' tons | ' + calc.vehicle,
       '',
-      arr(factories).map(factoryText).join('\n\n'),
-    ].join('\n');
+      arr(factories).map(factoryText).join('
+
+'),
+    ].join('
+');
     try { window.open(waLink(GOVIND_WA, text), '_blank'); } catch (er) {}
     saveAndTrack(entries, ph);
     setMsg('Master order saved for ' + factories.length + ' factories and sent to the Govind expert on WhatsApp.');
@@ -955,7 +991,7 @@ export default function WholeHouse3DModal({ onClose }) {
   }
 
   function docBuyerOk() {
-    const ph = String(buyer.phone || '').replace(/\D/g, '');
+    const ph = String(buyer.phone || '').replace(/D/g, '');
     if (!buyer.name.trim() || ph.length < 8 || !buyer.city.trim()) {
       setDocMsg('Enter buyer name, phone and destination city / country first.');
       return '';
@@ -985,11 +1021,11 @@ export default function WholeHouse3DModal({ onClose }) {
     saveAndTrack(entries, ph);
     setDocMsg('Export PI request saved and WhatsApp opened for the Govind export desk.');
   }
+
   const chip = (on) => ({ flex: '0 0 auto', padding: '9px 12px', minHeight: 40, fontSize: 12, borderRadius: 18, border: '1px solid ' + G, background: on ? G : '#111', color: on ? '#000' : G, whiteSpace: 'nowrap' });
   const inp = { width: '100%', boxSizing: 'border-box', padding: 11, fontSize: 16, borderRadius: 8, border: '1px solid #444', background: '#111', color: '#fff', marginBottom: 8 };
   const small = { width: 36, height: 36, borderRadius: 8, border: '1px solid ' + G, background: '#111', color: G, fontSize: 18 };
   const card = { background: '#151515', border: '1px solid #2c2c2c', borderRadius: 10, padding: 10, marginBottom: 12 };
-
   function renderEntry(e) {
     const per = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, code, rates);
     return (
@@ -1089,6 +1125,103 @@ export default function WholeHouse3DModal({ onClose }) {
               </div>
             ) : null}
           </div>
+
+          {slide === 1 ? (
+            <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', background: '#121212', borderTop: '1px solid ' + G, padding: '5px 8px calc(6px + env(safe-area-inset-bottom, 0px))', maxHeight: '34vh', overflowY: 'auto' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <button onClick={() => setSampleOpen(!sampleOpen)} style={{ flex: '0 0 auto', padding: '6px 10px', minHeight: 34, fontSize: 11, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 8 }}>
+                  Samples ({samples.length}) {sampleOpen ? 'Hide' : 'Show'}
+                </button>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: '#ddd', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeLabel}</span>
+                <span style={{ fontSize: 11, color: '#bbb', whiteSpace: 'nowrap' }}>{pendingCount} pending</span>
+              </div>
+              {sampleOpen ? (
+                <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 0 4px', WebkitOverflowScrolling: 'touch' }}>
+                  {samples.length === 0 ? <div style={{ fontSize: 12, color: '#999' }}>Shortlist samples in the showroom with + Shortlist Sample, then tap them here to try on this surface.</div> : null}
+                  {arr(samples).map((sm, i) => {
+                    const on = !!(target && String(target.item.id) === String(sm.id) && target.item.design_code === sm.design_code);
+                    return (
+                      <div key={String(sm.id) + sm.design_code + i} style={{ position: 'relative', flex: '0 0 auto', width: 62 }}>
+                        <button onClick={() => applySample(sm)} style={{ width: '100%', padding: 0, background: 'none', border: 'none', color: '#ddd', textAlign: 'center' }}>
+                          <div style={{ width: 46, height: 46, margin: '0 auto', borderRadius: 8, border: on ? '3px solid ' + G : '1px solid #444', boxSizing: 'border-box', backgroundColor: '#222', backgroundImage: sm.texture_url ? 'url(' + sm.texture_url + ')' : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }} />
+                          <div style={{ fontSize: 9, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(i + 1) + '. ' + (sm.design_code || sm.name)}</div>
+                          <div style={{ fontSize: 9, color: G, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sm.size || sm.size_code || '-'}</div>
+                        </button>
+                        <button aria-label="Remove sample" onClick={() => { hp.removeFromShortlist(sm); setToast('Removed ' + (sm.design_code || sm.name) + ' from your samples.'); }} style={{ position: 'absolute', top: -6, right: 0, width: 22, height: 22, borderRadius: 11, border: '1px solid #000', background: '#e5e7eb', color: '#000', fontSize: 14, lineHeight: '18px', fontWeight: 700, padding: 0, cursor: 'pointer' }}>&times;</button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+              {targetWarn ? <div style={{ padding: 6, margin: '4px 0', background: '#3a2a08', border: '1px solid #e0a030', borderRadius: 8, color: '#ffd98a', fontSize: 11 }}>{SAFETY_NOTE}</div> : null}
+              {toast ? <div style={{ fontSize: 11.5, color: '#9fe0ae', margin: '4px 0' }}>{toast}</div> : null}
+
+              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                {!target ? (
+                  <div style={{ flex: 1, textAlign: 'center', fontSize: 12, color: '#bbb', padding: '8px 0' }}>No tile on {activeLabel} yet. Tap a sample to preview it.</div>
+                ) : target.status === 'confirmed' ? (
+                  <div style={{ flex: 1, textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#6fdc8c', padding: '10px 0' }}>Locked / Confirmed</div>
+                ) : (
+                  <button onClick={() => lockTarget(null)} style={{ flex: 2, minHeight: 44, padding: 8, fontSize: 14, fontWeight: 700, background: '#25D366', color: '#000', border: 'none', borderRadius: 10 }}>
+                    Lock / Confirm This Tile
+                  </button>
+                )}
+                {target ? (
+                  <button onClick={removeTile} style={{ flex: 1, minHeight: 44, padding: 8, fontSize: 13, fontWeight: 700, background: '#111', color: '#ffb4b4', border: '1px solid #ef4444', borderRadius: 10 }}>
+                    Remove Tile
+                  </button>
+                ) : null}
+              </div>
+              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                {canApplyAll ? (
+                  <button onClick={applyAll} style={{ flex: 1, minHeight: 38, padding: 6, fontSize: 12, fontWeight: 700, background: G, color: '#000', border: 'none', borderRadius: 10 }}>
+                    {applyLabel}
+                  </button>
+                ) : null}
+                <button onClick={() => setCadId(target ? target.entryId : (arr(entries)[0] ? arr(entries)[0].entryId : 'none'))} style={{ flex: 1, minHeight: 38, padding: 6, fontSize: 12, fontWeight: 700, background: '#111', color: G, border: '1px solid ' + G, borderRadius: 10 }}>
+                  2D Mason Cutting Plan (Tile-CAD)
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div style={{ position: 'relative', zIndex: 30, pointerEvents: 'auto', display: 'flex', gap: 6, overflowX: 'auto', padding: '6px 8px calc(8px + env(safe-area-inset-bottom, 0px))', borderTop: '1px solid #2a2a2a', background: '#101010' }}>
+              {arr(PRESETS).map((p) => <button key={p.key} style={chip(false)} onClick={() => goPreset(p.key)}>{p.label}</button>)}
+            </div>
+          )}
+        </div>
+        <div style={{ display: tab === 2 ? 'block' : 'none', flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 12px 24px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 0 8px' }}>
+            <span style={{ fontSize: 12, color: '#aaa' }}>Currency</span>
+            <CurrencySwitcher code={code} setCode={setCode} live={live} />
+          </div>
+          {arr(entries).length === 0 ? <div style={{ color: '#aaa', fontSize: 14, padding: 16 }}>No tiles chosen yet. Rooms without a tile are not counted in boxes, weight or price.</div> : null}
+
+          {arr(entries).length ? (
+            <div>
+              <div style={{ background: '#151515', border: '1px solid ' + G, borderRadius: 10, padding: 12, fontSize: 14, marginBottom: 12 }}>
+                <div style={{ fontSize: 11, color: '#999', marginBottom: 6 }}>Counted: {hp.totals.rooms} of {hp.totals.mapRooms} map rooms have tiles. Empty rooms are not included.</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Grand total area</span><strong>{hp.totals.sqft} sq.ft</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Grand total boxes</span><strong>{hp.totals.boxes}{hp.totals.pieces ? ' (' + hp.totals.pieces + ' pcs)' : ''}</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Total Weight &amp; Vehicle</span><strong style={{ color: G }}>{calc.tons} Tons ({calc.vehicle})</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Subtotal</span><span>{calc.sub > 0 ? formatMoney(calc.sub, code) : 'On Request'}</span></div>
+                {code === 'INR' && calc.sub > 0 ? <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>GST 18%</span><span>{formatMoney(calc.gst, code)}</span></div> : null}
+                {calc.sub > 0 ? <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: G, borderTop: '1px solid #333', marginTop: 4, paddingTop: 4 }}><span>Total</span><span>{formatMoney(calc.total, code)}</span></div> : null}
+                {calc.unpriced > 0 ? <div style={{ fontSize: 12, color: '#ffcf70', marginTop: 4 }}>{calc.unpriced} item(s) are price on request. The factory will quote them.</div> : null}
+                {pendingCount > 0 ? <div style={{ fontSize: 12, color: '#ffcf70', marginTop: 6 }}>{pendingCount} surface(s) are still PENDING. You can order now or lock them first.</div> : <div style={{ fontSize: 12, color: '#6fdc8c', marginTop: 6 }}>All surfaces CONFIRMED.</div>}
+                <div style={{ marginTop: 10, fontSize: 12, color: '#bbb' }}>Container load (approx): {calc.fill.toFixed(2)} x 20ft container</div>
+                <div style={{ height: 10, background: '#2a2a2a', borderRadius: 5, overflow: 'hidden', marginTop: 4 }}>
+                  <div style={{ width: Math.min(100, calc.fill * 100) + '%', height: '100%', background: calc.fill >= 1 ? '#25D366' : G }} />
+                </div>
+                <a href="/ride" style={{ display: 'block', textAlign: 'center', marginTop: 10, padding: 10, background: '#1e293b', color: G, border: '1px solid ' + G, borderRadius: 8, textDecoration: 'none', fontWeight: 700, fontSize: 13 }}>
+                  Book Govind Transport / {calc.vehicle} ({calc.tons} Tons)
+                </a>
+              </div>
+
+              <button onClick={openDocs} style={{ width: '100%', minHeight: 50, padding: 12, marginBottom: 14, background: code !== 'INR' ? G : '#111', color: code !== 'INR' ? '#000' : G, fontWeight: 700, fontSize: 14, border: '2px solid ' + G, borderRadius: 10 }}>
+                Export Documents (Proforma Invoice & Packing List)
+              </button>
+
+              <div style={{ fontSize: 12, color: '#aaa', marginBottom: 4 }}>Buyer details</div>
               <input style={inp} placeholder="Buyer name" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} />
               <input style={inp} placeholder="Phone (with country code if export)" inputMode="tel" value={buyer.phone} onChange={(e) => setBuyer({ ...buyer, phone: e.target.value })} />
               <input style={inp} placeholder="City / Country" value={buyer.city} onChange={(e) => setBuyer({ ...buyer, city: e.target.value })} />
@@ -1098,7 +1231,8 @@ export default function WholeHouse3DModal({ onClose }) {
               {arr(factories).map((f) => (
                 <div key={String(f.id) + f.name} style={card}>
                   <div style={{ fontWeight: 700, fontSize: 15 }}>{f.name || 'Factory'}</div>
-                                    {arr(f.list).map(renderEntry)}
+                  <div style={{ fontSize: 12, color: '#aaa', margin: '2px 0 4px' }}>{f.list.length} surface(s) | {f.sqft} sq.ft | {f.boxes} boxes{f.pieces ? ' (' + f.pieces + ' pcs)' : ''} | {f.tons} tons | {f.sub > 0 ? formatMoney(f.sub, code) : 'On Request'}</div>
+                  {arr(f.list).map(renderEntry)}
                   <button onClick={() => orderFor(f)} style={{ width: '100%', minHeight: 48, padding: 12, marginTop: 10, background: '#25D366', color: '#000', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 10 }}>
                     Order from {f.name || 'Factory'} on WhatsApp + Save Enquiry
                   </button>
@@ -1108,12 +1242,14 @@ export default function WholeHouse3DModal({ onClose }) {
                 <button onClick={masterOrder} style={{ width: '100%', minHeight: 50, padding: 12, marginBottom: 10, background: G, color: '#000', fontWeight: 700, fontSize: 15, border: 'none', borderRadius: 10 }}>
                   Send Master Multi-Factory Order
                 </button>
-                            ) : null}
+              ) : null}
               <button onClick={() => hp.clearPlan()} style={{ width: '100%', padding: 10, background: 'none', color: '#ddd', border: '1px solid #555', borderRadius: 8, fontSize: 13 }}>Clear my house plan</button>
             </div>
+          ) : null}
         </div>
       </div>
-  {docOpen && docData ? (
+
+      {docOpen && docData ? (
         <div style={{ position: 'fixed', inset: 0, zIndex: 95, background: '#0d0d0d', color: '#fff', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderBottom: '1px solid #2a2a2a' }}>
             <button onClick={() => setDocOpen(false)} style={{ padding: '8px 12px', minHeight: 40, background: 'none', color: '#fff', border: '1px solid #555', borderRadius: 8, fontSize: 13 }}>Close</button>
@@ -1134,11 +1270,12 @@ export default function WholeHouse3DModal({ onClose }) {
               <div><b>PI Reference:</b> {docData.ref} | <b>Invoice Date:</b> {docData.date}</div>
               <div><b>HS Code:</b> {EXPORT_CFG.hsCode} | <b>Terms:</b> {EXPORT_CFG.incoterm} | <b>Origin:</b> {arr(docData.origins).join(', ')}</div>
               <div><b>Buyer:</b> {buyer.name || '-'} | <b>Phone:</b> {buyer.phone || '-'} | <b>Destination:</b> {buyer.city || '-'}</div>
+
               <div style={{ overflowX: 'auto', marginTop: 8 }}>
                 <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 560 }}>
                   <thead>
                     <tr>
-                      {new Array('Design Code', 'Size (mm)', 'Finish', 'Boxes', 'Pieces', 'Area (sq.ft / sq.m)', 'Rate (USD/box)', 'Total (USD)').map((h) => (
+                      {['Design Code', 'Size (mm)', 'Finish', 'Boxes', 'Pieces', 'Area (sq.ft / sq.m)', 'Rate (USD/box)', 'Total (USD)'].map((h) => (
                         <th key={h} style={{ border: '1px solid #94a3b8', padding: '4px 5px', background: '#e2e8f0', fontSize: 10.5, textAlign: 'left' }}>{h}</th>
                       ))}
                     </tr>
@@ -1162,7 +1299,7 @@ export default function WholeHouse3DModal({ onClose }) {
 
               <div style={{ marginTop: 8 }}>
                 <div><b>Total Boxes:</b> {fmt(docData.boxes, 0)} | <b>Total Pieces:</b> {docData.pieces ? fmt(docData.pieces, 0) : '-'}</div>
-                <div><b>Net Weight:</b> {fmt(docData.netTons, 2)} Tons | <strong>Gross Weight (+{EXPORT_CFG.packingPct}% pallet / packaging):</strong> {fmt(docData.grossTons, 2)} Tons</div>
+                <div><b>Net Weight:</b> {fmt(docData.netTons, 2)} Tons | <b>Gross Weight (+{EXPORT_CFG.packingPct}% pallet / packaging):</b> {fmt(docData.grossTons, 2)} Tons</div>
                 <div style={{ fontWeight: 800, fontSize: 14, marginTop: 4 }}>Total {EXPORT_CFG.incoterm} Value: USD {fmt(docData.value, 2)}</div>
                 {docData.unpriced > 0 ? <div style={{ color: '#b45309' }}>{docData.unpriced} item(s) are price on request and not included in this total.</div> : null}
                 <div style={{ color: '#475569', fontSize: 11 }}>Payment terms, validity and final prices are confirmed by the Govind export desk on order.</div>
@@ -1173,7 +1310,7 @@ export default function WholeHouse3DModal({ onClose }) {
                 <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 520 }}>
                   <thead>
                     <tr>
-                      {new Array('Design Code', 'Size (mm)', 'Boxes', 'Pcs / Box', 'Kg / Box', 'Net Kg', 'Pallets', 'Origin').map((h) => (
+                      {['Design Code', 'Size (mm)', 'Boxes', 'Pcs / Box', 'Kg / Box', 'Net Kg', 'Pallets', 'Origin'].map((h) => (
                         <th key={h} style={{ border: '1px solid #94a3b8', padding: '4px 5px', background: '#e2e8f0', fontSize: 10.5, textAlign: 'left' }}>{h}</th>
                       ))}
                     </tr>
@@ -1217,5 +1354,3 @@ export default function WholeHouse3DModal({ onClose }) {
     </div>
   );
 }
-
-                
