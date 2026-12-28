@@ -947,12 +947,10 @@ export default function WholeHouse3DModal({ onClose }) {
       trackActivity({ id: e.item.factory_id, name: e.item.factory_name }, { design_code: e.item.design_code, name: e.item.name, size_code: e.item.size, finish: e.item.finish }, 'enquiry', { boxes: e.boxes, roomType: e.roomCategory, area: e.areaSqft });
     });
   }
-
   function orderFor(f) {
     const ph = buyerPhone();
     if (!ph) return;
-    const text = ['Complete House Order - Morbi Tiles by Govind', 'Buyer: ' + buyer.name.trim() + ', ' + buyer.city.trim() + ', ' + ph, '', factoryText(f)].join('
-');
+    const text = ['Complete House Order - Morbi Tiles by Govind', 'Buyer: ' + buyer.name.trim() + ', ' + buyer.city.trim() + ', ' + ph, '', factoryText(f)].join('\n');
     try { window.open(waLink(f.whatsapp, text), '_blank'); } catch (er) {}
     saveAndTrack(f.list, ph);
     setMsg('Order enquiry saved and WhatsApp opened for ' + f.name + '.');
@@ -966,17 +964,13 @@ export default function WholeHouse3DModal({ onClose }) {
       'Buyer: ' + buyer.name.trim() + ', ' + buyer.city.trim() + ', ' + ph,
       'Total: ' + hp.totals.sqft + ' sq.ft | ' + hp.totals.boxes + ' boxes' + (hp.totals.pieces ? ' (' + hp.totals.pieces + ' pcs)' : '') + ' | ' + calc.tons + ' tons | ' + calc.vehicle,
       '',
-      arr(factories).map(factoryText).join('
-
-'),
-    ].join('
-');
+      arr(factories).map(factoryText).join('\n\n'),
+    ].join('\n');
     try { window.open(waLink(GOVIND_WA, text), '_blank'); } catch (er) {}
     saveAndTrack(entries, ph);
     setMsg('Master order saved for ' + factories.length + ' factories and sent to the Govind expert on WhatsApp.');
   }
-
-  function openDocs() {
+ function openDocs() {
     setDocRef(newPiRef());
     setDocIso(new Date().toISOString());
     setDocMsg('');
