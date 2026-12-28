@@ -917,20 +917,16 @@ export default function WholeHouse3DModal({ onClose }) {
     saveBuyer({ name: buyer.name.trim(), phone: ph, city: buyer.city.trim() });
     return ph;
   }
-
   function factoryText(f) {
     const gst = code === 'INR' ? f.sub * 0.18 : 0;
     return [
       'Factory: ' + f.name,
-      arr(f.list).map(lineText).join('
-'),
+      arr(f.list).map(lineText).join('\n'),
       'Area: ' + f.sqft + ' sq.ft | Boxes: ' + f.boxes + (f.pieces ? ' (' + f.pieces + ' pcs)' : '') + ' | Weight: ' + f.tons + ' tons',
       f.sub > 0 ? 'Estimated subtotal: ' + formatMoney(f.sub, code) + (code === 'INR' ? ' + GST 18% ' + formatMoney(gst, code) + ' = ' + formatMoney(f.sub + gst, code) : '') : 'Please share live factory rates.',
-    ].join('
-');
+    ].join('\n');
   }
-
-  function rowsFor(list, ph) {
+ function rowsFor(list, ph) {
     return arr(list).map((e) => {
       const p = priceInCurrency({ inr: e.item.price_inr, usd: e.item.price_usd }, 'INR', rates);
       return {
