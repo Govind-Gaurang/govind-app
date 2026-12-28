@@ -251,11 +251,8 @@ function buildShareText(d) {
   lines.push('Total: ' + fmt(d.boxes, 0) + ' boxes' + (d.pieces ? ', ' + fmt(d.pieces, 0) + ' pcs' : '') + ', ' + fmt(d.sqm, 1) + ' sq.m');
   lines.push('Net ' + fmt(d.netTons, 2) + ' Tons | Gross ' + fmt(d.grossTons, 2) + ' Tons | Pallets ' + d.pallets + ' | 20ft containers ' + d.containers);
   lines.push('Total ' + EXPORT_CFG.incoterm + ' value: USD ' + fmt(d.value, 2) + (d.unpriced ? ' (+ ' + d.unpriced + ' item(s) price on request)' : ''));
-  return lines.join('
-');
+    return lines.join('\n');
 }
-
-
 function StatusBadge({ status }) {
   const ok = status === 'confirmed';
   return (
