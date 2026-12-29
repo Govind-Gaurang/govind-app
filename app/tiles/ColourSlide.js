@@ -1,9 +1,9 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useHousePlan, areaFor } from './housePlanStore';
 import { trackActivity } from './track';
 import {
-  NL, card, darkCard, btnDark, inp, lbl, h2, chip, G, arr, num, buyerLine, waHref,
+  NL, card, darkCard, btnGold, btnDark, inp, lbl, h2, chip, G, arr, num, buyerLine, waHref,
   K, TwoPager, RateBoard, ShopList, VehicleCard, SearchInput, ProductGrid,
 } from './slideKit';
 
@@ -46,7 +46,9 @@ const KG_PER_L = 1.3;
 
 const L = {
   en: {
-    title: 'Govind Colour Store', sub: 'Tap any colour category or swipe left for live shops',
+    shopsTitle: 'Govind Colour Store & Live Shops', shopsSub: 'Tap Govind Colour Store for live rates or contact verified dealers below',
+    openRates: 'View Govind Store Live Rates', hideRates: 'Hide Live Rates',
+    title: 'Colour, Putty & Shade Card', sub: 'Tap any category card to select brand, shade & calculate litres',
     search: 'Search Asian Paints, putty, exterior, waterproofing...',
     brand: 'Select Brand', shade: 'Shade card', shadeNote: 'Screen colours are a guide. Confirm exact shade code at the shop.',
     shades: { white: 'White', ivory: 'Ivory', cream: 'Cream', beige: 'Beige', sand: 'Sand', sky: 'Sky Blue', mint: 'Mint', sage: 'Sage Green', peach: 'Peach', rose: 'Rose', grey: 'Light Grey', char: 'Charcoal' },
@@ -57,10 +59,11 @@ const L = {
     kg: 'kg', bags: 'bags of 20 kg', l: 'litre', enter: 'Enter area above to calculate litres & bags.',
     note: 'Coverage: putty 14 sq ft/kg (2 coats), primer 120 sq ft/L, interior 70 sq ft/L (2 coats), exterior 60 sq ft/L (2 coats).',
     delivery: 'Delivery and tempo booking', sendQ: 'Send quantities on WhatsApp',
-    shopsTitle: 'Govind Colour Store & Live Shops', shopsSub: 'Today live paint rates and verified dealers near you',
   },
   gu: {
-    title: 'ગોવિંદ કલર સ્ટોર', sub: 'નીચે કોઈ પણ કાર્ડ પર ટચ કરો અથવા લાઇવ દુકાનો જોવા ડાબે સ્વાઇપ કરો',
+    shopsTitle: 'ગોવિંદ કલર સ્ટોર અને લાઇવ દુકાનો', shopsSub: 'આજના ભાવ જોવા ગોવિંદ કલર સ્ટોર પર ટચ કરો અથવા નીચેની દુકાનોનો સંપર્ક કરો',
+    openRates: 'ગોવિંદ સ્ટોરના લાઇવ ભાવ જુઓ', hideRates: 'લાઇવ ભાવ બંધ કરો',
+    title: 'કલર, પુટ્ટી અને શેડ કાર્ડ', sub: 'બ્રાન્ડ, શેડ પસંદ કરવા અને લિટર ગણવા કોઈ પણ કાર્ડ પર ટચ કરો',
     search: 'Asian Paints, પુટ્ટી, એક્સટિરિયર, વોટરપ્રૂફિંગ શોધો...',
     brand: 'બ્રાન્ડ પસંદ કરો', shade: 'શેડ કાર્ડ', shadeNote: 'સ્ક્રીન પરના રંગ ફક્ત માર્ગદર્શન માટે છે. દુકાન પર સાચો શેડ કોડ પસંદ કરો.',
     shades: { white: 'સફેદ', ivory: 'આઇવરી', cream: 'ક્રીમ', beige: 'બેજ', sand: 'રેતાળ', sky: 'આસમાની', mint: 'મિન્ટ', sage: 'સેજ લીલો', peach: 'પીચ', rose: 'ગુલાબી', grey: 'આછો રાખોડી', char: 'ચારકોલ' },
@@ -71,10 +74,11 @@ const L = {
     kg: 'કિલો', bags: '20 કિલોની બેગ', l: 'લિટર', enter: 'લિટર અને બેગ ગણવા માટે ઉપર એરિયા ભરો.',
     note: 'કવરેજ: પુટ્ટી 14 ચો.ફૂટ/કિલો (2 કોટ), પ્રાઇમર 120 ચો.ફૂટ/લિટર, ઇન્ટિરિયર 70 ચો.ફૂટ/લિટર (2 કોટ), એક્સટિરિયર 60 ચો.ફૂટ/લિટર (2 કોટ).',
     delivery: 'ડિલિવરી અને ટેમ્પો બુકિંગ', sendQ: 'જથ્થો વોટ્સએપ પર મોકલો',
-    shopsTitle: 'ગોવિંદ કલર સ્ટોર અને લાઇવ દુકાનો', shopsSub: 'આજના લાઇવ ભાવ અને નજીકની ચકાસાયેલી કલર દુકાનો',
   },
   hi: {
-    title: 'गोविंद कलर स्टोर', sub: 'नीचे किसी भी कार्ड पर टच करें या लाइव दुकानों के लिए बाएँ स्वाइप करें',
+    shopsTitle: 'गोविंद कलर स्टोर और लाइव दुकानें', shopsSub: 'आज के भाव देखने के लिए गोविंद कलर स्टोर पर टच करें या नीचे दुकानों से जुड़ें',
+    openRates: 'गोविंद स्टोर के लाइव भाव देखें', hideRates: 'लाइव भाव बंद करें',
+    title: 'कलर, पुट्टी और शेड कार्ड', sub: 'ब्रांड, शेड चुनने और लीटर गिनने के लिए किसी भी कार्ड पर टच करें',
     search: 'Asian Paints, पुट्टी, एक्सटीरियर, वॉटरप्रूफिंग खोजें...',
     brand: 'ब्रांड चुनें', shade: 'शेड कार्ड', shadeNote: 'स्क्रीन के रंग सिर्फ़ मार्गदर्शन के लिए हैं। दुकान पर सही शेड कोड चुनें।',
     shades: { white: 'सफ़ेद', ivory: 'आइवरी', cream: 'क्रीम', beige: 'बेज', sand: 'रेतीला', sky: 'आसमानी', mint: 'मिंट', sage: 'सेज हरा', peach: 'पीच', rose: 'गुलाबी', grey: 'हल्का स्लेटी', char: 'चारकोल' },
@@ -85,7 +89,6 @@ const L = {
     kg: 'किलो', bags: '20 किलो के बैग', l: 'लीटर', enter: 'लीटर और बैग देखने के लिए ऊपर एरिया भरें।',
     note: 'कवरेज: पुट्टी 14 वर्ग फुट/किलो (2 कोट), प्राइमर 120 वर्ग फुट/लीटर, इंटीरियर 70 वर्ग फुट/लीटर (2 कोट), एक्सटीरियर 60 वर्ग फुट/लीटर (2 कोट)।',
     delivery: 'डिलीवरी और टेम्पो बुकिंग', sendQ: 'मात्रा व्हाट्सऐप पर भेजें',
-    shopsTitle: 'गोविंद कलर स्टोर और लाइव दुकानें', shopsSub: 'आज के लाइव भाव और नज़दीकी सत्यापित कलर दुकानें',
   },
 };
 function packs(litres) {
@@ -105,6 +108,7 @@ export default function ColourSlide({ lang, slide, onSlide, active }) {
   const t = L[lang] || L.en;
   const k = K[lang] || K.en;
   const { rooms } = useHousePlan();
+  const [showGovind, setShowGovind] = useState(false);
   const [q, setQ] = useState('');
   const [type, setType] = useState('int');
   const [brandId, setBrandId] = useState('asian');
@@ -113,6 +117,7 @@ export default function ColourSlide({ lang, slide, onSlide, active }) {
   const [extA, setExtA] = useState('');
   const [coats, setCoats] = useState(2);
   const [planMsg, setPlanMsg] = useState('');
+  const detailRef = useRef(null);
 
   const nameOf = (it) => (lang === 'gu' ? it.gu : lang === 'hi' ? it.hi : it.en);
   const gridItems = arr(CAT_ITEMS)
@@ -134,6 +139,9 @@ export default function ColourSlide({ lang, slide, onSlide, active }) {
     setType(x);
     const list = brandsFor(x);
     if (!arr(list).some((b) => b.id === brandId)) setBrandId(list[0].id);
+    setTimeout(() => {
+      if (detailRef.current) detailRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 60);
   }
 
   const I = num(intA);
@@ -181,8 +189,29 @@ export default function ColourSlide({ lang, slide, onSlide, active }) {
       {extra ? <div style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>{extra}</div> : null}
     </div>
   );
+
   return (
     <TwoPager index={slide} onIndex={onSlide} active={active}>
+      <div style={{ padding: 12 }}>
+        <div style={darkCard}>
+          <div style={{ fontSize: 16, fontWeight: 900, color: G }}>{t.shopsTitle}</div>
+          <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>{t.shopsSub}</div>
+          <button type="button" onClick={() => setShowGovind((v) => !v)} style={{ ...btnGold, width: '100%', marginTop: 10 }}>
+            {showGovind ? t.hideRates : t.openRates}
+          </button>
+        </div>
+
+        {showGovind ? (
+          <>
+            <div style={h2}>{k.rates}</div>
+            <RateBoard lang={lang} category="colour" />
+          </>
+        ) : null}
+
+        <div style={h2}>{k.shops}</div>
+        <ShopList lang={lang} focus="COLOUR" />
+      </div>
+
       <div style={{ padding: 12 }}>
         <div style={darkCard}>
           <div style={{ fontSize: 16, fontWeight: 900, color: G }}>{t.title}</div>
@@ -192,7 +221,7 @@ export default function ColourSlide({ lang, slide, onSlide, active }) {
         <SearchInput value={q} onChange={setQ} placeholder={t.search} />
         <ProductGrid items={gridItems} activeKey={type} onSelect={(it) => pickType(it.key)} />
 
-        <div style={card}>
+        <div ref={detailRef} style={card}>
           <div style={lbl}>{t.brand}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {arr(brandList).map((b) => (
@@ -244,7 +273,6 @@ export default function ColourSlide({ lang, slide, onSlide, active }) {
             </a>
           ) : null}
         </div>
-
         <div style={{ ...darkCard, marginTop: 14 }}>
           <div style={{ fontSize: 15.5, fontWeight: 900, color: G }}>{t.calcTitle}</div>
           <div style={{ fontSize: 12.5, opacity: 0.85, marginTop: 2 }}>{t.calcSub}</div>
@@ -293,16 +321,7 @@ export default function ColourSlide({ lang, slide, onSlide, active }) {
         <div style={h2}>{t.delivery}</div>
         <VehicleCard lang={lang} tons={hasArea ? tons : 0} />
       </div>
-      <div style={{ padding: 12 }}>
-        <div style={darkCard}>
-          <div style={{ fontSize: 16, fontWeight: 900, color: G }}>{t.shopsTitle}</div>
-          <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>{t.shopsSub}</div>
-        </div>
-        <div style={h2}>{k.rates}</div>
-        <RateBoard lang={lang} category="colour" />
-        <div style={h2}>{k.shops}</div>
-        <ShopList lang={lang} focus="COLOUR" />
-      </div>
     </TwoPager>
   );
 }
+
