@@ -1,5 +1,5 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useHousePlan, areaFor } from './housePlanStore';
 import { trackActivity } from './track';
@@ -26,39 +26,43 @@ const ITEMS = [
   { key: 'machinery', icon: 'machine', en: 'Machinery Rental', gu: 'મશીનરી ભાડે', hi: 'मशीनरी किराया', uEn: 'days', uGu: 'દિવસ', uHi: 'दिन', rule: 0.01, kg: 0 },
   { key: 'misc_civil', icon: 'misc', en: 'Miscellaneous', gu: 'અન્ય સિવિલ સામાન', hi: 'अन्य सिविल सामान', uEn: 'lot', uGu: 'લોટ', uHi: 'लॉट', rule: 0.01, kg: 10 },
 ];
+
 const L = {
   en: {
-    title: 'Govind Civil Store', sub: 'Tap any material card below or swipe left for live shops',
+    shopsTitle: 'Govind Civil Store & Live Shops', shopsSub: 'Tap Govind Civil Store for live rates or contact verified dealers below',
+    openRates: 'View Govind Store Live Rates', hideRates: 'Hide Live Rates',
+    title: 'Civil Materials & BOQ', sub: 'Tap any material card to calculate quantity & book delivery',
     my3d: 'My 3D House', search: 'Search cement, sand, steel, pipes, electrical...',
     selected: 'Selected Material', qty: 'Quantity needed', askWa: 'Order / Ask Rate on WhatsApp',
     boqTitle: 'Full House Civil BOQ Calculator', boqSub: 'Auto-calculate all civil items from built-up area',
     area: 'Built-up area (sq ft)', usePlan: 'Use my house plan area', planNone: 'No rooms in your house plan yet.',
     note: 'Thumb-rule estimate for an RCC-frame house. Final quantities depend on your engineer drawing.',
     send: 'Send Full BOQ on WhatsApp', enter: 'Enter built-up area above to see full material quantities.',
-    delivery: 'Delivery and Truck Booking', shopsTitle: 'Govind Civil Store & Live Shops',
-    shopsSub: 'Today live rates and verified civil material dealers near you',
+    delivery: 'Delivery and Truck Booking',
   },
   gu: {
-    title: 'ગોવિંદ સિવિલ સ્ટોર', sub: 'નીચે કોઈ પણ કાર્ડ પર ટચ કરો અથવા લાઇવ દુકાનો જોવા ડાબે સ્વાઇપ કરો',
+    shopsTitle: 'ગોવિંદ સિવિલ સ્ટોર અને લાઇવ દુકાનો', shopsSub: 'આજના ભાવ જોવા ગોવિંદ સિવિલ સ્ટોર પર ટચ કરો અથવા નીચેની દુકાનોનો સંપર્ક કરો',
+    openRates: 'ગોવિંદ સ્ટોરના લાઇવ ભાવ જુઓ', hideRates: 'લાઇવ ભાવ બંધ કરો',
+    title: 'સિવિલ સામાન અને BOQ', sub: 'જથ્થો ગણવા અને ગાડી બુક કરવા કોઈ પણ કાર્ડ પર ટચ કરો',
     my3d: 'મારું 3D ઘર', search: 'સિમેન્ટ, રેતી, સળિયા, પાઇપ, ઇલેક્ટ્રિક શોધો...',
     selected: 'પસંદ કરેલ સામાન', qty: 'જરૂરી જથ્થો', askWa: 'વોટ્સએપ પર ઓર્ડર / ભાવ પૂછો',
     boqTitle: 'આખા ઘરનું સિવિલ BOQ કેલ્ક્યુલેટર', boqSub: 'બિલ્ટ-અપ એરિયા પરથી બધા સામાનનો અંદાજ',
     area: 'બિલ્ટ-અપ એરિયા (ચો.ફૂટ)', usePlan: 'મારા ઘરના પ્લાનનો એરિયા વાપરો', planNone: 'તમારા ઘરના પ્લાનમાં હજી કોઈ રૂમ નથી.',
     note: 'આ RCC ફ્રેમ ઘર માટે અંદાજિત ગણતરી છે. અંતિમ જથ્થો તમારા ઇજનેરના નકશા પ્રમાણે રહેશે.',
     send: 'પૂરો BOQ વોટ્સએપ પર મોકલો', enter: 'બધા સામાનનો જથ્થો જોવા માટે ઉપર એરિયા ભરો.',
-    delivery: 'ડિલિવરી અને ટ્રક બુકિંગ', shopsTitle: 'ગોવિંદ સિવિલ સ્ટોર અને લાઇવ દુકાનો',
-    shopsSub: 'આજના લાઇવ ભાવ અને નજીકની ચકાસાયેલી સિવિલ દુકાનો',
+    delivery: 'ડિલિવરી અને ટ્રક બુકિંગ',
   },
   hi: {
-    title: 'गोविंद सिविल स्टोर', sub: 'नीचे किसी भी कार्ड पर टच करें या लाइव दुकानों के लिए बाएँ स्वाइप करें',
+    shopsTitle: 'गोविंद सिविल स्टोर और लाइव दुकानें', shopsSub: 'आज के भाव देखने के लिए गोविंद सिविल स्टोर पर टच करें या नीचे दुकानों से जुड़ें',
+    openRates: 'गोविंद स्टोर के लाइव भाव देखें', hideRates: 'लाइव भाव बंद करें',
+    title: 'सिविल सामग्री और BOQ', sub: 'मात्रा गिनने और गाड़ी बुक करने के लिए किसी भी कार्ड पर टच करें',
     my3d: 'मेरा 3D घर', search: 'सीमेंट, रेत, सरिया, पाइप, इलेक्ट्रिकल खोजें...',
     selected: 'चयनित सामग्री', qty: 'आवश्यक मात्रा', askWa: 'व्हाट्सऐप पर ऑर्डर / भाव पूछें',
     boqTitle: 'पूरे घर का सिविल BOQ कैलकुलेटर', boqSub: 'बिल्ट-अप एरिया से सभी सामग्री का अनुमान',
     area: 'बिल्ट-अप एरिया (वर्ग फुट)', usePlan: 'मेरे घर के प्लान का एरिया लें', planNone: 'आपके घर के प्लान में अभी कोई कमरा नहीं है।',
     note: 'यह RCC फ्रेम घर के लिए मोटा अनुमान है। अंतिम मात्रा आपके इंजीनियर के नक्शे पर निर्भर करेगी।',
     send: 'पूरा BOQ व्हाट्सऐप पर भेजें', enter: 'सभी सामग्री की मात्रा देखने के लिए ऊपर एरिया भरें।',
-    delivery: 'डिलीवरी और ट्रक बुकिंग', shopsTitle: 'गोविंद सिविल स्टोर और लाइव दुकानें',
-    shopsSub: 'आज के लाइव भाव और नज़दीकी सत्यापित सिविल दुकानें',
+    delivery: 'डिलीवरी और ट्रक बुकिंग',
   },
 };
 export default function CivilSlide({ lang, slide, onSlide, active }) {
@@ -66,11 +70,13 @@ export default function CivilSlide({ lang, slide, onSlide, active }) {
   const k = K[lang] || K.en;
   const { rooms } = useHousePlan();
   const [open, setOpen] = useState(false);
+  const [showGovind, setShowGovind] = useState(false);
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState('cement');
   const [itemQty, setItemQty] = useState('50');
   const [area, setArea] = useState('');
   const [planMsg, setPlanMsg] = useState('');
+  const detailRef = useRef(null);
 
   const nameOf = (it) => (lang === 'gu' ? it.gu : lang === 'hi' ? it.hi : it.en);
   const unitOf = (it) => (lang === 'gu' ? it.uGu : lang === 'hi' ? it.uHi : it.uEn);
@@ -82,6 +88,13 @@ export default function CivilSlide({ lang, slide, onSlide, active }) {
       return (it.en + ' ' + it.gu + ' ' + it.hi).toLowerCase().indexOf(s) >= 0;
     })
     .map((it) => ({ key: it.key, icon: it.icon, label: nameOf(it) }));
+
+  function pickItem(it) {
+    setPicked(it.key);
+    setTimeout(() => {
+      if (detailRef.current) detailRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 60);
+  }
 
   const activeItem = arr(ITEMS).find((it) => it.key === picked) || ITEMS[0];
   const singleQty = Math.round(num(itemQty));
@@ -118,23 +131,41 @@ export default function CivilSlide({ lang, slide, onSlide, active }) {
     .filter(Boolean).join(NL));
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      <div style={{ padding: '10px 12px 4px' }}>
-        <button type="button" onClick={() => setOpen(true)} style={{ ...btnGold, width: '100%', padding: '12px 14px', fontSize: 15 }}>
-          <Icon name="house" size={20} />{t.my3d}
-        </button>
-      </div>
-
       <TwoPager index={slide} onIndex={onSlide} active={active}>
         <div style={{ padding: 12 }}>
+          <div style={darkCard}>
+            <div style={{ fontSize: 16, fontWeight: 900, color: G }}>{t.shopsTitle}</div>
+            <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>{t.shopsSub}</div>
+            <button type="button" onClick={() => setShowGovind((v) => !v)} style={{ ...btnGold, width: '100%', marginTop: 10 }}>
+              {showGovind ? t.hideRates : t.openRates}
+            </button>
+          </div>
+
+          {showGovind ? (
+            <>
+              <div style={h2}>{k.rates}</div>
+              <RateBoard lang={lang} category="civil" />
+            </>
+          ) : null}
+
+          <div style={h2}>{k.shops}</div>
+          <ShopList lang={lang} focus="CIVIL" />
+        </div>
+
+        <div style={{ padding: 12 }}>
+          <button type="button" onClick={() => setOpen(true)} style={{ ...btnGold, width: '100%', padding: '12px 14px', fontSize: 15, marginBottom: 10 }}>
+            <Icon name="house" size={20} />{t.my3d}
+          </button>
+
           <div style={darkCard}>
             <div style={{ fontSize: 16, fontWeight: 900, color: G }}>{t.title}</div>
             <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>{t.sub}</div>
           </div>
 
           <SearchInput value={q} onChange={setQ} placeholder={t.search} />
-          <ProductGrid items={gridItems} activeKey={picked} onSelect={(it) => setPicked(it.key)} />
+          <ProductGrid items={gridItems} activeKey={picked} onSelect={pickItem} />
 
-          <div style={card}>
+          <div ref={detailRef} style={card}>
             <div style={{ fontSize: 12, color: '#64748B', fontWeight: 700 }}>{t.selected}</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
               <div style={{ width: 42, height: 42, borderRadius: 10, background: '#14110c', color: G, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -210,17 +241,6 @@ export default function CivilSlide({ lang, slide, onSlide, active }) {
           )}
 
           {A > 0 ? <VehicleCard lang={lang} tons={boqTons} /> : null}
-        </div>
-
-        <div style={{ padding: 12 }}>
-          <div style={darkCard}>
-            <div style={{ fontSize: 16, fontWeight: 900, color: G }}>{t.shopsTitle}</div>
-            <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>{t.shopsSub}</div>
-          </div>
-          <div style={h2}>{k.rates}</div>
-          <RateBoard lang={lang} category="civil" />
-          <div style={h2}>{k.shops}</div>
-          <ShopList lang={lang} focus="CIVIL" />
         </div>
       </TwoPager>
 
