@@ -117,5 +117,123 @@ export default function CivilSlide({ lang, slide, onSlide, active }) {
     .concat(boqRows.map((r) => r.en + ': ' + r.qty + ' ' + r.uEn))
     .concat(['Approx load: ' + boqTons + ' ton', buyerLine()])
     .filter(Boolean).join(NL));
+  return (
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      <div style={{ padding: '10px 12px 4px' }}>
+        <button type="button" onClick={() => setOpen(true)} style={{ ...btnGold, width: '100%', padding: '12px 14px', fontSize: 15 }}>
+          <Icon name="house" size={20} />{t.my3d}
+        </button>
+      </div>
+
+      <TwoPager index={slide} onIndex={onSlide} active={active}>
+        <div style={{ padding: 12 }}>
+          <div style={darkCard}>
+            <div style={{ fontSize: 16, fontWeight: 900, color: G }}>{t.title}</div>
+            <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>{t.sub}</div>
+          </div>
+
+          <SearchInput value={q} onChange={setQ} placeholder={t.search} />
+          <ProductGrid items={gridItems} activeKey={picked} onSelect={(it) => setPicked(it.key)} />
+
+          <div style={card}>
+            <div style={{ fontSize: 12, color: '#64748B', fontWeight: 700 }}>{t.selected}</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
+              <div style={{ width: 42, height: 42, borderRadius: 10, background: '#14110c', color: G, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <Icon name={activeItem.icon} size={22} color={G} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 15.5, fontWeight: 900 }}>{nameOf(activeItem)}</div>
+                <div style={{ fontSize: 12.5, color: '#475569' }}>{t.qty} ({unitOf(activeItem)})</div>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8, marginTop: 10, alignItems: 'center' }}>
+              <input type="number" inputMode="decimal" min="0" value={itemQty} onChange={(e) => setItemQty(e.target.value)} style={inp} />
+              <span style={{ fontSize: 13.5, fontWeight: 800, color: '#334155', padding: '0 6px' }}>{unitOf(activeItem)}</span>
+            </div>
+
+            {singleHref ? (
+              <a
+                href={singleHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackActivity({ id: 'govind_civil', business_name: 'Govind Civil Store' }, { name: activeItem.en, design_code: activeItem.key }, 'civil_item')}
+                style={{ ...btnDark, width: '100%', marginTop: 10 }}
+              >
+                {t.askWa}
+              </a>
+            ) : null}
+          </div>
+
+          {singleTons > 0 ? (
+            <>
+              <div style={h2}>{t.delivery}</div>
+              <VehicleCard lang={lang} tons={singleTons} />
+            </>
+          ) : null}
+
+          <div style={{ ...darkCard, marginTop: 14 }}>
+            <div style={{ fontSize: 15.5, fontWeight: 900, color: G }}>{t.boqTitle}</div>
+            <div style={{ fontSize: 12.5, opacity: 0.85, marginTop: 2 }}>{t.boqSub}</div>
+          </div>
+
+          <div style={card}>
+            <label style={lbl}>{t.area}</label>
+            <input type="number" inputMode="decimal" min="0" value={area} onChange={(e) => setArea(e.target.value)} style={inp} />
+            <div style={{ marginTop: 8 }}>
+              <button type="button" onClick={fillFromPlan} style={btnDark}>{t.usePlan}</button>
+            </div>
+            {planMsg ? <div style={{ fontSize: 12.5, color: '#b91c1c', marginTop: 6 }}>{planMsg}</div> : null}
+          </div>
+
+          {A > 0 ? (
+            <div style={card}>
+              {boqRows.map((r) => (
+                <div key={r.key} style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px solid #eef0f3', fontSize: 14 }}>
+                  <span style={{ fontWeight: 700 }}>{nameOf(r)}</span>
+                  <span>{r.qty.toLocaleString('en-IN')} {unitOf(r)}</span>
+                </div>
+              ))}
+              <div style={{ fontSize: 12, color: '#64748B', marginTop: 8 }}>{t.note}</div>
+              {boqHref ? (
+                <a
+                  href={boqHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackActivity({ id: 'govind_civil', business_name: 'Govind Civil Store' }, { name: 'BOQ', design_code: 'boq' }, 'civil_boq', { area: A })}
+                  style={{ ...btnDark, width: '100%', marginTop: 10 }}
+                >
+                  {t.send}
+                </a>
+              ) : null}
+            </div>
+          ) : (
+            <div style={{ ...card, fontSize: 13 }}>{t.enter}</div>
+          )}
+
+          {A > 0 ? <VehicleCard lang={lang} tons={boqTons} /> : null}
+        </div>
+        <div style={{ padding: 12 }}>
+          <div style={darkCard}>
+            <div style={{ fontSize: 16, fontWeight: 900, color: G }}>{t.shopsTitle}</div>
+            <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>{t.shopsSub}</div>
+          </div>
+          <div style={h2}>{k.rates}</div>
+          <RateBoard lang={lang} category="civil" />
+          <div style={h2}>{k.shops}</div>
+          <ShopList lang={lang} focus="CIVIL" />
+        </div>
+      </TwoPager>
+
+      {open ? (
+        <SlideGuard lang={lang}>
+          <WholeHouse3DModal lang={lang} onClose={() => setOpen(false)} />
+        </SlideGuard>
+      ) : null}
+    </div>
+  );
+}
+
+
 
 
