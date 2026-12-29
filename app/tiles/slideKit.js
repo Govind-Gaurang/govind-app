@@ -26,6 +26,13 @@ export const inp = { width: '100%', boxSizing: 'border-box', padding: 10, minHei
 export const lbl = { fontSize: 12.5, color: '#475569', fontWeight: 700, display: 'block', marginBottom: 4 };
 export const h2 = { fontSize: 14.5, fontWeight: 800, margin: '8px 2px 8px', color: '#111' };
 export const chip = (on) => ({ padding: '8px 12px', minHeight: 38, borderRadius: 18, border: '1.5px solid ' + (on ? '#14110c' : '#CBD5E1'), background: on ? '#14110c' : '#fff', color: on ? GOLD : '#111', fontSize: 13, fontWeight: 800, cursor: 'pointer' });
+const GRADS = [
+  'linear-gradient(155deg, #b45309 0%, #78350f 100%)',
+  'linear-gradient(155deg, #475569 0%, #1e293b 100%)',
+  'linear-gradient(155deg, #0f766e 0%, #115e59 100%)',
+  'linear-gradient(155deg, #b91c1c 0%, #7f1d1d 100%)',
+  'linear-gradient(155deg, #a16207 0%, #713f12 100%)',
+];
 
 const PATHS = {
   tiles: ['M3 3h8v8H3z', 'M13 3h8v8h-8z', 'M3 13h8v8H3z', 'M13 13h8v8h-8z'],
@@ -36,13 +43,96 @@ const PATHS = {
   house: ['M3 11l9-8 9 8', 'M5 10v10h14V10', 'M10 20v-6h4v6'],
   truck: ['M2 7h11v9H2z', 'M13 10h5l3 3v3h-8z', 'M6 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z', 'M17 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z'],
   pin: ['M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z', 'M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'],
+  search: ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z', 'M21 21l-4.3-4.3'],
+  close: ['M6 6l12 12', 'M18 6L6 18'],
+  cement: ['M6 4h12l1 16H5z', 'M8 9h8', 'M8 14h8'],
+  sand: ['M3 19c3-6 6-9 9-9s6 3 9 9z', 'M2 19h20'],
+  grit: ['M5 16l3-5 4 3 3-4 4 6z', 'M3 19h18'],
+  bricks: ['M3 7h18v12H3z', 'M3 13h18', 'M9 7v6', 'M15 7v6', 'M6 13v6', 'M12 13v6'],
+  steel: ['M4 18L18 4', 'M7 20L20 7', 'M4 14L14 4'],
+  metal: ['M5 5h14v3H5z', 'M10 8v8', 'M14 8v8', 'M5 16h14v3H5z'],
+  stone: ['M4 4h16v16H4z', 'M4 12l8-8', 'M12 20l8-8'],
+  block: ['M4 6h16v12H4z', 'M9 12a1 1 0 1 0 0-.01', 'M15 12a1 1 0 1 0 0-.01'],
+  pipe: ['M3 9h10v6H3z', 'M13 9h4a4 4 0 0 1 4 4v6h-6v-4h-2z'],
+  electric: ['M13 2L4 14h7l-1 8 9-12h-7z'],
+  epoxy: ['M7 7h10v13H7z', 'M9 4h6v3H9z'],
+  machine: ['M4 16h12v4H4z', 'M7 16V9h6l3 7', 'M16 11l4-3v5'],
+  misc: ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M13 13h7v7h-7z'],
+  paint: ['M5 8h14v12H5z', 'M7 8V5h10v3', 'M5 12h14'],
+  brush: ['M4 4h16v5H4z', 'M12 9v5', 'M10 14h4v6h-4z'],
+  shield: ['M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'],
+  panel: ['M4 4h16v16H4z', 'M9 4v16', 'M15 4v16'],
+  swatch: ['M5 4h5v16H5z', 'M10 5l5-1 3 15-5 1z', 'M15 7l4 1-2 12-4-1z'],
+  door: ['M6 3h12v18H6z', 'M15 12h.01'],
+  window: ['M4 4h16v16H4z', 'M12 4v16', 'M4 12h16'],
+  timber: ['M4 7h16v4H4z', 'M4 13h16v4H4z'],
+  ply: ['M4 6h14v14H4z', 'M7 4h14v14'],
+  glass: ['M4 4h16v16H4z', 'M7 11l4-4', 'M11 15l6-6'],
+  sofa: ['M4 11h16v6H4z', 'M6 7h12v4H6z', 'M5 17v3', 'M19 17v3'],
+  lock: ['M6 11h12v9H6z', 'M9 11V8a3 3 0 0 1 6 0v3'],
 };
 
 export function Icon({ name, size = 22, color = 'currentColor' }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {arr(PATHS[name]).map((d, i) => <path key={i} d={d} />)}
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {arr(PATHS[name] || PATHS.misc).map((d, i) => <path key={i} d={d} />)}
     </svg>
+  );
+}
+export function SearchInput({ value, onChange, placeholder }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', borderRadius: 12, padding: '8px 12px', border: '1.5px solid #CBD5E1', marginBottom: 10 }}>
+      <Icon name="search" size={18} color="#64748B" />
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder || 'Search products...'}
+        style={{ flex: 1, border: 0, outline: 'none', fontSize: 14, background: 'transparent', color: '#111' }}
+      />
+      {value ? (
+        <button type="button" onClick={() => onChange('')} style={{ border: 0, background: 'none', padding: 2, cursor: 'pointer', color: '#64748B' }}>
+          <Icon name="close" size={16} />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+export function ProductGrid({ items, activeKey, onSelect }) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
+      {arr(items).map((it, idx) => {
+        const on = activeKey === it.key;
+        return (
+          <button
+            key={it.key}
+            type="button"
+            onClick={() => onSelect(it)}
+            style={{
+              background: GRADS[idx % GRADS.length],
+              borderRadius: 14,
+              padding: '12px 6px',
+              border: on ? '3px solid #14110c' : '1px solid rgba(255,255,255,0.2)',
+              boxShadow: on ? '0 0 0 2px ' + GOLD : '0 2px 6px rgba(0,0,0,0.1)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              minHeight: 104,
+              cursor: 'pointer',
+              color: '#fff',
+              textAlign: 'center',
+            }}
+          >
+            <div style={{ width: 42, height: 42, borderRadius: 11, background: 'rgba(255,255,255,0.95)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#14110c' }}>
+              <Icon name={it.icon || 'misc'} size={22} color="#14110c" />
+            </div>
+            <div style={{ fontSize: 11.5, fontWeight: 800, lineHeight: 1.25 }}>{it.label}</div>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -58,7 +148,7 @@ export const K = {
   },
   gu: {
     rates: 'આજના ભાવ', ask: 'ભાવ માટે પૂછો', out: 'સ્ટોકમાં નથી', updated: 'અપડેટ', wa: 'વોટ્સએપ', call: 'ફોન', per: 'પ્રતિ',
-    loading: 'લોડ થાય છે...', fail: 'માહિતી લોડ થઈ શકી નથી.', retry: 'ફરી પ્રયત્ન કરો', noRates: 'ભાવ ટૂંક સમયમાં અહીં દેખાશે.',
+    loading: 'લોડ થાય છે...', fail: 'માહિતી લોડ થઈ શક્યા નથી.', retry: 'ફરી પ્રયત્ન કરો', noRates: 'ભાવ ટૂંક સમયમાં અહીં દેખાશે.',
     shops: 'ચકાસાયેલી દુકાનો', soon: 'નવી દુકાનો જોડાઈ રહી છે', partner: 'Partner બનો',
     errTitle: 'આ વિભાગમાં સમસ્યા આવી.', errRetry: 'વિભાગ ફરી ખોલો',
     veh: 'સૂચવેલી ગાડી', ton: 'ટન', trips: 'ફેરા', loadIs: 'અંદાજિત વજન', openRider: 'Rider ખોલો અને બુક કરો', vehNone: 'ગાડીની ભલામણ માટે જથ્થો ભરો.',
@@ -238,7 +328,6 @@ export function RateBoard({ lang, category }) {
     </div>
   );
 }
-
 export function ShopList({ lang, focus }) {
   const t = K[lang] || K.en;
   const [shops, setShops] = useState([]);
@@ -292,3 +381,5 @@ export function ShopList({ lang, focus }) {
     </div>
   );
 }
+
+
