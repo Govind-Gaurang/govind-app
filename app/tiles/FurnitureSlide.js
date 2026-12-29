@@ -1,9 +1,9 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useHousePlan } from './housePlanStore';
 import { trackActivity } from './track';
 import {
-  NL, card, darkCard, btnDark, inp, lbl, h2, chip, G, arr, num, buyerLine, waHref,
+  NL, card, darkCard, btnGold, btnDark, inp, lbl, h2, chip, G, arr, num, buyerLine, waHref,
   K, TwoPager, RateBoard, ShopList, VehicleCard, SearchInput, ProductGrid,
 } from './slideKit';
 
@@ -31,7 +31,9 @@ const EN_WIN = { upvc: 'UPVC Window', alu: 'Aluminium Window' };
 
 const L = {
   en: {
-    title: 'Govind Furniture & Doors Store', sub: 'Tap any category below or swipe left for live shops',
+    shopsTitle: 'Govind Furniture Store & Live Shops', shopsSub: 'Tap Govind Furniture Store for live rates or contact verified dealers below',
+    openRates: 'View Govind Store Live Rates', hideRates: 'Hide Live Rates',
+    title: 'Furniture, Doors & Windows', sub: 'Tap any category card to enquire or calculate room-wise list',
     search: 'Search main doors, UPVC windows, plywood, modular...',
     selected: 'Selected Category', askItem: 'Ask / Order This Category on WhatsApp',
     calcTitle: 'Room-wise Door, Window & Plywood Calculator', calcSub: 'Add each room, then see the total list',
@@ -42,10 +44,11 @@ const L = {
     rMain: 'Main doors', rDoor: 'Inside doors', rWin: 'Windows', rPly: 'Plywood sheets (8 x 4 ft)', pcs: 'pcs', sheets: 'sheets',
     note: 'Plywood includes 10 percent wastage. Weights are used for the vehicle suggestion.',
     delivery: 'Delivery and pickup booking', send: 'Send list on WhatsApp', enter: 'Add at least one item to see the list.',
-    shopsTitle: 'Govind Furniture Store & Live Shops', shopsSub: 'Today live rates and verified doors/furniture dealers near you',
   },
   gu: {
-    title: 'ગોવિંદ ફર્નિચર અને ડોર સ્ટોર', sub: 'નીચે કોઈ પણ કાર્ડ પર ટચ કરો અથવા લાઇવ દુકાનો જોવા ડાબે સ્વાઇપ કરો',
+    shopsTitle: 'ગોવિંદ ફર્નિચર સ્ટોર અને લાઇવ દુકાનો', shopsSub: 'આજના ભાવ જોવા ગોવિંદ ફર્નિચર સ્ટોર પર ટચ કરો અથવા નીચેની દુકાનોનો સંપર્ક કરો',
+    openRates: 'ગોવિંદ સ્ટોરના લાઇવ ભાવ જુઓ', hideRates: 'લાઇવ ભાવ બંધ કરો',
+    title: 'ફર્નિચર, દરવાજા અને બારીઓ', sub: 'પૂછપરછ કરવા અથવા રૂમ મુજબ યાદી ગણવા કોઈ પણ કાર્ડ પર ટચ કરો',
     search: 'મુખ્ય દરવાજા, UPVC બારી, પ્લાયવુડ, ફર્નિચર શોધો...',
     selected: 'પસંદ કરેલ વિભાગ', askItem: 'વોટ્સએપ પર ઓર્ડર / ભાવ પૂછો',
     calcTitle: 'રૂમ પ્રમાણે દરવાજા, બારી અને પ્લાયવુડ કેલ્ક્યુલેટર', calcSub: 'દરેક રૂમ ઉમેરો, પછી કુલ યાદી જુઓ',
@@ -56,10 +59,11 @@ const L = {
     rMain: 'મુખ્ય દરવાજા', rDoor: 'અંદરના દરવાજા', rWin: 'બારીઓ', rPly: 'પ્લાયવુડ શીટ (8 x 4 ફૂટ)', pcs: 'નંગ', sheets: 'શીટ',
     note: 'પ્લાયવુડમાં 10 ટકા વેસ્ટેજ ગણેલ છે. વજન ગાડીની ભલામણ માટે વપરાય છે.',
     delivery: 'ડિલિવરી અને પિકઅપ બુકિંગ', send: 'યાદી વોટ્સએપ પર મોકલો', enter: 'યાદી જોવા માટે ઓછામાં ઓછી એક વસ્તુ ઉમેરો.',
-    shopsTitle: 'ગોવિંદ ફર્નિચર સ્ટોર અને લાઇવ દુકાનો', shopsSub: 'આજના લાઇવ ભાવ અને નજીકની ચકાસાયેલી ફર્નિચર દુકાનો',
   },
   hi: {
-    title: 'गोविंद फर्नीचर और डोर स्टोर', sub: 'नीचे किसी भी कार्ड पर टच करें या लाइव दुकानों के लिए बाएँ स्वाइप करें',
+    shopsTitle: 'गोविंद फर्नीचर स्टोर और लाइव दुकानें', shopsSub: 'आज के भाव देखने के लिए गोविंद फर्नीचर स्टोर पर टच करें या नीचे दुकानों से जुड़ें',
+    openRates: 'गोविंद स्टोर के लाइव भाव देखें', hideRates: 'लाइव भाव बंद करें',
+    title: 'फर्नीचर, दरवाज़े और खिड़कियाँ', sub: 'पूछताछ करने या कमरे के हिसाब से सूची गिनने के लिए किसी भी कार्ड पर टच करें',
     search: 'मुख्य दरवाज़े, UPVC खिड़की, प्लाइवुड, फर्नीचर खोजें...',
     selected: 'चयनित श्रेणी', askItem: 'व्हाट्सऐप पर ऑर्डर / भाव पूछें',
     calcTitle: 'कमरे के हिसाब से दरवाज़ा, खिड़की और प्लाइवुड कैलकुलेटर', calcSub: 'हर कमरा जोड़ें, फिर कुल सूची देखें',
@@ -70,7 +74,6 @@ const L = {
     rMain: 'मुख्य दरवाज़े', rDoor: 'अंदर के दरवाज़े', rWin: 'खिड़कियाँ', rPly: 'प्लाइवुड शीट (8 x 4 फुट)', pcs: 'नग', sheets: 'शीट',
     note: 'प्लाइवुड में 10 प्रतिशत वेस्टेज जोड़ा गया है। वज़न वाहन सुझाव के लिए है।',
     delivery: 'डिलीवरी और पिकअप बुकिंग', send: 'सूची व्हाट्सऐप पर भेजें', enter: 'सूची देखने के लिए कम से कम एक चीज़ जोड़ें।',
-    shopsTitle: 'गोविंद फर्नीचर स्टोर और लाइव दुकानें', shopsSub: 'आज के लाइव भाव और नज़दीकी सत्यापित फर्नीचर दुकानें',
   },
 };
 function newRow(key, name, d) {
@@ -86,6 +89,7 @@ export default function FurnitureSlide({ lang, slide, onSlide, active }) {
   const t = L[lang] || L.en;
   const k = K[lang] || K.en;
   const { rooms } = useHousePlan();
+  const [showGovind, setShowGovind] = useState(false);
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState('main_door');
   const [rows, setRows] = useState(startRows);
@@ -93,6 +97,7 @@ export default function FurnitureSlide({ lang, slide, onSlide, active }) {
   const [doorType, setDoorType] = useState('flush');
   const [winType, setWinType] = useState('upvc');
   const [planMsg, setPlanMsg] = useState('');
+  const detailRef = useRef(null);
 
   const nameOf = (it) => (lang === 'gu' ? it.gu : lang === 'hi' ? it.hi : it.en);
   const gridItems = arr(CAT_ITEMS)
@@ -102,6 +107,13 @@ export default function FurnitureSlide({ lang, slide, onSlide, active }) {
       return (it.en + ' ' + it.gu + ' ' + it.hi).toLowerCase().indexOf(s) >= 0;
     })
     .map((it) => ({ key: it.key, icon: it.icon, label: nameOf(it) }));
+
+  function pickItem(it) {
+    setPicked(it.key);
+    setTimeout(() => {
+      if (detailRef.current) detailRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 60);
+  }
 
   const activeCat = arr(CAT_ITEMS).find((it) => it.key === picked) || CAT_ITEMS[0];
 
@@ -151,14 +163,34 @@ export default function FurnitureSlide({ lang, slide, onSlide, active }) {
     <TwoPager index={slide} onIndex={onSlide} active={active}>
       <div style={{ padding: 12 }}>
         <div style={darkCard}>
+          <div style={{ fontSize: 16, fontWeight: 900, color: G }}>{t.shopsTitle}</div>
+          <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>{t.shopsSub}</div>
+          <button type="button" onClick={() => setShowGovind((v) => !v)} style={{ ...btnGold, width: '100%', marginTop: 10 }}>
+            {showGovind ? t.hideRates : t.openRates}
+          </button>
+        </div>
+
+        {showGovind ? (
+          <>
+            <div style={h2}>{k.rates}</div>
+            <RateBoard lang={lang} category="furniture" />
+          </>
+        ) : null}
+
+        <div style={h2}>{k.shops}</div>
+        <ShopList lang={lang} focus="FURNITURE" />
+      </div>
+
+      <div style={{ padding: 12 }}>
+        <div style={darkCard}>
           <div style={{ fontSize: 16, fontWeight: 900, color: G }}>{t.title}</div>
           <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>{t.sub}</div>
         </div>
 
         <SearchInput value={q} onChange={setQ} placeholder={t.search} />
-        <ProductGrid items={gridItems} activeKey={picked} onSelect={(it) => setPicked(it.key)} />
+        <ProductGrid items={gridItems} activeKey={picked} onSelect={pickItem} />
 
-        <div style={card}>
+        <div ref={detailRef} style={card}>
           <div style={{ fontSize: 12, color: '#64748B', fontWeight: 700 }}>{t.selected}</div>
           <div style={{ fontSize: 15.5, fontWeight: 900, marginTop: 2 }}>{nameOf(activeCat)}</div>
           {itemHref ? (
@@ -199,7 +231,6 @@ export default function FurnitureSlide({ lang, slide, onSlide, active }) {
             ))}
           </div>
         </div>
-
         {arr(rows).map((r) => (
           <div key={r.id} style={card}>
             <label style={lbl}>{t.roomName}</label>
@@ -245,18 +276,6 @@ export default function FurnitureSlide({ lang, slide, onSlide, active }) {
         <div style={h2}>{t.delivery}</div>
         <VehicleCard lang={lang} tons={hasAny ? tons : 0} />
       </div>
-      <div style={{ padding: 12 }}>
-        <div style={darkCard}>
-          <div style={{ fontSize: 16, fontWeight: 900, color: G }}>{t.shopsTitle}</div>
-          <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>{t.shopsSub}</div>
-        </div>
-        <div style={h2}>{k.rates}</div>
-        <RateBoard lang={lang} category="furniture" />
-        <div style={h2}>{k.shops}</div>
-        <ShopList lang={lang} focus="FURNITURE" />
-      </div>
     </TwoPager>
   );
 }
-
-
