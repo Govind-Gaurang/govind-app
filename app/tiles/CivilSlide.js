@@ -26,7 +26,6 @@ const ITEMS = [
   { key: 'machinery', icon: 'machine', en: 'Machinery Rental', gu: 'મશીનરી ભાડે', hi: 'मशीनरी किराया', uEn: 'days', uGu: 'દિવસ', uHi: 'दिन', rule: 0.01, kg: 0 },
   { key: 'misc_civil', icon: 'misc', en: 'Miscellaneous', gu: 'અન્ય સિવિલ સામાન', hi: 'अन्य सिविल सामान', uEn: 'lot', uGu: 'લોટ', uHi: 'लॉट', rule: 0.01, kg: 10 },
 ];
-
 const L = {
   en: {
     title: 'Govind Civil Store', sub: 'Tap any material card below or swipe left for live shops',
@@ -171,7 +170,6 @@ export default function CivilSlide({ lang, slide, onSlide, active }) {
               <VehicleCard lang={lang} tons={singleTons} />
             </>
           ) : null}
-
           <div style={{ ...darkCard, marginTop: 14 }}>
             <div style={{ fontSize: 15.5, fontWeight: 900, color: G }}>{t.boqTitle}</div>
             <div style={{ fontSize: 12.5, opacity: 0.85, marginTop: 2 }}>{t.boqSub}</div>
@@ -213,6 +211,7 @@ export default function CivilSlide({ lang, slide, onSlide, active }) {
 
           {A > 0 ? <VehicleCard lang={lang} tons={boqTons} /> : null}
         </div>
+
         <div style={{ padding: 12 }}>
           <div style={darkCard}>
             <div style={{ fontSize: 16, fontWeight: 900, color: G }}>{t.shopsTitle}</div>
@@ -233,7 +232,3 @@ export default function CivilSlide({ lang, slide, onSlide, active }) {
     </div>
   );
 }
-
-
-
-
