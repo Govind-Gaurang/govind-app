@@ -13,7 +13,23 @@ const CLUSTERS = new Array(
   { id: 'JETPAR_ROAD', label: 'Jetpar Road, Morbi' },
   { id: 'LAKHDHIRPUR_ROAD', label: 'Lakhdhirpur Road, Morbi' },
   { id: 'RAFALESHWAR', label: 'Rafaleshwar, Morbi' },
-  { id: 'THANGADH', label: 'Thangadh Sanitaryware Hub' }
+  { id: 'THANGADH', label: 'Thangadh Sanitaryware Hub' },
+  { id: 'OTHER', label: 'Other city (outside Morbi)' }
+);
+
+const CATEGORIES = new Array(
+  { id: 'BOTH', label: 'Tiles + Sanitaryware' },
+  { id: 'TILES', label: 'Tiles Only' },
+  { id: 'SANITARYWARE', label: 'Sanitaryware Only' },
+  { id: 'CIVIL', label: 'Civil and Building Materials (Cement, Steel, Sand, Bricks, Aggregate)' },
+  { id: 'COLOUR', label: 'Colour and Paint Store (Asian Paints, Berger, Putty, Primer)' },
+  { id: 'FURNITURE', label: 'Furniture, Doors, Windows and Plywood' }
+);
+
+const KIND_OPTIONS = new Array(
+  { id: 'FACTORY', label: 'Manufacturing Factory' },
+  { id: 'SHOWROOM', label: 'Display Showroom' },
+  { id: 'SHOP', label: 'Retail Shop / Dealer' }
 );
 
 const TABS = new Array(
@@ -28,6 +44,166 @@ const inp = { width: '100%', padding: 10, borderRadius: 10, border: '1.5px solid
 const btn = { width: '100%', padding: 13, borderRadius: 12, border: 0, background: C.red, color: '#fff', fontWeight: 900, fontSize: 14, cursor: 'pointer' };
 const mini = { padding: 6, marginTop: 1, width: '100%', boxSizing: 'border-box', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 12.5 };
 const miniLb = { fontSize: 10, color: C.sub, display: 'block' };
+
+function listOf(x) { return Array.isArray(x) ? x : new Array(); }
+function isTileCategory(c) { return !c || c === 'BOTH' || c === 'TILES' || c === 'SANITARYWARE'; }
+
+function shrinkImage(file) {
+  return new Promise((resolve) => {
+    if (!file || !/^image\//.test(file.type)) { resolve(file); return; }
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => {
+      try {
+        const sc = Math.min(1, 1400 / Math.max(im.width, im.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(im.width * sc);
+        cv.height = Math.round(im.height * sc);
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+        cv.toBlob((b) => { URL.revokeObjectURL(url); resolve(b || file); }, 'image/jpeg', 0.82);
+      } catch (e) { URL.revokeObjectURL(url); resolve(file); }
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    im.src = url;
+  });
+}
+
+async function uploadDoc(phone, kindName, file) {
+  const blob = await shrinkImage(file);
+  if (blob && blob.size > 4 * 1024 * 1024) throw new Error('File is too large. Maximum size is 4 MB.');
+  const fd = new FormData();
+  fd.append('phone', phone);
+  fd.append('kind', kindName);
+  fd.append('file', blob, (file && file.name) || (kindName + '.jpg'));
+  const r = await fetch('/api/tiles/partner/factory', { method: 'POST', body: fd });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Upload failed.');
+  return d.factory;
+}
+function captureGps(onDone, onMsg) {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) { onMsg('Location is not available on this device.'); return; }
+  onMsg('Getting location...');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      onDone(Number(pos.coords.latitude).toFixed(6), Number(pos.coords.longitude).toFixed(6));
+      onMsg('Location captured (accuracy about ' + Math.round(pos.coords.accuracy || 0) + ' m).');
+    },
+    () => onMsg('Location permission was denied.'),
+    { enableHighAccuracy: true, timeout: 12000 }
+  );
+}
+
+function VerifyBadge({ factory }) {
+  const s = String((factory && factory.verify_status) || 'PENDING').toUpperCase();
+  const map = { VERIFIED: new Array('#dcfce7', '#16a34a', '#166534'), PENDING: new Array('#fef3c7', '#d97706', '#92400e'), REJECTED: new Array('#fee2e2', '#dc2626', '#991b1b') };
+  const m = map[s] || map.PENDING;
+  return (
+    <div style={{ padding: 10, marginBottom: 10, borderRadius: 12, background: m[0], border: '1.5px solid ' + m[1], color: m[2], fontSize: 12.5, fontWeight: 700 }}>
+      <span style={{ fontWeight: 900 }}>{s}</span>
+      {s === 'VERIFIED' ? (factory.is_live ? ' - Your shop is live for customers.' : ' - Verified, but currently offline.') : null}
+      {s === 'PENDING' ? ' - Govind team is checking your GST, phone and shop photo.' : null}
+      {s === 'REJECTED' ? ' - Reason: ' + (factory.reject_reason || 'Not specified') + '. Update your details and save to resubmit.' : null}
+    </div>
+  );
+}
+
+function ProfileCard({ factory, onFactory }) {
+  const [open, setOpen] = useState(false);
+  const [pf, setPf] = useState({ business_name: '', kind: 'FACTORY', category_focus: 'BOTH', cluster: 'NH_8A', address: '', gstin: '', lat: '', lon: '' });
+  const [photoFile, setPhotoFile] = useState(null);
+  const [gstFile, setGstFile] = useState(null);
+  const [gpsMsg, setGpsMsg] = useState('');
+  const [note, setNote] = useState('');
+  const [bad, setBad] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setPf({
+      business_name: factory.business_name || '',
+      kind: factory.kind || 'FACTORY',
+      category_focus: factory.category_focus || 'BOTH',
+      cluster: factory.cluster || 'NH_8A',
+      address: factory.address || '',
+      gstin: factory.gstin || '',
+      lat: factory.lat !== null && factory.lat !== undefined ? String(factory.lat) : '',
+      lon: factory.lon !== null && factory.lon !== undefined ? String(factory.lon) : '',
+    });
+  }, [factory.id]);
+
+  const setF = (k, v) => setPf((p) => ({ ...p, [k]: v }));
+  const phone = String(factory.owner_phone || '').replace(/\D/g, '').slice(-10);
+
+  async function save() {
+    setBusy(true);
+    setNote('');
+    try {
+      const r = await fetch('/api/tiles/partner/factory', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ owner_phone: phone, ...pf }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Could not save profile.');
+      let fac = d.factory;
+      if (photoFile) { fac = (await uploadDoc(phone, 'photo', photoFile)) || fac; setPhotoFile(null); }
+      if (gstFile) { fac = (await uploadDoc(phone, 'gst', gstFile)) || fac; setGstFile(null); }
+      onFactory(fac);
+      setBad(false);
+      setNote('Profile saved.');
+    } catch (e) {
+      setBad(true);
+      setNote(e.message);
+    }
+    setBusy(false);
+  }
+  return (
+    <div style={{ background: '#fff', borderRadius: 14, border: '1px solid ' + C.line, marginBottom: 10 }}>
+      <button type="button" onClick={() => setOpen((o) => !o)} style={{ width: '100%', padding: 12, border: 0, background: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', color: C.ink }}>
+        <span>Profile and Verification</span>
+        <span style={{ fontSize: 12, color: C.sub }}>{open ? 'Hide' : 'Edit'}</span>
+      </button>
+      {open && (
+        <div style={{ padding: '0 12px 12px', display: 'grid', gap: 8 }}>
+          <input placeholder="Shop / Factory Name *" value={pf.business_name} onChange={(e) => setF('business_name', e.target.value)} style={inp} />
+          <select value={pf.category_focus} onChange={(e) => setF('category_focus', e.target.value)} style={inp}>
+            {listOf(CATEGORIES).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <select value={pf.kind} onChange={(e) => setF('kind', e.target.value)} style={inp}>
+              {listOf(KIND_OPTIONS).map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+            </select>
+            <select value={pf.cluster} onChange={(e) => setF('cluster', e.target.value)} style={inp}>
+              {listOf(CLUSTERS).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
+          </div>
+          <input placeholder="Full Address *" value={pf.address} onChange={(e) => setF('address', e.target.value)} style={inp} />
+          <input placeholder="GST Number (optional)" value={pf.gstin} onChange={(e) => setF('gstin', e.target.value.toUpperCase())} maxLength={15} style={inp} />
+          <div>
+            <span style={miniLb}>GST certificate (JPG, PNG or PDF, optional)</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setGstFile((e.target.files && e.target.files[0]) || null)} style={{ fontSize: 12.5 }} />
+            {factory.gst_url ? <a href={factory.gst_url} target="_blank" rel="noreferrer" style={{ display: 'block', fontSize: 12, marginTop: 3, color: '#2563EB', fontWeight: 700 }}>View uploaded GST document</a> : null}
+          </div>
+          <div>
+            <span style={miniLb}>Shop front board photo (optional)</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhotoFile((e.target.files && e.target.files[0]) || null)} style={{ fontSize: 12.5 }} />
+            {factory.photo_url ? <img src={factory.photo_url} alt="Shop board" style={{ width: 120, height: 90, objectFit: 'cover', borderRadius: 8, marginTop: 4, border: '1px solid #CBD5E1' }} /> : null}
+          </div>
+          <div>
+            <button type="button" onClick={() => captureGps((la, lo) => setPf((p) => ({ ...p, lat: la, lon: lo })), setGpsMsg)}
+              style={{ padding: '10px 12px', borderRadius: 10, border: '1.5px solid #CBD5E1', background: '#fff', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>
+              Capture Shop GPS Location
+            </button>
+            <div style={{ fontSize: 12, color: C.sub, marginTop: 3 }}>
+              {pf.lat && pf.lon ? 'Saved position: ' + pf.lat + ', ' + pf.lon : 'No location captured yet.'}{gpsMsg ? ' ' + gpsMsg : ''}
+            </div>
+          </div>
+          <button type="button" onClick={save} disabled={busy} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>{busy ? 'Saving...' : 'Save Profile'}</button>
+          {note ? <p style={{ margin: 0, fontSize: 12.5, fontWeight: 700, color: bad ? C.red : '#166534' }}>{note}</p> : null}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function matchSizeLabel(p) {
   const list = Array.isArray(SIZES) ? SIZES : new Array();
@@ -201,6 +377,7 @@ function DesignStudio({ products, factoryName }) {
       st.renderer = null; st.scene = null; st.group = null;
     };
   }, new Array(hostEl));
+
   useEffect(() => {
     const st = S3.current;
     if (!st.group) return undefined;
@@ -319,7 +496,10 @@ function DesignStudio({ products, factoryName }) {
   function downloadSlab() {
     const c = slabRef.current;
     if (!c || !img) return;
-    try { save(c.toDataURL('image/png'), 'bookmatch-slab-' + (designName || 'tile').replace(/[^A-Za-z0-9_-]+/g, '-') + '.png'); setErr(''); } catch (e) {
+    try {
+      save(c.toDataURL('image/png'), 'bookmatch-slab-' + (designName || 'tile').replace(/[^A-Za-z0-9_-]+/g, '-') + '.png');
+      setErr('');
+    } catch (e) {
       setErr('The browser blocked the export because of image security. Upload the tile file directly and try again.');
     }
   }
@@ -398,9 +578,14 @@ export default function PartnerPortalPage() {
   const [cluster, setCluster] = useState('NH_8A');
   const [address, setAddress] = useState('');
   const [gstin, setGstin] = useState('');
+  const [regLat, setRegLat] = useState('');
+  const [regLon, setRegLon] = useState('');
+  const [regGps, setRegGps] = useState('');
+  const [regPhoto, setRegPhoto] = useState(null);
+  const [regGst, setRegGst] = useState(null);
 
   useEffect(() => {
-    supabase.from('tile_factories').select('id,business_name,name,owner_phone,address,verify_status').order('business_name').limit(200)
+    supabase.from('tile_factories').select('id,business_name,owner_phone,address,verify_status,category_focus,cluster,kind,gstin,lat,lon,is_live').order('business_name').limit(200)
       .then(({ data }) => { if (Array.isArray(data)) setAllFactories(data); });
     const saved = localStorage.getItem('govind_partner_phone') || '';
     if (saved) {
@@ -482,20 +667,28 @@ export default function PartnerPortalPage() {
           cluster,
           address: address.trim(),
           gstin: gstin.trim(),
+          lat: regLat,
+          lon: regLon,
         }),
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Registration failed');
-      setFactory(d.factory);
+      let fac = d.factory;
+      try {
+        if (regPhoto) fac = (await uploadDoc(clean, 'photo', regPhoto)) || fac;
+        if (regGst) fac = (await uploadDoc(clean, 'gst', regGst)) || fac;
+      } catch (up) {
+        setMsg('Registered, but a document upload failed: ' + up.message + ' You can upload it again from Profile and Verification.');
+      }
+      setFactory(fac);
       localStorage.setItem('govind_partner_phone', clean);
-      await loadExtras(d.factory);
+      await loadExtras(fac);
     } catch (err) {
       setMsg(err.message);
     } finally {
       setBusy(false);
     }
   }
-
   const setField = (id, k, v) => setProducts((ps) => ps.map((x) => (x.id === id ? { ...x, [k]: v } : x)));
 
   const setSize = (id, size) => {
@@ -548,7 +741,11 @@ export default function PartnerPortalPage() {
     }
     setSavingId('');
   }
+
   const liveCalls = leads.filter((l) => l.action_type === 'live_call_request' && Date.now() - new Date(l.updated_at).getTime() < 30 * 60 * 1000);
+  const tileBiz = factory ? isTileCategory(factory.category_focus) : true;
+  const shownTabs = tileBiz ? TABS : TABS.filter((t) => t[0] === 'leads' || t[0] === 'orders');
+  const tabNow = shownTabs.some((t) => t[0] === tab) ? tab : shownTabs[0][0];
 
   return (
     <main style={{ maxWidth: 560, margin: '0 auto', minHeight: '100vh', background: C.bg, padding: 14, fontFamily: 'Inter, system-ui, sans-serif', color: C.ink }}>
@@ -562,7 +759,7 @@ export default function PartnerPortalPage() {
 
       {!factory ? (
         <div style={{ background: '#fff', borderRadius: 16, padding: 16, border: '1px solid ' + C.line }}>
-          <h3 style={{ margin: '0 0 8px', fontSize: 15.5 }}>1. Login or Register Morbi Unit</h3>
+          <h3 style={{ margin: '0 0 8px', fontSize: 15.5 }}>1. Login or Register Your Shop / Unit</h3>
           <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
             <input type="tel" inputMode="numeric" placeholder="Owner 10-digit Mobile *" value={phone} onChange={(e) => setPhone(e.target.value)} style={{ ...inp, marginTop: 0 }} />
             <button type="button" onClick={() => loadFactory(phone)} disabled={busy} style={{ padding: '0 16px', borderRadius: 10, border: 0, background: C.ink, color: '#FACC15', fontWeight: 800, whiteSpace: 'nowrap' }}>
@@ -581,25 +778,40 @@ export default function PartnerPortalPage() {
           )}
 
           <form onSubmit={registerFactory} style={{ display: 'grid', gap: 10 }}>
-            <input required placeholder="Factory / Showroom Name *" value={bizName} onChange={(e) => setBizName(e.target.value)} style={inp} />
+            <input required placeholder="Shop / Factory / Showroom Name *" value={bizName} onChange={(e) => setBizName(e.target.value)} style={inp} />
+            <select value={focus} onChange={(e) => { const v = e.target.value; setFocus(v); if (!isTileCategory(v)) setKind('SHOP'); else if (kind === 'SHOP') setKind('FACTORY'); }} style={inp}>
+              {listOf(CATEGORIES).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <select value={kind} onChange={(e) => setKind(e.target.value)} style={inp}>
-                <option value="FACTORY">Manufacturing Factory</option>
-                <option value="SHOWROOM">Display Showroom</option>
+                {listOf(KIND_OPTIONS).map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
               </select>
-              <select value={focus} onChange={(e) => setFocus(e.target.value)} style={inp}>
-                <option value="BOTH">Tiles + Sanitaryware</option>
-                <option value="TILES">Tiles Only</option>
-                <option value="SANITARYWARE">Sanitaryware Only</option>
+              <select value={cluster} onChange={(e) => setCluster(e.target.value)} style={inp}>
+                {listOf(CLUSTERS).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
               </select>
             </div>
-            <select value={cluster} onChange={(e) => setCluster(e.target.value)} style={inp}>
-              {CLUSTERS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-            </select>
-            <input required placeholder="Full Morbi Road / Plot Address *" value={address} onChange={(e) => setAddress(e.target.value)} style={inp} />
-            <input placeholder="GSTIN (Optional)" value={gstin} onChange={(e) => setGstin(e.target.value)} style={inp} />
+            <input required placeholder="Full Road / Plot / Shop Address *" value={address} onChange={(e) => setAddress(e.target.value)} style={inp} />
+            <input placeholder="GST Number (optional)" value={gstin} onChange={(e) => setGstin(e.target.value.toUpperCase())} maxLength={15} style={inp} />
+            <div>
+              <span style={miniLb}>GST certificate (JPG, PNG or PDF, optional)</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setRegGst((e.target.files && e.target.files[0]) || null)} style={{ fontSize: 12.5 }} />
+            </div>
+            <div>
+              <span style={miniLb}>Shop front board photo (optional)</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setRegPhoto((e.target.files && e.target.files[0]) || null)} style={{ fontSize: 12.5 }} />
+            </div>
+            <div>
+              <button type="button" onClick={() => captureGps((la, lo) => { setRegLat(la); setRegLon(lo); }, setRegGps)}
+                style={{ padding: '10px 12px', borderRadius: 10, border: '1.5px solid #CBD5E1', background: '#fff', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>
+                Capture Shop GPS Location
+              </button>
+              <div style={{ fontSize: 12, color: C.sub, marginTop: 3 }}>
+                {regLat && regLon ? 'Captured: ' + regLat + ', ' + regLon : 'Stand inside your shop and tap the button.'}{regGps ? ' ' + regGps : ''}
+              </div>
+            </div>
+            <p style={{ margin: 0, fontSize: 11.5, color: C.sub }}>Govind team checks your phone, GST and shop photo. Your shop goes live for customers after approval.</p>
             {msg && <p style={{ margin: 0, color: C.red, fontSize: 12.5, fontWeight: 700 }}>{msg}</p>}
-            <button type="submit" disabled={busy} style={btn}>{busy ? 'Saving...' : 'Register Morbi Factory / Showroom'}</button>
+            <button type="submit" disabled={busy} style={btn}>{busy ? 'Saving...' : 'Register Shop / Factory'}</button>
           </form>
         </div>
       ) : (
@@ -611,6 +823,9 @@ export default function PartnerPortalPage() {
             </div>
             <p style={{ margin: '4px 0 0', fontSize: 12, color: '#CBD5E1' }}>{factory.address} | {products.length} Designs Live</p>
           </div>
+
+          <VerifyBadge factory={factory} />
+          <ProfileCard factory={factory} onFactory={(f) => setFactory((cur) => ({ ...cur, ...f }))} />
 
           {liveCalls.length > 0 && (
             <div style={{ padding: 10, marginBottom: 10, background: '#fee2e2', border: '1.5px solid #ef4444', borderRadius: 12 }}>
@@ -627,22 +842,22 @@ export default function PartnerPortalPage() {
           {msg && <div style={{ padding: 10, marginBottom: 10, background: '#dcfce7', border: '1px solid #16a34a', borderRadius: 10, color: '#166534', fontSize: 12.5, fontWeight: 700 }}>{msg}</div>}
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 12 }}>
-            {TABS.map((t) => {
+            {shownTabs.map((t) => {
               const k = t[0];
               const count = k === 'catalog' ? products.length : k === 'leads' ? leads.length : k === 'orders' ? orders.length : null;
               return (
                 <button key={k} type="button" onClick={() => setTab(k)}
-                  style={{ padding: '10px 6px', borderRadius: 10, border: 0, fontWeight: 800, fontSize: 12, gridColumn: k === 'studio' ? '1 / span 2' : 'auto', background: tab === k ? C.red : '#fff', color: tab === k ? '#fff' : C.ink }}>
+                  style={{ padding: '10px 6px', borderRadius: 10, border: 0, fontWeight: 800, fontSize: 12, gridColumn: k === 'studio' ? '1 / span 2' : 'auto', background: tabNow === k ? C.red : '#fff', color: tabNow === k ? '#fff' : C.ink }}>
                   {t[1]}{count !== null ? ' (' + count + ')' : ''}
                 </button>
               );
             })}
           </div>
 
-          {tab === 'pdf' && <PdfImporter factoryId={factory.id} onPublished={() => loadExtras(factory)} />}
+          {tabNow === 'pdf' && <PdfImporter factoryId={factory.id} onPublished={() => loadExtras(factory)} />}
+          {tabNow === 'studio' && <DesignStudio products={products} factoryName={factory.business_name || factory.name} />}
 
-          {tab === 'studio' && <DesignStudio products={products} factoryName={factory.business_name || factory.name} />}
-          {tab === 'catalog' && (
+          {tabNow === 'catalog' && (
             <div style={{ display: 'grid', gap: 10 }}>
               <p style={{ margin: 0, fontSize: 11.5, color: C.sub }}>Update Rate, Ready Stock, Shade and Pieces/Box in 5 seconds. Changing a tile size does not move it to another showroom rack; use the PDF Importer to publish into a different size rack.</p>
               {products.length === 0 ? <p style={{ textAlign: 'center', color: C.sub }}>No designs uploaded yet. Use the PDF Importer tab.</p> : products.map((p) => {
@@ -691,8 +906,7 @@ export default function PartnerPortalPage() {
               })}
             </div>
           )}
-
-          {tab === 'leads' && (
+          {tabNow === 'leads' && (
             <div style={{ display: 'grid', gap: 8 }}>
               {leads.length === 0 ? <p style={{ textAlign: 'center', color: C.sub }}>No dealer/buyer views recorded yet.</p> : leads.map((l) => {
                 const ph = String(l.buyer_phone || '').replace(/\D/g, '').slice(-10);
@@ -720,7 +934,7 @@ export default function PartnerPortalPage() {
             </div>
           )}
 
-          {tab === 'orders' && (
+          {tabNow === 'orders' && (
             <div style={{ display: 'grid', gap: 10 }}>
               {orders.length === 0 ? <p style={{ textAlign: 'center', color: C.sub }}>No direct factory orders yet.</p> : orders.map((o) => (
                 <div key={o.id} style={{ background: '#fff', borderRadius: 14, padding: 14, border: '1px solid ' + C.line }}>
@@ -741,11 +955,3 @@ export default function PartnerPortalPage() {
     </main>
   );
 }
-
-
-
-
-
-
-
-
