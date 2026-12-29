@@ -13,7 +13,7 @@ const MAIN_KG = 50;
 const DOOR_KG = 20;
 const WIN_KG = 15;
 const SHEET_KG = 30;
-const DEFAULTS = { living:, bedroom:, kitchen:, bath: [1, 1, 0] };
+const DEFAULTS = { living: new Array(1, 2, 0), bedroom: new Array(1, 1, 30), kitchen: new Array(1, 1, 40), bath: new Array(1, 1, 0) };
 const EN_ROOM = { living: 'Living Hall', bedroom: 'Bedroom', kitchen: 'Kitchen', bath: 'Bathroom' };
 const EN_DOOR = { flush: 'Flush Door', wpc: 'WPC Door' };
 const EN_WIN = { upvc: 'UPVC Window', alu: 'Aluminium Window' };
@@ -57,7 +57,7 @@ const L = {
   },
 };
 function newRow(key, name, d) {
-  const base = d || DEFAULTS[key] ||;
+  const base = d || DEFAULTS[key] || new Array(1, 1, 0);
   return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), key, name: name || '', doors: String(base[0]), windows: String(base[1]), ply: String(base[2]) };
 }
 
@@ -77,7 +77,7 @@ export default function FurnitureSlide({ lang, slide, onSlide, active }) {
 
   const upd = (id, field, value) => setRows((rs) => arr(rs).map((r) => (r.id === id ? { ...r, [field]: value } : r)));
   const del = (id) => setRows((rs) => arr(rs).filter((r) => r.id !== id));
-  const addRow = () => setRows((rs) => arr(rs).concat([newRow('other', '', [1, 1, 0])]));
+  const addRow = () => setRows((rs) => arr(rs).concat([newRow('other', '', new Array(1, 1, 0))]));
 
   function fillFromPlan() {
     const map = { hall: 'living', bedroom: 'bedroom', kitchen: 'kitchen', bathroom: 'bath' };
