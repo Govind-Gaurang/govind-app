@@ -1,42 +1,23 @@
 'use client';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MORBI, GOLD, detectCountry, haversine, etaDays } from './lib';
 import CatalogSlide from './CatalogSlide';
 import ShowroomsSlide from './ShowroomsSlide';
 import CivilSlide from './CivilSlide';
-import HouseSlide from './HouseSlide';
+import ColourSlide from './ColourSlide';
+import FurnitureSlide from './FurnitureSlide';
+import ProfileSlide from './ProfileSlide';
 import TileSearch from './TileSearch';
 import Showroom3D from './Showroom3D';
 import { normSize } from './itemUtils';
+import { Icon, SlideGuard, TwoPager, arr } from './slideKit';
 
-class SlideGuard extends React.Component {
-  constructor(props) { super(props); this.state = { err: '' }; }
-  static getDerivedStateFromError(e) { return { err: (e && e.message) || 'Something went wrong' }; }
-  render() {
-    if (this.state.err) {
-      return (
-        <div style={{ padding: 16, margin: 12, background: '#fff', borderRadius: 12, border: '1px solid #ef4444', fontSize: 13 }}>
-          <div style={{ fontWeight: 800, color: '#b91c1c', marginBottom: 6 }}>Section error: {this.state.err}</div>
-          <button type="button" onClick={() => this.setState({ err: '' })} style={{ padding: '8px 14px', borderRadius: 8, border: 0, background: '#14110c', color: GOLD, fontWeight: 800 }}>Retry</button>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
-
-const TABS = [
-  { key: 'catalog', slide: 0 },
-  { key: 'showrooms', slide: 1 },
-  { key: 'civil', slide: 2 },
-  { key: 'house', slide: 3 },
-  { key: 'partner', slide: null },
-];
+const TAB_KEYS = ['tiles', 'civil', 'colour', 'furniture', 'profile'];
 const TAB_LABELS = {
-  en: { catalog: 'Catalog', showrooms: 'Showrooms', civil: 'Civil Store', house: 'My House', partner: 'Partner' },
-  gu: { catalog: 'કેટલોગ', showrooms: 'શોરૂમ', civil: 'સિવિલ સ્ટોર', house: 'મારું ઘર', partner: 'પાર્ટનર' },
-  hi: { catalog: 'कैटलॉग', showrooms: 'शोरूम', civil: 'सिविल स्टोर', house: 'मेरा घर', partner: 'पार्टनर' },
+  en: { tiles: 'Tiles', civil: 'Civil', colour: 'Colour', furniture: 'Furniture', profile: 'Profile' },
+  gu: { tiles: 'ટાઇલ્સ', civil: 'સિવિલ', colour: 'કલર', furniture: 'ફર્નિચર', profile: 'પ્રોફાઇલ' },
+  hi: { tiles: 'टाइल्स', civil: 'सिविल', colour: 'कलर', furniture: 'फर्नीचर', profile: 'प्रोफ़ाइल' },
 };
 
 export default function TilesPage() {
@@ -45,12 +26,13 @@ export default function TilesPage() {
   const [country, setCountry] = useState('IN');
   const [city, setCity] = useState('Locating…');
   const [eta, setEta] = useState('');
-  const [slide, setSlide] = useState(0);
+  const [tab, setTab] = useState('tiles');
+  const [visited, setVisited] = useState({ tiles: true });
+  const [slides, setSlides] = useState({ tiles: 0, civil: 0, colour: 0, furniture: 0 });
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeFactory, setActiveFactory] = useState(null);
   const [jumpDesign, setJumpDesign] = useState('');
   const [jumpSize, setJumpSize] = useState('');
-  const scroller = useRef(null);
 
   useEffect(() => {
     setLang(localStorage.getItem('tiles_lang') || 'en');
@@ -86,13 +68,22 @@ export default function TilesPage() {
       { timeout: 6000 }
     );
   }, []);
+
   const setL = (l) => {
     setLang(l);
     localStorage.setItem('tiles_lang', l);
   };
-  const onScroll = (e) => setSlide(Math.round(e.target.scrollLeft / e.target.clientWidth));
-  const goTo = (i) => scroller.current?.scrollTo({ left: i * scroller.current.clientWidth, behavior: 'smooth' });
+  const setSlide = (key, i) => setSlides((s) => ({ ...s, [key]: i }));
+  const openTab = (key) => {
+    setTab(key);
+    setVisited((v) => ({ ...v, [key]: true }));
+    if (key !== 'tiles') setSearchOpen(false);
+  };
   const labels = TAB_LABELS[lang] || TAB_LABELS.en;
+  const hasSlides = tab !== 'profile';
+  const cur = slides[tab] || 0;
+  const box = (key) => ({ flex: 1, minHeight: 0, display: tab === key ? 'flex' : 'none', flexDirection: 'column' });
+  const slideProps = (key) => ({ lang, slide: slides[key] || 0, onSlide: (i) => setSlide(key, i), active: tab === key });
 
   const pill = (active) => ({
     padding: '4px 8px',
@@ -115,31 +106,39 @@ export default function TilesPage() {
             <div style={{ fontWeight: 800, fontSize: 13, color: GOLD, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>MORBI TILES &amp; SANITARYWARE by Govind</div>
             <div style={{ fontSize: 11, opacity: 0.85 }}>{city} · {eta}</div>
           </div>
-          <button type="button" onClick={() => setSearchOpen((s) => !s)}
-            style={{ padding: '5px 10px', borderRadius: 14, border: `1px solid ${GOLD}`, background: searchOpen ? GOLD : '#262117', color: searchOpen ? '#111' : GOLD, fontSize: 11.5, fontWeight: 800, cursor: 'pointer' }}>
-            {searchOpen ? 'Close Search' : 'Search'}
-          </button>
+          {tab === 'tiles' && (
+            <button type="button" onClick={() => setSearchOpen((s) => !s)}
+              style={{ padding: '5px 10px', borderRadius: 14, border: `1px solid ${GOLD}`, background: searchOpen ? GOLD : '#262117', color: searchOpen ? '#111' : GOLD, fontSize: 11.5, fontWeight: 800, cursor: 'pointer' }}>
+              {searchOpen ? 'Close Search' : 'Search'}
+            </button>
+          )}
           <div style={{ display: 'flex', background: '#2a2418', borderRadius: 16 }}>
             {[['en', 'EN'], ['gu', 'ગુજ'], ['hi', 'हिं']].map(([k, l]) => (
               <button key={k} type="button" style={pill(lang === k)} onClick={() => setL(k)}>{l}</button>
             ))}
           </div>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}>
-          <button type="button" onClick={() => setCountry(country === 'IN' ? 'INTL' : 'IN')}
-            style={{ background: '#2a2418', color: '#fff', border: 'none', padding: '3px 10px', borderRadius: 12, fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>
-            {country === 'IN' ? 'INDIA • INR ₹ + 18% GST' : 'EXPORT • USD $ + 20ft/40ft Container'}
-          </button>
-          <span>
-            {[0, 1, 2, 3].map((i) => (
-              <span key={i} onClick={() => goTo(i)}
-                style={{ display: 'inline-block', width: slide === i ? 22 : 8, height: 8, borderRadius: 4, margin: '0 3px', background: slide === i ? GOLD : '#666', transition: 'all .3s', cursor: 'pointer' }} />
-            ))}
-          </span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, minHeight: 22 }}>
+          {tab === 'tiles' ? (
+            <button type="button" onClick={() => setCountry(country === 'IN' ? 'INTL' : 'IN')}
+              style={{ background: '#2a2418', color: '#fff', border: 'none', padding: '3px 10px', borderRadius: 12, fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>
+              {country === 'IN' ? 'INDIA • INR ₹ + 18% GST' : 'EXPORT • USD $ + 20ft/40ft Container'}
+            </button>
+          ) : (
+            <span style={{ fontSize: 12.5, fontWeight: 800, color: GOLD }}>{labels[tab]}</span>
+          )}
+          {hasSlides && (
+            <span>
+              {[0, 1].map((i) => (
+                <span key={i} onClick={() => setSlide(tab, i)}
+                  style={{ display: 'inline-block', width: cur === i ? 22 : 8, height: 8, borderRadius: 4, margin: '0 3px', background: cur === i ? GOLD : '#666', transition: 'all .3s', cursor: 'pointer' }} />
+              ))}
+            </span>
+          )}
         </div>
       </header>
 
-      {searchOpen && (
+      {tab === 'tiles' && searchOpen && (
         <div style={{ background: '#14110c', borderBottom: `1px solid ${GOLD}`, maxHeight: '60vh', overflowY: 'auto' }}>
           <TileSearch
             onOpen={(fac, prod) => {
@@ -153,22 +152,45 @@ export default function TilesPage() {
         </div>
       )}
 
-      <div ref={scroller} onScroll={onScroll} style={{ flex: 1, display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollBehavior: 'smooth', WebkitOverflowScrolling: 'touch' }}>
-        <section style={{ minWidth: '100%', scrollSnapAlign: 'start', overflowY: 'auto' }}><SlideGuard><CatalogSlide lang={lang} country={country} /></SlideGuard></section>
-        <section style={{ minWidth: '100%', scrollSnapAlign: 'start', overflowY: 'auto' }}><SlideGuard><ShowroomsSlide lang={lang} country={country} /></SlideGuard></section>
-        <section style={{ minWidth: '100%', scrollSnapAlign: 'start', overflowY: 'auto' }}><SlideGuard><CivilSlide lang={lang} /></SlideGuard></section>
-        <section style={{ minWidth: '100%', scrollSnapAlign: 'start', overflowY: 'auto' }}><SlideGuard><HouseSlide lang={lang} onGo={goTo} /></SlideGuard></section>
+      <div style={box('tiles')}>
+        <SlideGuard lang={lang}>
+          <TwoPager index={slides.tiles} onIndex={(i) => setSlide('tiles', i)} active={tab === 'tiles'}>
+            <CatalogSlide lang={lang} country={country} />
+            <ShowroomsSlide lang={lang} country={country} />
+          </TwoPager>
+        </SlideGuard>
       </div>
+
+      {visited.civil && (
+        <div style={box('civil')}>
+          <SlideGuard lang={lang}><CivilSlide {...slideProps('civil')} /></SlideGuard>
+        </div>
+      )}
+      {visited.colour && (
+        <div style={box('colour')}>
+          <SlideGuard lang={lang}><ColourSlide {...slideProps('colour')} /></SlideGuard>
+        </div>
+      )}
+      {visited.furniture && (
+        <div style={box('furniture')}>
+          <SlideGuard lang={lang}><FurnitureSlide {...slideProps('furniture')} /></SlideGuard>
+        </div>
+      )}
+      {visited.profile && (
+        <div style={box('profile')}>
+          <SlideGuard lang={lang}><ProfileSlide lang={lang} /></SlideGuard>
+        </div>
+      )}
 
       {!activeFactory && (
         <nav style={{ display: 'flex', background: '#14110c', borderTop: `1px solid ${GOLD}`, paddingBottom: 'env(safe-area-inset-bottom)' }}>
-          {TABS.map((tb) => {
-            const on = tb.slide !== null && slide === tb.slide;
+          {arr(TAB_KEYS).map((key) => {
+            const on = tab === key;
             return (
-              <button key={tb.key} type="button"
-                onClick={() => (tb.slide !== null ? goTo(tb.slide) : router.push('/tiles/partner'))}
-                style={{ flex: 1, minHeight: 48, padding: '6px 2px', border: 'none', background: on ? '#2a2418' : 'transparent', color: on ? GOLD : '#d4d4d8', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', borderTop: on ? `3px solid ${GOLD}` : '3px solid transparent' }}>
-                {labels[tb.key]}
+              <button key={key} type="button" onClick={() => openTab(key)} aria-label={labels[key]}
+                style={{ flex: 1, minHeight: 54, padding: '6px 2px', border: 'none', background: on ? '#2a2418' : 'transparent', color: on ? GOLD : '#d4d4d8', cursor: 'pointer', borderTop: on ? `3px solid ${GOLD}` : '3px solid transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                <Icon name={key} size={21} />
+                <span style={{ fontSize: 11.5, fontWeight: 800 }}>{labels[key]}</span>
               </button>
             );
           })}
