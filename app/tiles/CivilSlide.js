@@ -1,153 +1,146 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { supabase } from '../../lib/supabase';
-import { GOLD, CLUSTER_LABELS } from './lib';
-import { waLink } from './itemUtils';
-import { getBuyer, trackActivity } from './track';
+import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
+import { useHousePlan, areaFor } from './housePlanStore';
+import { trackActivity } from './track';
+import {
+  NL, card, darkCard, btnGold, btnDark, inp, lbl, h2, G, arr, num, buyerLine, waHref,
+  Icon, K, TwoPager, SlideGuard, RateBoard, ShopList, VehicleCard,
+} from './slideKit';
 
-const GOVIND_WA = process.env.NEXT_PUBLIC_GOVIND_WHATSAPP || '';
-const NL = String.fromCharCode(10);
+const WholeHouse3DModal = dynamic(() => import('./WholeHouse3DModal'), { ssr: false });
+
+const KEYS = ['cement', 'steel', 'bricks', 'sand', 'aggregate'];
+const RULES = { cement: 0.4, steel: 4, bricks: 8, sand: 1.8, aggregate: 1.35 };
+const KG = { cement: 50, steel: 1, bricks: 3, sand: 45, aggregate: 45 };
+const EN_MAT = { cement: 'Cement', steel: 'Steel (TMT)', bricks: 'Bricks', sand: 'Sand', aggregate: 'Aggregate' };
+const EN_UNIT = { cement: 'bags', steel: 'kg', bricks: 'nos', sand: 'cu ft', aggregate: 'cu ft' };
 
 const L = {
-  en: { title: 'Govind Civil Store', sub: 'Daily building material rates', rates: "Today's rates", ask: 'Ask for rate', out: 'Out of stock', updated: 'Updated', wa: 'WhatsApp', call: 'Call', shops: 'Registered shops', soon: 'New shops are joining', partner: 'Become a Partner', loading: 'Loading...', fail: 'Could not load rates.', retry: 'Retry', noRates: 'Rates will appear here soon.', per: 'per' },
-  gu: { title: 'ગોવિંદ સિવિલ સ્ટોર', sub: 'રોજના બાંધકામ સામગ્રીના ભાવ', rates: 'આજના ભાવ', ask: 'ભાવ માટે પૂછો', out: 'સ્ટોકમાં નથી', updated: 'અપડેટ', wa: 'વોટ્સએપ', call: 'ફોન', shops: 'નોંધાયેલી દુકાનો', soon: 'નવી દુકાનો જોડાઈ રહી છે', partner: 'Partner બનો', loading: 'લોડ થાય છે...', fail: 'ભાવ લોડ થઈ શક્યા નથી.', retry: 'ફરી પ્રયત્ન', noRates: 'ભાવ ટૂંક સમયમાં અહીં દેખાશે.', per: 'પ્રતિ' },
-  hi: { title: 'गोविंद सिविल स्टोर', sub: 'रोज़ के निर्माण सामग्री के भाव', rates: 'आज के भाव', ask: 'भाव पूछें', out: 'स्टॉक में नहीं', updated: 'अपडेट', wa: 'व्हाट्सऐप', call: 'कॉल', shops: 'पंजीकृत दुकानें', soon: 'नई दुकानें जुड़ रही हैं', partner: 'Partner बनें', loading: 'लोड हो रहा है...', fail: 'भाव लोड नहीं हो सके।', retry: 'फिर कोशिश करें', noRates: 'भाव जल्द यहाँ दिखेंगे।', per: 'प्रति' },
+  en: {
+    title: 'Govind Civil Store', sub: 'Live building material rates and verified civil shops',
+    my3d: 'My 3D House', boqTitle: 'Civil Material BOQ Calculator', boqSub: 'Quick estimate from built-up area',
+    area: 'Built-up area (sq ft)', usePlan: 'Use my house plan area', planNone: 'No rooms in your house plan yet.',
+    mat: { cement: 'Cement', steel: 'Steel (TMT)', bricks: 'Bricks', sand: 'Sand', aggregate: 'Aggregate' },
+    u: { cement: 'bags', steel: 'kg', bricks: 'nos', sand: 'cu ft', aggregate: 'cu ft' },
+    note: 'Thumb-rule estimate for an RCC-frame house. Final quantities depend on your engineer drawing.',
+    send: 'Send BOQ on WhatsApp', enter: 'Enter the area to see the BOQ.', delivery: 'Delivery and booking',
+  },
+  gu: {
+    title: 'ગોવિંદ સિવિલ સ્ટોર', sub: 'બાંધકામ સામગ્રીના લાઇવ ભાવ અને ચકાસાયેલી સિવિલ દુકાનો',
+    my3d: 'મારું 3D ઘર', boqTitle: 'સિવિલ મટીરીયલ BOQ કેલ્ક્યુલેટર', boqSub: 'બિલ્ટ-અપ એરિયા પરથી ઝડપી અંદાજ',
+    area: 'બિલ્ટ-અપ એરિયા (ચો.ફૂટ)', usePlan: 'મારા ઘરના પ્લાનનો એરિયા વાપરો', planNone: 'તમારા ઘરના પ્લાનમાં હજી કોઈ રૂમ નથી.',
+    mat: { cement: 'સિમેન્ટ', steel: 'સ્ટીલ (TMT)', bricks: 'ઈંટ', sand: 'રેતી', aggregate: 'કપચી' },
+    u: { cement: 'બેગ', steel: 'કિલો', bricks: 'નંગ', sand: 'ઘન ફૂટ', aggregate: 'ઘન ફૂટ' },
+    note: 'આ RCC ફ્રેમ ઘર માટે અંદાજિત ગણતરી છે. અંતિમ જથ્થો તમારા ઇજનેરના નકશા પ્રમાણે રહેશે.',
+    send: 'BOQ વોટ્સએપ પર મોકલો', enter: 'BOQ જોવા માટે એરિયા ભરો.', delivery: 'ડિલિવરી અને બુકિંગ',
+  },
+  hi: {
+    title: 'गोविंद सिविल स्टोर', sub: 'निर्माण सामग्री के लाइव भाव और सत्यापित सिविल दुकानें',
+    my3d: 'मेरा 3D घर', boqTitle: 'सिविल मटेरियल BOQ कैलकुलेटर', boqSub: 'बिल्ट-अप एरिया से जल्दी अनुमान',
+    area: 'बिल्ट-अप एरिया (वर्ग फुट)', usePlan: 'मेरे घर के प्लान का एरिया लें', planNone: 'आपके घर के प्लान में अभी कोई कमरा नहीं है।',
+    mat: { cement: 'सीमेंट', steel: 'स्टील (TMT)', bricks: 'ईंट', sand: 'रेत', aggregate: 'गिट्टी' },
+    u: { cement: 'बैग', steel: 'किलो', bricks: 'नग', sand: 'घन फुट', aggregate: 'घन फुट' },
+    note: 'यह RCC फ्रेम घर के लिए मोटा अनुमान है। अंतिम मात्रा आपके इंजीनियर के नक्शे पर निर्भर करेगी।',
+    send: 'BOQ व्हाट्सऐप पर भेजें', enter: 'BOQ देखने के लिए एरिया भरें।', delivery: 'डिलीवरी और बुकिंग',
+  },
 };
 
-const card = { background: '#fff', borderRadius: 14, padding: 12, border: '1px solid #e5e5ea', marginBottom: 10 };
-const btnA = { display: 'inline-block', padding: '9px 14px', minHeight: 38, boxSizing: 'border-box', borderRadius: 10, background: '#14110c', color: GOLD, fontSize: 13, fontWeight: 800, textDecoration: 'none', border: 0, cursor: 'pointer' };
-
-function phone10(p) {
-  const d = String(p || '').replace(/\D/g, '').slice(-10);
-  return d.length === 10 ? d : '';
-}
-
-export default function CivilSlide({ lang }) {
+export default function CivilSlide({ lang, slide, onSlide, active }) {
   const t = L[lang] || L.en;
-  const [rates, setRates] = useState([]);
-  const [shops, setShops] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-  const [tick, setTick] = useState(0);
+  const k = K[lang] || K.en;
+  const { rooms } = useHousePlan();
+  const [open, setOpen] = useState(false);
+  const [area, setArea] = useState('');
+  const [planMsg, setPlanMsg] = useState('');
 
-  useEffect(() => {
-    let dead = false;
-    (async () => {
-      setLoading(true);
-      setFailed(false);
-      try {
-        const [r, s] = await Promise.all([
-          supabase.from('rate_board')
-            .select('item_key,name_gu,name_en,unit,rate_inr,in_stock,note,updated_at,sort_order')
-            .eq('is_active', true)
-            .order('sort_order', { ascending: true }),
-          supabase.from('tile_factories')
-            .select('id,business_name,kind,address,cluster,owner_phone,is_featured')
-            .eq('is_live', true)
-            .eq('verify_status', 'VERIFIED')
-            .order('is_featured', { ascending: false })
-            .limit(50),
-        ]);
-        if (dead) return;
-        if (r.error) setFailed(true);
-        else setRates(Array.isArray(r.data) ? r.data : []);
-        setShops(!s.error && Array.isArray(s.data) ? s.data : []);
-      } catch (e) {
-        if (!dead) setFailed(true);
-      }
-      if (!dead) setLoading(false);
-    })();
-    return () => { dead = true; };
-  }, [tick]);
+  const A = num(area);
+  const rows = arr(KEYS).map((key) => ({ key, qty: Math.ceil(A * RULES[key]) }));
+  const kg = rows.reduce((s, r) => s + r.qty * KG[r.key], 0);
+  const tons = Math.round((kg / 1000) * 100) / 100;
 
-  const buyer = getBuyer();
-  const who = buyer && buyer.name ? NL + 'Name: ' + buyer.name : '';
-
-  const latest = (Array.isArray(rates) ? rates : []).reduce((m, r) => {
-    const x = r && r.updated_at ? new Date(r.updated_at).getTime() : 0;
-    return x > m ? x : m;
-  }, 0);
-  const latestTxt = latest
-    ? new Date(latest).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
-    : '';
-  function rateLink(r) {
-    if (!GOVIND_WA) return '';
-    const nm = r.name_en || r.item_key;
-    const msg = 'Govind Civil Store enquiry' + NL + 'Item: ' + nm + ' (' + r.unit + ')' + who + NL + "Please confirm today's rate and delivery.";
-    return waLink(GOVIND_WA, msg);
+  function fillFromPlan() {
+    const total = arr(rooms)
+      .filter((r) => r && !r.virtual && r.roomCategory !== 'faliyu' && r.roomCategory !== 'elevation')
+      .reduce((s, r) => s + areaFor('floor', r), 0);
+    if (total > 0) {
+      setArea(String(Math.round(total)));
+      setPlanMsg('');
+    } else {
+      setPlanMsg(t.planNone);
+    }
   }
 
-  function track(r) {
-    trackActivity({ id: 'govind_civil', business_name: 'Govind Civil Store' }, { name: r.name_en, design_code: r.item_key }, 'civil_enquiry');
-  }
-
+  const lines = ['Civil BOQ request', 'Built-up area: ' + A + ' sq ft']
+    .concat(rows.map((r) => EN_MAT[r.key] + ': ' + r.qty + ' ' + EN_UNIT[r.key]))
+    .concat(['Approx load: ' + tons + ' ton', buyerLine()])
+    .filter(Boolean);
+  const href = waHref(lines.join(NL));
   return (
-    <div style={{ padding: 12 }}>
-      <div style={{ ...card, background: '#14110c', color: '#fff', borderColor: GOLD }}>
-        <div style={{ fontSize: 16, fontWeight: 900, color: GOLD }}>{t.title}</div>
-        <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>{t.sub}</div>
-        {latestTxt ? <div style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>{t.updated}: {latestTxt}</div> : null}
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      <div style={{ padding: '10px 12px 4px' }}>
+        <button type="button" onClick={() => setOpen(true)} style={{ ...btnGold, width: '100%', padding: '13px 14px', fontSize: 15.5 }}>
+          <Icon name="house" size={20} />{t.my3d}
+        </button>
       </div>
 
-      <div style={{ fontSize: 14, fontWeight: 800, margin: '4px 2px 8px' }}>{t.rates}</div>
-
-      {loading ? <div style={{ ...card, fontSize: 13 }}>{t.loading}</div> : null}
-
-      {!loading && failed ? (
-        <div style={card}>
-          <div style={{ fontSize: 13, marginBottom: 8 }}>{t.fail}</div>
-          <button type="button" style={btnA} onClick={() => setTick((n) => n + 1)}>{t.retry}</button>
-        </div>
-      ) : null}
-
-      {!loading && !failed && rates.length === 0 ? <div style={{ ...card, fontSize: 13 }}>{t.noRates}</div> : null}
-
-      {!loading && !failed && (Array.isArray(rates) ? rates : []).map((r) => {
-        const name = lang === 'gu' && r.name_gu ? r.name_gu : r.name_en;
-        const has = Number(r.rate_inr) > 0;
-        const link = rateLink(r);
-        return (
-          <div key={r.item_key} style={{ ...card, display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14.5, fontWeight: 800 }}>{name}</div>
-              <div style={{ fontSize: 13, marginTop: 2, color: r.in_stock ? '#111' : '#b91c1c', fontWeight: 700 }}>
-                {!r.in_stock ? t.out : has ? '₹' + Number(r.rate_inr).toLocaleString('en-IN') + ' ' + t.per + ' ' + r.unit : t.ask}
-              </div>
-              {r.note ? <div style={{ fontSize: 12, color: '#555', marginTop: 2 }}>{r.note}</div> : null}
-            </div>
-            {link ? (
-              <a href={link} target="_blank" rel="noopener noreferrer" onClick={() => track(r)} style={btnA}>{t.wa}</a>
-            ) : null}
+      <TwoPager index={slide} onIndex={onSlide} active={active}>
+        <div style={{ padding: 12 }}>
+          <div style={darkCard}>
+            <div style={{ fontSize: 16, fontWeight: 900, color: G }}>{t.title}</div>
+            <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>{t.sub}</div>
           </div>
-        );
-      })}
-
-      <div style={{ fontSize: 14, fontWeight: 800, margin: '14px 2px 8px' }}>{t.shops}</div>
-
-      {!loading && shops.length === 0 ? (
-        <div style={card}>
-          <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 8 }}>{t.soon}</div>
-          <a href="/tiles/partner" style={btnA}>{t.partner}</a>
+          <div style={h2}>{k.rates}</div>
+          <RateBoard lang={lang} category="civil" />
+          <div style={h2}>{k.shops}</div>
+          <ShopList lang={lang} focus="CIVIL" />
         </div>
-      ) : null}
 
-      {(Array.isArray(shops) ? shops : []).map((s) => {
-        const ph = phone10(s.owner_phone);
-        return (
-          <div key={s.id} style={card}>
-            <div style={{ fontSize: 14.5, fontWeight: 800 }}>{s.business_name}</div>
-            <div style={{ fontSize: 12.5, color: '#555', marginTop: 2 }}>
-              {(CLUSTER_LABELS[s.cluster] || s.cluster || '')}{s.address ? ' · ' + s.address : ''}
-            </div>
-            {ph ? (
-              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                <a href={waLink(ph, 'Hello, I found your shop on Govind Morbi Tiles. Please share your rates.' + who)} target="_blank" rel="noopener noreferrer" style={btnA}>{t.wa}</a>
-                <a href={'tel:+91' + ph} style={btnA}>{t.call}</a>
-              </div>
-            ) : null}
+        <div style={{ padding: 12 }}>
+          <div style={darkCard}>
+            <div style={{ fontSize: 16, fontWeight: 900, color: G }}>{t.boqTitle}</div>
+            <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>{t.boqSub}</div>
           </div>
-        );
-      })}
+
+          <div style={card}>
+            <label style={lbl}>{t.area}</label>
+            <input type="number" inputMode="decimal" min="0" value={area} onChange={(e) => setArea(e.target.value)} style={inp} />
+            <div style={{ marginTop: 8 }}>
+              <button type="button" onClick={fillFromPlan} style={btnDark}>{t.usePlan}</button>
+            </div>
+            {planMsg ? <div style={{ fontSize: 12.5, color: '#b91c1c', marginTop: 6 }}>{planMsg}</div> : null}
+          </div>
+
+          {A > 0 ? (
+            <div style={card}>
+              {rows.map((r) => (
+                <div key={r.key} style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '1px solid #eef0f3', fontSize: 14 }}>
+                  <span style={{ fontWeight: 700 }}>{t.mat[r.key]}</span>
+                  <span>{r.qty.toLocaleString('en-IN')} {t.u[r.key]}</span>
+                </div>
+              ))}
+              <div style={{ fontSize: 12, color: '#64748B', marginTop: 8 }}>{t.note}</div>
+            </div>
+          ) : (
+            <div style={{ ...card, fontSize: 13 }}>{t.enter}</div>
+          )}
+
+          <div style={h2}>{t.delivery}</div>
+          <VehicleCard lang={lang} tons={tons} />
+
+          {A > 0 && href ? (
+            <a href={href} target="_blank" rel="noopener noreferrer"
+              onClick={() => trackActivity({ id: 'govind_civil', business_name: 'Govind Civil Store' }, { name: 'BOQ', design_code: 'boq' }, 'civil_boq', { area: A })}
+              style={{ ...btnDark, width: '100%', boxSizing: 'border-box' }}>{t.send}</a>
+          ) : null}
+        </div>
+      </TwoPager>
+
+      {open ? (
+        <SlideGuard lang={lang}>
+          <WholeHouse3DModal lang={lang} onClose={() => setOpen(false)} />
+        </SlideGuard>
+      ) : null}
     </div>
   );
 }
