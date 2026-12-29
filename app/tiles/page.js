@@ -1,12 +1,43 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MORBI, GOLD, detectCountry, haversine, etaDays } from './lib';
 import CatalogSlide from './CatalogSlide';
 import ShowroomsSlide from './ShowroomsSlide';
+import CivilSlide from './CivilSlide';
+import HouseSlide from './HouseSlide';
 import TileSearch from './TileSearch';
 import Showroom3D from './Showroom3D';
 import { normSize } from './itemUtils';
+
+class SlideGuard extends React.Component {
+  constructor(props) { super(props); this.state = { err: '' }; }
+  static getDerivedStateFromError(e) { return { err: (e && e.message) || 'Something went wrong' }; }
+  render() {
+    if (this.state.err) {
+      return (
+        <div style={{ padding: 16, margin: 12, background: '#fff', borderRadius: 12, border: '1px solid #ef4444', fontSize: 13 }}>
+          <div style={{ fontWeight: 800, color: '#b91c1c', marginBottom: 6 }}>Section error: {this.state.err}</div>
+          <button type="button" onClick={() => this.setState({ err: '' })} style={{ padding: '8px 14px', borderRadius: 8, border: 0, background: '#14110c', color: GOLD, fontWeight: 800 }}>Retry</button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const TABS = [
+  { key: 'catalog', slide: 0 },
+  { key: 'showrooms', slide: 1 },
+  { key: 'civil', slide: 2 },
+  { key: 'house', slide: 3 },
+  { key: 'partner', slide: null },
+];
+const TAB_LABELS = {
+  en: { catalog: 'Catalog', showrooms: 'Showrooms', civil: 'Civil Store', house: 'My House', partner: 'Partner' },
+  gu: { catalog: 'કેટલોગ', showrooms: 'શોરૂમ', civil: 'સિવિલ સ્ટોર', house: 'મારું ઘર', partner: 'પાર્ટનર' },
+  hi: { catalog: 'कैटलॉग', showrooms: 'शोरूम', civil: 'सिविल स्टोर', house: 'मेरा घर', partner: 'पार्टनर' },
+};
 
 export default function TilesPage() {
   const router = useRouter();
@@ -55,13 +86,13 @@ export default function TilesPage() {
       { timeout: 6000 }
     );
   }, []);
-
   const setL = (l) => {
     setLang(l);
     localStorage.setItem('tiles_lang', l);
   };
   const onScroll = (e) => setSlide(Math.round(e.target.scrollLeft / e.target.clientWidth));
   const goTo = (i) => scroller.current?.scrollTo({ left: i * scroller.current.clientWidth, behavior: 'smooth' });
+  const labels = TAB_LABELS[lang] || TAB_LABELS.en;
 
   const pill = (active) => ({
     padding: '4px 8px',
@@ -100,7 +131,7 @@ export default function TilesPage() {
             {country === 'IN' ? 'INDIA • INR ₹ + 18% GST' : 'EXPORT • USD $ + 20ft/40ft Container'}
           </button>
           <span>
-            {[0, 1].map((i) => (
+            {[0, 1, 2, 3].map((i) => (
               <span key={i} onClick={() => goTo(i)}
                 style={{ display: 'inline-block', width: slide === i ? 22 : 8, height: 8, borderRadius: 4, margin: '0 3px', background: slide === i ? GOLD : '#666', transition: 'all .3s', cursor: 'pointer' }} />
             ))}
@@ -123,9 +154,26 @@ export default function TilesPage() {
       )}
 
       <div ref={scroller} onScroll={onScroll} style={{ flex: 1, display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', scrollBehavior: 'smooth', WebkitOverflowScrolling: 'touch' }}>
-        <section style={{ minWidth: '100%', scrollSnapAlign: 'start', overflowY: 'auto' }}><CatalogSlide lang={lang} country={country} /></section>
-        <section style={{ minWidth: '100%', scrollSnapAlign: 'start', overflowY: 'auto' }}><ShowroomsSlide lang={lang} country={country} /></section>
+        <section style={{ minWidth: '100%', scrollSnapAlign: 'start', overflowY: 'auto' }}><SlideGuard><CatalogSlide lang={lang} country={country} /></SlideGuard></section>
+        <section style={{ minWidth: '100%', scrollSnapAlign: 'start', overflowY: 'auto' }}><SlideGuard><ShowroomsSlide lang={lang} country={country} /></SlideGuard></section>
+        <section style={{ minWidth: '100%', scrollSnapAlign: 'start', overflowY: 'auto' }}><SlideGuard><CivilSlide lang={lang} /></SlideGuard></section>
+        <section style={{ minWidth: '100%', scrollSnapAlign: 'start', overflowY: 'auto' }}><SlideGuard><HouseSlide lang={lang} onGo={goTo} /></SlideGuard></section>
       </div>
+
+      {!activeFactory && (
+        <nav style={{ display: 'flex', background: '#14110c', borderTop: `1px solid ${GOLD}`, paddingBottom: 'env(safe-area-inset-bottom)' }}>
+          {TABS.map((tb) => {
+            const on = tb.slide !== null && slide === tb.slide;
+            return (
+              <button key={tb.key} type="button"
+                onClick={() => (tb.slide !== null ? goTo(tb.slide) : router.push('/tiles/partner'))}
+                style={{ flex: 1, minHeight: 48, padding: '6px 2px', border: 'none', background: on ? '#2a2418' : 'transparent', color: on ? GOLD : '#d4d4d8', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', borderTop: on ? `3px solid ${GOLD}` : '3px solid transparent' }}>
+                {labels[tb.key]}
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {activeFactory && (
         <Showroom3D
