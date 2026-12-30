@@ -23,7 +23,18 @@ const TEXT = {
   CANCELLED: 'Ride cancelled',
   NO_DRIVER_FOUND: 'No driver found nearby'
 };
+const QUICK_MESSAGES = [
+  'I am at the pickup point',
+  'Please call me',
+  'How far are you?',
+  'I have heavy luggage / goods'
+];
 const btn = (bg, color = '#fff') => ({ width: '100%', padding: 13, border: 0, borderRadius: 12, background: bg, color, fontWeight: 800, fontSize: 15 });
+
+function tenDigits(p) {
+  const d = String(p || '').replace(/\D/g, '').slice(-10);
+  return d.length === 10 ? d : '';
+}
 
 function UpiQr({ link }) {
   const [src, setSrc] = useState('');
@@ -44,12 +55,17 @@ export default function RideStep({ ride, tipTotal, error, onTip, onCancel, onRat
   const [stars, setStars] = useState(0);
   const [rated, setRated] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [chan, setChan] = useState('wa');
   const st = ride.status;
   const total = (Number(ride.fare) || 0) + tipTotal;
   const canCancel = st === 'SEARCHING' || ASSIGNED.includes(st);
   const upi = ride.driver?.upi || ride.driver?.upiId;
   const link = upi ? 'upi://pay?pa=' + encodeURIComponent(upi).replace('%40', '@') + '&pn=' + encodeURIComponent(ride.driver?.name || 'Driver') + '&am=' + total.toFixed(2) + '&cu=INR&tn=' + encodeURIComponent('Rider Govind ' + ride.id) : '';
   const showQr = ride.payMode === 'UPI' && (st === 'STARTED' || st === 'COMPLETED');
+  const driverPhone10 = tenDigits(ride.driver?.phone);
+  const msgHref = (text) => (chan === 'wa'
+    ? 'https://wa.me' + driverPhone10 + '?text=' + encodeURIComponent(text)
+    : 'sms:+91' + driverPhone10 + '?body=' + encodeURIComponent(text));
 
   const chosen = REASONS.find((r) => r.label === reason);
   const estFee = st === 'SEARCHING' || !chosen || chosen.valid ? 0 : Math.min(Math.round(total * 0.1), 100);
@@ -58,7 +74,6 @@ export default function RideStep({ ride, tipTotal, error, onTip, onCancel, onRat
     setBusy(true);
     try { return await fn(); } finally { setBusy(false); }
   }
-
   return (
     <div>
       <h2 style={{ fontSize: 18, margin: '0 0 4px' }}>{st === 'SEARCHING' ? 'Finding your driver…' : TEXT[st] || st}</h2>
@@ -82,6 +97,25 @@ export default function RideStep({ ride, tipTotal, error, onTip, onCancel, onRat
           <p style={{ margin: '2px 0 6px', fontSize: 13, color: '#475569' }}>{ride.driver.vehicleNo}{ride.driver.rating ? ' • ★ ' + ride.driver.rating : ''}</p>
           {ride.driver.phone && (
             <a href={'tel:' + ride.driver.phone} style={{ display: 'inline-block', padding: '7px 14px', borderRadius: 8, background: '#16A34A', color: '#fff', fontSize: 13, fontWeight: 800, textDecoration: 'none' }}>📞 Call driver</a>
+          )}
+
+          {driverPhone10 && (
+            <div style={{ marginTop: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+                <small style={{ fontWeight: 800, color: '#475569' }}>Quick message to driver</small>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  {[['wa', 'WhatsApp'], ['sms', 'SMS']].map(([id, label]) => (
+                    <button key={id} type="button" onClick={() => setChan(id)} style={{ padding: '5px 10px', borderRadius: 99, border: chan === id ? '1.5px solid #0F172A' : '1px solid #CBD5E1', background: chan === id ? '#0F172A' : '#fff', color: chan === id ? '#FACC15' : '#475569', fontSize: 11.5, fontWeight: 800, cursor: 'pointer' }}>{label}</button>
+                  ))}
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                {QUICK_MESSAGES.map((m) => (
+                  <a key={m} href={msgHref(m)} target={chan === 'wa' ? '_blank' : undefined} rel="noopener noreferrer"
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 44, padding: '8px 6px', borderRadius: 10, border: '1.5px solid #CBD5E1', background: '#F8FAFC', color: '#0F172A', fontSize: 12.5, fontWeight: 700, textAlign: 'center', textDecoration: 'none', lineHeight: 1.25 }}>{m}</a>
+                ))}
+              </div>
+            </div>
           )}
         </div>
       )}
