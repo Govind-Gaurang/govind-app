@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import * as THREE from 'three';
+import { useEffect, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { C } from '../../../lib/tiles/theme';
-import { SIZES, FINISHES, SHADES, shortSize, packingFor, mmKeyOf } from '../../../lib/tiles/specs';
+import { SIZES, FINISHES, SHADES, shortSize, packingFor } from '../../../lib/tiles/specs';
 import { jitsiUrl } from '../LiveVideoHelpModal';
 import { waLink } from '../itemUtils';
 import PdfImporter from './PdfImporter';
+import DesignStudio, { matchSizeLabel } from './DesignStudio';
 
 const NL = String.fromCharCode(10);
 const GOVIND_WA = process.env.NEXT_PUBLIC_GOVIND_WHATSAPP || '';
@@ -64,7 +64,7 @@ const DICT = {
     switchUnit: 'Switch Unit', designsLive: '{n} designs live',
     vLive: 'Verified - your shop is live for customers.', vOffline: 'Verified, but currently offline.', vPending: 'Pending - Govind team is checking your GST, phone and shop photo.',
     vRejected: 'Rejected - reason: {r}. Update your details and save to resubmit.', reasonNone: 'Not specified',
-    planTitle: 'Plan and Wallet', validTill: '{date} સુધી માન્ય', daysLeft: '{n} days left', trialPending: 'Your {d}-day free trial starts when Govind approves your shop.',
+    planTitle: 'Plan and Wallet', validTill: 'Valid till {date}', daysLeft: '{n} days left', trialPending: 'Your {d}-day free trial starts when Govind approves your shop.',
     noExpiry: 'No plan end date is set yet.', expiredTitle: 'Plan expired', expiredNote: 'Your plan ended on {date}. Renew to unlock your dashboard.',
     wallet: 'Wallet balance', rentBreakdown: 'Rent breakdown', commissionOn: 'Commission: {c}% on confirmed orders', commissionOff: 'No commission at the moment.',
     recharge: 'Recharge Wallet', renew: 'Renew Plan', changePlan: 'Change plan or items', closePlan: 'Close', rechargeChoose: 'Choose an amount to recharge',
@@ -612,7 +612,6 @@ function ItemRateCard({ itemKey, label, saved, phone, email, lang, onSaved }) {
     </div>
   );
 }
-
 function ProfilePanel({ factory, lang, phone, email, onFactory, defaultOpen }) {
   const [open, setOpen] = useState(Boolean(defaultOpen));
   const [pf, setPf] = useState({ business_name: '', kind: 'FACTORY', cluster: 'NH_8A', address: '', gstin: '', owner_email: '', lat: '', lon: '' });
@@ -709,5 +708,456 @@ function ProfilePanel({ factory, lang, phone, email, onFactory, defaultOpen }) {
         </div>
       ) : null}
     </div>
+  );
+}
+export default function PartnerPortalPage() {
+  const [lang, setLang] = useState('en');
+  const [step, setStep] = useState(1);
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [group, setGroup] = useState('tiles');
+  const [segment, setSegment] = useState('BOTH');
+  const [tier, setTier] = useState('TILES_3D_STUDIO');
+  const [subs, setSubs] = useState([]);
+  const [plans, setPlans] = useState([]);
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+
+  const [factory, setFactory] = useState(null);
+  const [allFactories, setAllFactories] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [leads, setLeads] = useState([]);
+  const [shopItems, setShopItems] = useState({});
+  const [tab, setTab] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [bad, setBad] = useState(false);
+  const [savingId, setSavingId] = useState('');
+
+  const [bizName, setBizName] = useState('');
+  const [kind, setKind] = useState('FACTORY');
+  const [cluster, setCluster] = useState('NH_8A');
+  const [address, setAddress] = useState('');
+  const [gstin, setGstin] = useState('');
+  const [regLat, setRegLat] = useState('');
+  const [regLon, setRegLon] = useState('');
+  const [regGps, setRegGps] = useState('');
+  const [regPhoto, setRegPhoto] = useState(null);
+  const [regGst, setRegGst] = useState(null);
+
+  useEffect(() => {
+    const l = localStorage.getItem('partner_lang');
+    if (l === 'en' || l === 'gu' || l === 'hi') setLang(l);
+    fetch(API + '?view=plans').then((r) => r.json()).then((d) => {
+      if (Array.isArray(d.plans)) setPlans(d.plans);
+      if (d.settings) setSettings(d.settings);
+    }).catch(() => {});
+    supabase.from('tile_factories').select('id,business_name,owner_phone,owner_email,address,verify_status,category_focus,plan_tier,sub_items,cluster,kind,gstin,lat,lon,is_live,wallet_balance,plan_expires_at').order('business_name').limit(200)
+      .then(({ data }) => { if (Array.isArray(data)) setAllFactories(data); });
+    const sp = localStorage.getItem('govind_partner_phone') || '';
+    const se = localStorage.getItem('govind_partner_email') || '';
+    if (sp) { setPhone(sp); setEmail(se); loadFactory(sp, se, true); }
+  }, []);
+
+  function pickLang(l) {
+    setLang(l);
+    localStorage.setItem('partner_lang', l);
+  }
+
+  async function loadExtras(fac) {
+    if (!fac || !fac.id) return;
+    const [pRes, lRes] = await Promise.all([
+      supabase.from('tile_products').select('*, tile_skus(*), tile_media(*)').eq('factory_id', fac.id).order('created_at', { ascending: false }).limit(200),
+      supabase.from('tile_buyer_activity').select('*').eq('factory_id', String(fac.id)).order('updated_at', { ascending: false }).limit(100),
+    ]);
+    if (Array.isArray(pRes.data)) {
+      setProducts(pRes.data.map((p) => {
+        const sku = Array.isArray(p.tile_skus) && p.tile_skus[0] ? p.tile_skus[0] : {};
+        const size = matchSizeLabel(p);
+        const pack = packingFor(size);
+        return {
+          ...p,
+          _skuId: sku.id || null, _code: p.design_code || '', _size: size, _finish: p.finish || '',
+          _rate: sku.price_per_box_inr || sku.price_inr || 650,
+          _stock: sku.stock_boxes !== undefined && sku.stock_boxes !== null ? sku.stock_boxes : 500,
+          _shade: p.grade || 'S1', _pcs: sku.pcs_per_box || pack.pcs_per_box, _sqft: sku.sqft_per_box || pack.sqft_per_box,
+        };
+      }));
+    }
+    if (Array.isArray(lRes.data)) setLeads(lRes.data);
+  }
+  async function loadFactory(ph, em, silent) {
+    const clean = String(ph).replace(/\D/g, '').slice(-10);
+    const mail = String(em || '').trim().toLowerCase();
+    if (clean.length !== 10) { if (!silent) { setBad(true); setMsg(say(lang, 'badPhone')); } return; }
+    if (!silent && !EMAIL_RE.test(mail)) { setBad(true); setMsg(say(lang, 'badEmail')); return; }
+    setBusy(true);
+    setMsg('');
+    try {
+      const r = await fetch(API + '?phone=' + clean + '&email=' + encodeURIComponent(mail));
+      const d = await r.json().catch(() => ({}));
+      if (Array.isArray(d.plans)) setPlans(d.plans);
+      if (d.settings) setSettings(d.settings);
+      if (!r.ok) {
+        if (!silent) { setBad(true); setMsg(errText(lang, d.code)); }
+        return;
+      }
+      localStorage.setItem('govind_partner_phone', clean);
+      if (mail) localStorage.setItem('govind_partner_email', mail);
+      const map = {};
+      listOf(d.items).forEach((it) => { map[it.item_key] = it; });
+      setShopItems(map);
+      setOrders(listOf(d.orders));
+      if (d.factory) {
+        setFactory(d.factory);
+        await loadExtras(d.factory);
+      } else if (!silent) {
+        setStep(3);
+      }
+    } catch (e) {
+      if (!silent) { setBad(true); setMsg(say(lang, 'e_generic')); }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const toggleSub = (k) => setSubs((a) => (a.indexOf(k) >= 0 ? a.filter((x) => x !== k) : a.concat([k])));
+  const canStep3 = group === 'tiles' ? Boolean(tier) : listOf(subs).length > 0;
+  const gstState = gstin ? (gstValid(gstin) ? 'ok' : 'bad') : '';
+  const canSubmit = bizName.trim().length >= 2 && address.trim().length >= 3 && gstState === 'ok' && Boolean(regLat) && Boolean(regLon) && Boolean(regGst) && Boolean(regPhoto) && !busy;
+
+  async function submitNew(e) {
+    e.preventDefault();
+    if (!canSubmit) { setBad(true); setMsg(say(lang, 'e_incomplete')); return; }
+    const clean = String(phone).replace(/\D/g, '').slice(-10);
+    const mail = String(email).trim().toLowerCase();
+    setBusy(true);
+    setMsg('');
+    try {
+      const r = await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          owner_phone: clean, owner_email: mail, business_name: bizName.trim(), kind,
+          category_focus: group === 'tiles' ? segment : group.toUpperCase(),
+          plan_tier: group === 'tiles' ? tier : null,
+          sub_items: group === 'tiles' ? [] : subs,
+          cluster, address: address.trim(), gstin: gstin.trim(), lat: regLat, lon: regLon,
+        }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.code || 'DB');
+      let fac = d.factory;
+      fac = (await uploadDoc(clean, mail, 'photo', regPhoto)) || fac;
+      fac = (await uploadDoc(clean, mail, 'gst', regGst)) || fac;
+      localStorage.setItem('govind_partner_phone', clean);
+      localStorage.setItem('govind_partner_email', mail);
+      setFactory(fac);
+      await loadExtras(fac);
+    } catch (err) {
+      setBad(true);
+      setMsg(errText(lang, err.message));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const setField = (id, k, v) => setProducts((ps) => ps.map((x) => (x.id === id ? { ...x, [k]: v } : x)));
+  const setSize = (id, size) => {
+    const pack = packingFor(size);
+    setProducts((ps) => ps.map((x) => (x.id === id ? { ...x, _size: size, _pcs: pack.pcs_per_box, _sqft: pack.sqft_per_box } : x)));
+  };
+
+  async function reUpdateTile(p) {
+    setSavingId(p.id);
+    try {
+      const inrV = Number(p._rate) || 0;
+      const usd = Number((inrV / 84.5).toFixed(2));
+      const stock = Number(p._stock) || 0;
+      const pcs = Number(p._pcs) || 0;
+      const sqft = Number(p._sqft) || 0;
+      if (!(pcs > 0) || !(sqft > 0)) { setBad(true); setMsg(say(lang, 'msgNeedPack', { code: p.design_code })); setSavingId(''); return; }
+      const pr = await supabase.from('tile_products').update({ design_code: p._code, size_code: shortSize(p._size), size_label: p._size, finish: p._finish, grade: p._shade || 'S1' }).eq('id', p.id);
+      if (pr.error) throw pr.error;
+      const skuRow = { price_per_box_inr: inrV, price_inr: inrV, price_usd: usd, stock_boxes: stock, pcs_per_box: pcs, sqft_per_box: sqft };
+      let res = p._skuId ? await supabase.from('tile_skus').update(skuRow).eq('id', p._skuId) : await supabase.from('tile_skus').insert({ ...skuRow, product_id: p.id, sku_code: p._code + '-' + (p._shade || 'S1') });
+      if (res && res.error) throw res.error;
+      setBad(false);
+      setMsg(say(lang, 'msgUpdated', { code: p._code, inr: inrV, pcs, sqft, shade: p._shade, stock }));
+    } catch (e) {
+      setBad(true);
+      setMsg(say(lang, 'msgFail'));
+    }
+    setSavingId('');
+  }
+
+  const tileBiz = factory ? isTileCategory(factory.category_focus) : true;
+  const expired = Boolean(factory && factory.plan_expires_at && new Date(factory.plan_expires_at).getTime() < Date.now());
+  const cleanPhone = String((factory && factory.owner_phone) || phone).replace(/\D/g, '').slice(-10);
+  const activeEmail = (factory && factory.owner_email) || email;
+  const liveCalls = leads.filter((l) => l.action_type === 'live_call_request' && Date.now() - new Date(l.updated_at).getTime() < 30 * 60 * 1000);
+  const tabList = tileBiz
+    ? [['pdf', 'tab_pdf'], ['catalog', 'tab_catalog'], ['leads', 'tab_leads'], ['orders', 'tab_orders'], ['studio', 'tab_studio']]
+    : [['rates', 'tab_rates'], ['cleads', 'tab_cleads'], ['orders', 'tab_orders'], ['profile', 'tab_profile']];
+  const tabNow = tabList.some((t) => t[0] === tab) ? tab : tabList[0][0];
+  const subKeys = factory ? listOf(factory.sub_items) : [];
+  const labelForItem = (k) => { const r = listOf(plans).find((x) => x.item_key === k); return r ? planLabel(r, lang) : k; };
+  return (
+    <main style={{ maxWidth: 560, margin: '0 auto', minHeight: '100vh', background: C.bg, padding: 14, fontFamily: 'Inter, system-ui, sans-serif', color: C.ink }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+        <div>
+          <span style={{ fontSize: 11, fontWeight: 900, color: C.red, letterSpacing: 0.6 }}>{say(lang, 'portal')}</span>
+          <h1 style={{ margin: '2px 0 0', fontSize: 18.5, fontWeight: 900 }}>{say(lang, 'studioTitle')}</h1>
+        </div>
+        <a href="/tiles" style={{ padding: '7px 12px', borderRadius: 10, background: C.ink, color: '#FACC15', fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>{say(lang, 'showroomBtn')}</a>
+      </div>
+
+      {!factory ? (
+        <>
+          <StepBar step={step} lang={lang} />
+          {step === 1 ? (
+            <div style={card}>
+              <h3 style={{ margin: '0 0 10px', fontSize: 16 }}>{say(lang, 'chooseLang')}</h3>
+              <div style={{ display: 'grid', gap: 8 }}>
+                {LANGS.map((l) => (
+                  <button key={l[0]} type="button" onClick={() => pickLang(l[0])}
+                    style={{ padding: 14, borderRadius: 12, border: '2px solid ' + (lang === l[0] ? C.ink : C.line), background: lang === l[0] ? '#fffbeb' : '#fff', fontSize: 16, fontWeight: 900, textAlign: 'left', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>{l[1]}</span>
+                    {lang === l[0] ? <Icon name="check" size={18} /> : null}
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={() => { setMsg(''); setStep(2); }} style={{ ...btn, marginTop: 12 }}>{say(lang, 'cont')}</button>
+            </div>
+          ) : null}
+
+          {step === 2 ? (
+            <div style={card}>
+              <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>{say(lang, 'loginTitle')}</h3>
+              <p style={{ margin: '0 0 10px', fontSize: 12.5, color: C.sub }}>{say(lang, 'loginSub')}</p>
+              <input type="tel" inputMode="numeric" placeholder={say(lang, 'mobile')} value={phone} onChange={(e) => setPhone(e.target.value)} style={inp} />
+              <input type="email" placeholder={say(lang, 'email')} value={email} onChange={(e) => setEmail(e.target.value)} style={inp} />
+              <div style={{ fontSize: 11.5, color: C.sub, marginTop: 4 }}>{say(lang, 'emailHint')}</div>
+              {msg ? <p style={{ margin: '8px 0 0', color: C.red, fontSize: 12.5, fontWeight: 700 }}>{msg}</p> : null}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8, marginTop: 12 }}>
+                <button type="button" onClick={() => { setMsg(''); setStep(1); }} style={btnLight}>{say(lang, 'back')}</button>
+                <button type="button" disabled={busy} onClick={() => loadFactory(phone, email, false)} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>{busy ? say(lang, 'loading') : say(lang, 'cont')}</button>
+              </div>
+              {allFactories.length > 0 ? (
+                <div style={{ marginTop: 14, padding: 10, background: '#f8fafc', borderRadius: 10, border: '1px dashed #94a3b8' }}>
+                  <div style={{ fontSize: 11.5, fontWeight: 800, color: '#475569', marginBottom: 4 }}>{say(lang, 'concTitle')}</div>
+                  <select style={{ ...inp, marginTop: 0 }} defaultValue="" onChange={async (e) => { const f = allFactories.find((x) => String(x.id) === e.target.value); if (f) { setFactory(f); await loadExtras(f); } }}>
+                    <option value="" disabled>{say(lang, 'concChoose')}</option>
+                    {allFactories.map((f) => <option key={f.id} value={f.id}>{f.business_name}</option>)}
+                  </select>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {step === 3 ? (
+            <div style={card}>
+              <h3 style={{ margin: '0 0 10px', fontSize: 16 }}>{say(lang, 'typeTitle')}</h3>
+              <PlanSelector lang={lang} group={group}
+                onGroup={(g) => { setGroup(g); setKind(g === 'tiles' ? 'FACTORY' : 'SHOP'); }}
+                segment={segment} onSegment={setSegment} tier={tier} onTier={setTier}
+                subs={subs} onToggleSub={toggleSub} plans={plans} settings={settings} />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8, marginTop: 12 }}>
+                <button type="button" onClick={() => { setMsg(''); setStep(2); }} style={btnLight}>{say(lang, 'back')}</button>
+                <button type="button" disabled={!canStep3} onClick={() => { setMsg(''); setStep(4); }} style={{ ...btn, opacity: canStep3 ? 1 : 0.5 }}>{say(lang, 'cont')}</button>
+              </div>
+            </div>
+          ) : null}
+
+          {step === 4 ? (
+            <form onSubmit={submitNew} style={{ ...card, display: 'grid', gap: 8 }}>
+              <h3 style={{ margin: 0, fontSize: 16 }}>{say(lang, 'verifyTitle')}</h3>
+              <input placeholder={say(lang, 'shopName') + ' *'} value={bizName} onChange={(e) => setBizName(e.target.value)} style={inp} />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <select value={kind} onChange={(e) => setKind(e.target.value)} style={inp}>
+                  {KIND_IDS.map((k) => <option key={k} value={k}>{say(lang, 'k' + k)}</option>)}
+                </select>
+                <select value={cluster} onChange={(e) => setCluster(e.target.value)} style={inp}>
+                  {CLUSTER_IDS.map((c) => <option key={c} value={c}>{say(lang, 'cl_' + c)}</option>)}
+                </select>
+              </div>
+              <input placeholder={say(lang, 'address') + ' *'} value={address} onChange={(e) => setAddress(e.target.value)} style={inp} />
+              <div>
+                <input placeholder={say(lang, 'gst') + ' *'} value={gstin} onChange={(e) => setGstin(e.target.value.toUpperCase())} maxLength={15} style={inp} />
+                {gstState ? <div style={{ fontSize: 12, fontWeight: 700, marginTop: 3, color: gstState === 'ok' ? '#166534' : C.red }}>{say(lang, gstState === 'ok' ? 'gstOk' : 'gstBad')}</div> : null}
+              </div>
+              <div>
+                <span style={miniLb}>{say(lang, 'gstDoc')} *</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setRegGst((e.target.files && e.target.files[0]) || null)} style={{ fontSize: 12.5 }} />
+                {regGst ? <div style={{ fontSize: 11.5, color: '#166534', fontWeight: 700 }}>{say(lang, 'fileChosen')}: {regGst.name}</div> : null}
+              </div>
+              <div>
+                <span style={miniLb}>{say(lang, 'boardPhoto')} *</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setRegPhoto((e.target.files && e.target.files[0]) || null)} style={{ fontSize: 12.5 }} />
+                {regPhoto ? <div style={{ fontSize: 11.5, color: '#166534', fontWeight: 700 }}>{say(lang, 'fileChosen')}: {regPhoto.name}</div> : null}
+              </div>
+              <div>
+                <button type="button" onClick={() => captureGps(lang, (la, lo) => { setRegLat(la); setRegLon(lo); }, setRegGps)} style={btnLight}>
+                  <Icon name="pin" size={16} />{say(lang, 'gps')} *
+                </button>
+                <div style={{ fontSize: 12, color: C.sub, marginTop: 3 }}>{regLat && regLon ? say(lang, 'gpsOk', { a: regLat, b: regLon }) : say(lang, 'gpsNone')} {regGps}</div>
+              </div>
+              <p style={{ margin: 0, fontSize: 11.5, color: C.sub }}>{say(lang, 'verifyNote', { d: Number(settings.free_trial_days) || 30 })}</p>
+              {msg ? <p style={{ margin: 0, color: C.red, fontSize: 12.5, fontWeight: 700 }}>{msg}</p> : null}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8, marginTop: 4 }}>
+                <button type="button" onClick={() => { setMsg(''); setStep(3); }} style={btnLight}>{say(lang, 'back')}</button>
+                <button type="submit" disabled={!canSubmit} style={{ ...btn, opacity: canSubmit ? 1 : 0.5 }}>{busy ? say(lang, 'submitting') : say(lang, 'submit')}</button>
+              </div>
+            </form>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <div style={{ background: C.ink, color: '#fff', borderRadius: 16, padding: 14, marginBottom: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <b style={{ fontSize: 15.5, color: '#FACC15' }}>{factory.business_name}</b>
+              <button type="button" onClick={() => { setFactory(null); setStep(2); }} style={{ padding: '4px 10px', borderRadius: 8, border: '1px solid #64748b', background: 'none', color: '#cbd5e1', fontSize: 11 }}>{say(lang, 'switchUnit')}</button>
+            </div>
+            <p style={{ margin: '4px 0 0', fontSize: 12, color: '#CBD5E1' }}>{factory.address}{tileBiz ? ' | ' + say(lang, 'designsLive', { n: products.length }) : ''}</p>
+          </div>
+
+          <VerifyBadge factory={factory} lang={lang} />
+          <PlanWalletCard factory={factory} plans={plans} settings={settings} lang={lang} phone={cleanPhone} email={activeEmail} onFactory={(f) => setFactory((cur) => ({ ...cur, ...f }))} />
+          {tileBiz ? <ProfilePanel factory={factory} lang={lang} phone={cleanPhone} email={activeEmail} onFactory={(f) => setFactory((cur) => ({ ...cur, ...f }))} /> : null}
+
+          {!expired && liveCalls.length > 0 ? (
+            <div style={{ padding: 10, marginBottom: 10, background: '#fee2e2', border: '1.5px solid #ef4444', borderRadius: 12 }}>
+              <div style={{ color: '#b91c1c', fontWeight: 900, fontSize: 13, marginBottom: 4 }}>{say(lang, 'liveWaiting', { n: liveCalls.length })}</div>
+              {liveCalls.map((c) => (
+                <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4, fontSize: 12.5, gap: 8 }}>
+                  <span>{say(lang, 'inspecting', { name: c.buyer_name || say(lang, 'buyer'), code: c.design_code || '' })}</span>
+                  <a href={jitsiUrl(factory.id, c.session_id)} target="_blank" rel="noreferrer" style={{ padding: '8px 12px', borderRadius: 8, background: '#dc2626', color: '#fff', fontWeight: 800, textDecoration: 'none', whiteSpace: 'nowrap' }}>{say(lang, 'joinVideo')}</a>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {msg ? <div style={{ padding: 10, marginBottom: 10, background: bad ? '#fee2e2' : '#dcfce7', border: '1px solid ' + (bad ? '#dc2626' : '#16a34a'), borderRadius: 10, color: bad ? '#991b1b' : '#166534', fontSize: 12.5, fontWeight: 700 }}>{msg}</div> : null}
+
+          {!expired ? (
+            <>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 12 }}>
+                {tabList.map((t) => {
+                  const k = t[0];
+                  const count = k === 'catalog' ? products.length : k === 'leads' || k === 'cleads' ? leads.length : k === 'orders' ? orders.length : k === 'rates' ? subKeys.length : null;
+                  return (
+                    <button key={k} type="button" onClick={() => setTab(k)}
+                      style={{ padding: '10px 6px', borderRadius: 10, border: 0, fontWeight: 800, fontSize: 12, gridColumn: k === 'studio' ? '1 / span 2' : 'auto', background: tabNow === k ? C.red : '#fff', color: tabNow === k ? '#fff' : C.ink }}>
+                      {say(lang, t[1])}{count !== null ? ' (' + count + ')' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {tabNow === 'pdf' ? <PdfImporter factoryId={factory.id} onPublished={() => loadExtras(factory)} /> : null}
+              {tabNow === 'studio' ? <DesignStudio products={products} factoryName={factory.business_name} /> : null}
+              {tabNow === 'profile' ? <ProfilePanel factory={factory} lang={lang} phone={cleanPhone} email={activeEmail} defaultOpen onFactory={(f) => setFactory((cur) => ({ ...cur, ...f }))} /> : null}
+
+              {tabNow === 'rates' ? (
+                <div>
+                  <p style={{ margin: '0 0 8px', fontSize: 12, color: C.sub }}>{say(lang, 'ratesIntro')}</p>
+                  {subKeys.length === 0 ? <div style={card}>{say(lang, 'noItems')}</div> : subKeys.map((k) => (
+                    <ItemRateCard key={k + String(shopItems[k] && shopItems[k].updated_at)} itemKey={k} label={labelForItem(k)} saved={shopItems[k]} phone={cleanPhone} email={activeEmail} lang={lang}
+                      onSaved={(it) => setShopItems((m) => ({ ...m, [it.item_key]: it }))} />
+                  ))}
+                </div>
+              ) : null}
+              {tabNow === 'catalog' ? (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  <p style={{ margin: 0, fontSize: 11.5, color: C.sub }}>{say(lang, 'catNote')}</p>
+                  {products.length === 0 ? <p style={{ textAlign: 'center', color: C.sub }}>{say(lang, 'noDesigns')}</p> : products.map((p) => {
+                    const img = Array.isArray(p.tile_media) && p.tile_media[0] ? (p.tile_media[0].image_url || p.tile_media[0].url) : '';
+                    return (
+                      <div key={p.id} style={{ background: '#fff', borderRadius: 12, padding: 10, border: '1px solid ' + C.line }}>
+                        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                          <div style={{ width: 58, height: 58, borderRadius: 8, background: '#e2e8f0', backgroundImage: img ? 'url(' + img + ')' : 'none', backgroundSize: 'cover', flexShrink: 0 }} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <span style={miniLb}>{say(lang, 'designCode')}</span>
+                            <input style={{ ...mini, fontWeight: 800 }} value={p._code} onChange={(e) => setField(p.id, '_code', e.target.value)} />
+                          </div>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 8 }}>
+                          <div>
+                            <span style={miniLb}>{say(lang, 'size')}</span>
+                            <select style={mini} value={p._size} onChange={(e) => setSize(p.id, e.target.value)}>
+                              {SIZES.concat(SIZES.indexOf(p._size) < 0 && p._size ? [p._size] : []).map((s) => <option key={s} value={s}>{s}</option>)}
+                            </select>
+                          </div>
+                          <div>
+                            <span style={miniLb}>{say(lang, 'finish')}</span>
+                            <select style={mini} value={p._finish} onChange={(e) => setField(p.id, '_finish', e.target.value)}>
+                              {FINISHES.concat(FINISHES.indexOf(p._finish) < 0 && p._finish ? [p._finish] : []).map((f) => <option key={f} value={f}>{f}</option>)}
+                            </select>
+                          </div>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginTop: 6 }}>
+                          <div><span style={miniLb}>{say(lang, 'pcsBox')}</span><input style={mini} type="number" value={p._pcs} onChange={(e) => setField(p.id, '_pcs', e.target.value)} /></div>
+                          <div><span style={miniLb}>{say(lang, 'sqftBox')}</span><input style={mini} type="number" step="0.01" value={p._sqft} onChange={(e) => setField(p.id, '_sqft', e.target.value)} /></div>
+                          <div>
+                            <span style={miniLb}>{say(lang, 'shade')}</span>
+                            <input style={mini} list={'shades-' + p.id} value={p._shade} onChange={(e) => setField(p.id, '_shade', e.target.value)} />
+                            <datalist id={'shades-' + p.id}>{SHADES.map((s) => <option key={s} value={s} />)}</datalist>
+                          </div>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 6, marginTop: 6, alignItems: 'end' }}>
+                          <div><span style={miniLb}>{say(lang, 'rateBox')}</span><input style={mini} type="number" value={p._rate} onChange={(e) => setField(p.id, '_rate', e.target.value)} /></div>
+                          <div><span style={miniLb}>{say(lang, 'stockBox')}</span><input style={mini} type="number" value={p._stock} onChange={(e) => setField(p.id, '_stock', e.target.value)} /></div>
+                          <button type="button" disabled={savingId === p.id} onClick={() => reUpdateTile(p)} style={{ padding: '9px 14px', borderRadius: 8, border: 0, background: C.ink, color: '#FACC15', fontWeight: 800, fontSize: 12 }}>
+                            {savingId === p.id ? '...' : say(lang, 'update')}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+              {tabNow === 'leads' || tabNow === 'cleads' ? (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {leads.length === 0 ? <p style={{ textAlign: 'center', color: C.sub }}>{say(lang, 'noLeads')}</p> : leads.map((l) => {
+                    const ph = String(l.buyer_phone || '').replace(/\D/g, '').slice(-10);
+                    const boxes = Number(l.calculated_boxes) || 0;
+                    return (
+                      <div key={l.id} style={{ background: '#fff', borderRadius: 12, padding: 12, border: '1px solid ' + (l.action_type === 'live_call_request' ? '#ef4444' : C.line) }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, gap: 8 }}>
+                          <b>{l.buyer_name || say(lang, 'buyer')}</b>
+                          <span style={{ color: C.red, fontWeight: 800 }}>{l.action_type}</span>
+                        </div>
+                        <div style={{ fontSize: 12, color: C.sub, marginTop: 3 }}>
+                          {say(lang, 'itemLbl')}: {l.design_code || l.product_name || '-'}{l.size_key ? ' (' + l.size_key + ' mm)' : ''}{boxes ? ' | ' + say(lang, 'boxesTon', { b: boxes, t: Math.round((boxes * 27) / 10) / 100 }) : ''}
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                          {l.action_type === 'live_call_request' ? <a href={jitsiUrl(factory.id, l.session_id)} target="_blank" rel="noreferrer" style={{ padding: '7px 11px', borderRadius: 8, background: '#dc2626', color: '#fff', fontSize: 11.5, fontWeight: 800, textDecoration: 'none' }}>{say(lang, 'joinVideo')}</a> : null}
+                          {ph ? <a href={'tel:+91' + ph} style={{ padding: '7px 11px', borderRadius: 8, background: C.ink, color: '#FACC15', fontSize: 11.5, fontWeight: 800, textDecoration: 'none' }}>{say(lang, 'callBuyer')} ({ph})</a> : null}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {tabNow === 'orders' ? (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {orders.length === 0 ? <p style={{ textAlign: 'center', color: C.sub }}>{say(lang, 'noOrders')}</p> : orders.map((o) => (
+                    <div key={o.id} style={{ background: '#fff', borderRadius: 14, padding: 14, border: '1px solid ' + C.line }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <b>{o.buyer_name} ({o.buyer_type})</b>
+                        <span style={{ color: C.green, fontWeight: 900 }}>INR {Number(o.total_inr).toLocaleString('en-IN')}</span>
+                      </div>
+                      <p style={{ margin: '4px 0', fontSize: 12.5 }}>{say(lang, 'ordersLine', { b: o.boxes, t: o.total_tonnes, a: o.drop_address })}</p>
+                      <a href={'tel:+91' + o.buyer_phone} style={{ display: 'inline-block', padding: '7px 12px', borderRadius: 8, background: C.ink, color: '#fff', fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>{say(lang, 'callBuyerFull', { p: o.buyer_phone })}</a>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </>
+      )}
+    </main>
   );
 }
