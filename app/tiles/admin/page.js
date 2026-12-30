@@ -24,7 +24,37 @@ const PATHS = {
   rate: ['M4 20V10', 'M10 20V4', 'M16 20v-8', 'M22 20H2'],
   shop: ['M3 9l2-5h14l2 5', 'M4 9v11h16V9', 'M9 20v-6h6v6'],
   list: ['M8 6h12', 'M8 12h12', 'M8 18h12', 'M4 6h.01', 'M4 12h.01', 'M4 18h.01'],
+  plans: ['M4 4h16v16H4z', 'M8 9h8', 'M8 13h8', 'M8 17h5'],
+  ext: ['M14 4h6v6', 'M20 4l-9 9', 'M18 14v6H4V6h6'],
+  wallet: ['M3 7h18v13H3z', 'M3 7l3-3h12l3 3', 'M16 13h2'],
 };
+
+const GST_PORTAL = 'https://gst.gov.in';
+const GROUP_TITLE = { tiles: 'Tiles & Sanitaryware', civil: 'Civil & Building Materials', colour: 'Colour & Paint Store', furniture: 'Furniture, Doors & Windows' };
+const inr = (n) => 'INR ' + Number(n || 0).toLocaleString('en-IN');
+
+function fmtDate(v) {
+  if (!v) return '';
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function rentInfo(shop, plans) {
+  const rows = arr(plans && plans.rows);
+  const focus = shop.category_focus;
+  if (!focus || focus === 'BOTH' || focus === 'TILES' || focus === 'SANITARYWARE') {
+    const r = rows.find((x) => x.item_key === shop.plan_tier);
+    if (!r) return { amount: 0, per: 'month', label: 'Plan not set' };
+    return { amount: Number(r.monthly_rent_inr) || 0, per: shop.plan_tier === 'TILES_3D_YEARLY' ? 'year' : 'month', label: r.label_en };
+  }
+  const subs = arr(shop.sub_items);
+  const amount = subs.reduce((s, k) => {
+    const r = rows.find((x) => x.item_key === k);
+    return s + (r ? Number(r.monthly_rent_inr) || 0 : 0);
+  }, 0);
+  return { amount, per: 'month', label: subs.length + ' items' };
+}
 
 function Icon({ name, size = 18, color = 'currentColor' }) {
   return (
@@ -217,11 +247,13 @@ function Badge({ status, live }) {
   );
 }
 
-function ShopCard({ shop, onChanged, onAuth }) {
+function ShopCard({ shop, plans, onChanged, onAuth }) {
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   const [err, setErr] = useState('');
+  const [creditOpen, setCreditOpen] = useState(false);
+  const [credit, setCredit] = useState('');
 
   async function act(body) {
     setBusy(true);
@@ -231,6 +263,8 @@ function ShopCard({ shop, onChanged, onAuth }) {
       onChanged(d.row);
       setRejecting(false);
       setReason('');
+      setCreditOpen(false);
+      setCredit('');
     } catch (x) {
       if (x.status === 401) { onAuth(); return; }
       setErr(x.message);
@@ -240,6 +274,10 @@ function ShopCard({ shop, onChanged, onAuth }) {
 
   const phone = shop.owner_phone || '';
   const hasGeo = shop.lat !== null && shop.lat !== undefined && shop.lon !== null && shop.lon !== undefined;
+  const rent = rentInfo(shop, plans);
+  const subs = arr(shop.sub_items);
+  const labelOf = (k) => { const r = arr(plans && plans.rows).find((x) => x.item_key === k); return r ? r.label_en : k; };
+  const expired = shop.plan_expires_at ? new Date(shop.plan_expires_at).getTime() < Date.now() : false;
   const wa = waUrl(phone, ['Hello from Govind.', 'Regarding your registration: ' + shop.business_name].join(NL));
 
   return (
@@ -262,8 +300,30 @@ function ShopCard({ shop, onChanged, onAuth }) {
         ) : <b>Not captured</b>}
       </div>
       <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 2 }}>Registered {fmtTime(shop.created_at)}</div>
+      <div style={{ marginTop: 10, padding: 10, borderRadius: 10, background: '#f8fafc', border: '1px solid #e5e5ea' }}>
+        {subs.length > 0 ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 8 }}>
+            {subs.map((k) => <span key={k} style={{ padding: '3px 9px', borderRadius: 12, background: '#e0e7ff', color: '#3730a3', fontSize: 11.5, fontWeight: 800 }}>{labelOf(k)}</span>)}
+          </div>
+        ) : null}
+        <div style={{ fontSize: 13 }}>Rent: <b>{inr(rent.amount)} / {rent.per}</b> <span style={{ color: '#64748B' }}>({rent.label})</span></div>
+        <div style={{ fontSize: 13, marginTop: 3, color: expired ? '#b91c1c' : '#111' }}>
+          Plan valid till: <b>{shop.plan_expires_at ? fmtDate(shop.plan_expires_at) : 'Not started (starts on approval)'}</b>{expired ? ' - EXPIRED' : ''}
+        </div>
+        <div style={{ fontSize: 13, marginTop: 3 }}>Wallet: <b>{inr(shop.wallet_balance)}</b></div>
+        {shop.owner_email ? <div style={{ fontSize: 12.5, marginTop: 3, color: '#475569' }}>Email: {shop.owner_email}</div> : null}
+        <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+          <button type="button" disabled={busy} onClick={() => act({ action: 'extend_plan', days: 30 })} style={{ ...btnLight, minHeight: 38, opacity: busy ? 0.6 : 1 }}>+ Extend 30 Days</button>
+          <button type="button" disabled={busy} onClick={() => setCreditOpen((o) => !o)} style={{ ...btnLight, minHeight: 38 }}><Icon name="wallet" size={16} />+ Credit Wallet</button>
+        </div>
+        {creditOpen ? (
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <input value={credit} onChange={(e) => setCredit(e.target.value)} inputMode="decimal" placeholder="Amount in INR" style={inp} />
+            <button type="button" disabled={busy || !(Number(credit) > 0)} onClick={() => act({ action: 'credit_wallet', amount: credit })} style={{ ...btnGreen, opacity: busy || !(Number(credit) > 0) ? 0.5 : 1 }}>Add</button>
+          </div>
+        ) : null}
+      </div>
       {shop.verify_status === 'REJECTED' && shop.reject_reason ? <div style={{ fontSize: 13, color: '#991b1b', marginTop: 6 }}>Reason: {shop.reject_reason}</div> : null}
-
       <div style={{ display: 'flex', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
         {shop.photo_url ? (
           <a href={shop.photo_url} target="_blank" rel="noopener noreferrer" style={{ display: 'block' }}>
@@ -276,7 +336,10 @@ function ShopCard({ shop, onChanged, onAuth }) {
       <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
         {phoneDigits(phone) ? <a href={'tel:+91' + phoneDigits(phone)} style={btnLight}><Icon name="phone" size={16} />Call</a> : null}
         {wa ? <a href={wa} target="_blank" rel="noopener noreferrer" style={btnLight}><Icon name="chat" size={16} />WhatsApp</a> : null}
+        {shop.gstin ? <a href={GST_PORTAL} target="_blank" rel="noopener noreferrer" style={btnLight}><Icon name="ext" size={16} />Check on Govt GST Portal</a> : null}
+        {shop.gstin ? <button type="button" style={btnLight} onClick={() => { try { navigator.clipboard.writeText(shop.gstin); } catch (e) {} }}>Copy GSTIN</button> : null}
       </div>
+
       {rejecting ? (
         <div style={{ marginTop: 10 }}>
           <label style={lbl}>Reason for rejection</label>
@@ -303,7 +366,7 @@ function ShopCard({ shop, onChanged, onAuth }) {
   );
 }
 
-function ShopsTab({ onAuth }) {
+function ShopsTab({ onAuth, plans }) {
   const [status, setStatus] = useState('pending');
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -336,7 +399,7 @@ function ShopsTab({ onAuth }) {
       {loading ? <div style={{ ...card, fontSize: 13 }}>Loading...</div> : null}
       {err ? <div style={{ ...card, fontSize: 13, color: '#b91c1c' }}>{err}</div> : null}
       {!loading && !err && arr(rows).length === 0 ? <div style={{ ...card, fontSize: 13 }}>No shops in this list.</div> : null}
-      {!loading ? arr(rows).map((s) => <ShopCard key={s.id} shop={s} onChanged={merge} onAuth={onAuth} />) : null}
+      {!loading ? arr(rows).map((s) => <ShopCard key={s.id} shop={s} plans={plans} onChanged={merge} onAuth={onAuth} />) : null}
     </div>
   );
 }
@@ -397,10 +460,123 @@ function EnquiriesTab({ onAuth }) {
   );
 }
 
+function PlanRow({ row, onSaved, onAuth }) {
+  const base = row.monthly_rent_inr === null || row.monthly_rent_inr === undefined ? '' : String(row.monthly_rent_inr);
+  const [rent, setRent] = useState(base);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [bad, setBad] = useState(false);
+  const dirty = rent !== base;
+
+  async function save() {
+    setBusy(true);
+    setMsg('');
+    try {
+      const d = await api('/api/tiles/admin', { method: 'POST', body: { action: 'save_plan', item_key: row.item_key, monthly_rent_inr: rent } });
+      onSaved(d.row);
+      setBad(false);
+      setMsg('Saved');
+      setTimeout(() => setMsg(''), 2000);
+    } catch (x) {
+      if (x.status === 401) { onAuth(); return; }
+      setBad(true);
+      setMsg(x.message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 104px auto', gap: 8, alignItems: 'center', padding: '8px 0', borderTop: '1px solid #eef0f3' }}>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 13.5, fontWeight: 700 }}>{row.label_en}</div>
+        <div style={{ fontSize: 11, color: '#94A3B8' }}>{row.item_key}{row.item_key === 'TILES_3D_YEARLY' ? ' | per year' : ' | per month'}{msg ? ' | ' : ''}<span style={{ color: bad ? '#b91c1c' : '#166534', fontWeight: 700 }}>{msg}</span></div>
+      </div>
+      <input value={rent} onChange={(e) => setRent(e.target.value)} inputMode="decimal" style={{ ...inp, minHeight: 38, padding: 8 }} aria-label={row.label_en} />
+      <button type="button" onClick={save} disabled={busy || !dirty} style={{ ...btnDark, minHeight: 38, padding: '6px 12px', opacity: busy || !dirty ? 0.5 : 1 }}>{busy ? '...' : 'Save'}</button>
+    </div>
+  );
+}
+function PlansTab({ plans, onReload, onSettings, onRow, onAuth }) {
+  const st = plans.settings || {};
+  const [days, setDays] = useState('30');
+  const [commOn, setCommOn] = useState(true);
+  const [pct, setPct] = useState('15');
+  const [packs, setPacks] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [bad, setBad] = useState(false);
+
+  useEffect(() => {
+    setDays(String(st.free_trial_days === undefined || st.free_trial_days === null ? 30 : st.free_trial_days));
+    setCommOn(st.commission_enabled !== false);
+    setPct(String(st.commission_percent === undefined || st.commission_percent === null ? 15 : st.commission_percent));
+    setPacks(String(st.recharge_packs || ''));
+  }, [st.free_trial_days, st.commission_enabled, st.commission_percent, st.recharge_packs]);
+
+  async function saveSettings() {
+    setBusy(true);
+    setMsg('');
+    try {
+      const d = await api('/api/tiles/admin', { method: 'POST', body: { action: 'save_settings', free_trial_days: days, commission_enabled: commOn, commission_percent: pct, recharge_packs: packs } });
+      onSettings(d.settings);
+      setBad(false);
+      setMsg('Settings saved');
+      setTimeout(() => setMsg(''), 2500);
+    } catch (x) {
+      if (x.status === 401) { onAuth(); return; }
+      setBad(true);
+      setMsg(x.message);
+    }
+    setBusy(false);
+  }
+
+  const groups = ['tiles', 'civil', 'colour', 'furniture'];
+
+  return (
+    <div>
+      <div style={{ marginBottom: 12 }}>
+        <button type="button" onClick={onReload} style={btnLight}><Icon name="refresh" size={16} />Refresh</button>
+      </div>
+      {plans.loading ? <div style={{ ...card, fontSize: 13 }}>Loading...</div> : null}
+      {plans.err ? <div style={{ ...card, fontSize: 13, color: '#b91c1c' }}>{plans.err} Run stepB_migration.sql in Supabase first.</div> : null}
+
+      <div style={card}>
+        <div style={{ fontSize: 15, fontWeight: 900, marginBottom: 8 }}>Platform settings</div>
+        <label style={lbl}>Free trial days (starts when a shop is approved)</label>
+        <input value={days} onChange={(e) => setDays(e.target.value)} inputMode="numeric" style={inp} />
+        <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 14, fontWeight: 700, cursor: 'pointer', marginTop: 6 }}>
+          <input type="checkbox" checked={commOn} onChange={(e) => setCommOn(e.target.checked)} style={{ width: 22, height: 22 }} />
+          Commission on confirmed orders
+        </label>
+        <label style={lbl}>Commission percent</label>
+        <input value={pct} onChange={(e) => setPct(e.target.value)} inputMode="decimal" style={inp} />
+        <label style={{ ...lbl, marginTop: 8 }}>Recharge packs (INR, separated by commas)</label>
+        <input value={packs} onChange={(e) => setPacks(e.target.value)} placeholder="500,1000,2500,5000,10000" style={inp} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+          <button type="button" onClick={saveSettings} disabled={busy} style={{ ...btnDark, opacity: busy ? 0.6 : 1 }}><Icon name="check" size={16} />{busy ? 'Saving...' : 'Save Settings'}</button>
+          {msg ? <span style={{ fontSize: 13, fontWeight: 700, color: bad ? '#b91c1c' : '#166534' }}>{msg}</span> : null}
+        </div>
+      </div>
+
+      {arr(groups).map((g) => {
+        const list = arr(plans.rows).filter((r) => r.group_cat === g);
+        if (!list.length) return null;
+        return (
+          <div key={g} style={card}>
+            <div style={{ fontSize: 15, fontWeight: 900, marginBottom: 4 }}>{GROUP_TITLE[g]}</div>
+            {list.map((r) => <PlanRow key={r.item_key + String(r.monthly_rent_inr)} row={r} onSaved={onRow} onAuth={onAuth} />)}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function AdminPage() {
   const [ready, setReady] = useState(false);
   const [authed, setAuthed] = useState(false);
   const [tab, setTab] = useState('rates');
+  const [plans, setPlans] = useState({ settings: null, rows: [], loading: false, err: '' });
 
   useEffect(() => {
     setAuthed(Boolean(sessionStorage.getItem(TOKEN_KEY)));
@@ -412,10 +588,25 @@ export default function AdminPage() {
     setAuthed(false);
   }, []);
 
+  const loadPlans = useCallback(async () => {
+    setPlans((p) => ({ ...p, loading: true, err: '' }));
+    try {
+      const d = await api('/api/tiles/admin?view=plans');
+      setPlans({ settings: d.settings || null, rows: arr(d.rows || d.plans), loading: false, err: '' });
+    } catch (x) {
+      if (x.status === 401) { logout(); return; }
+      setPlans((p) => ({ ...p, loading: false, err: x.message }));
+    }
+  }, [logout]);
+
+  useEffect(() => {
+    if (authed) loadPlans();
+  }, [authed, loadPlans]);
+
   if (!ready) return null;
   if (!authed) return <LoginView onLogin={() => setAuthed(true)} />;
 
-  const TABS = [['rates', 'Daily Rates', 'rate'], ['shops', 'Shops', 'shop'], ['enquiries', 'Enquiries', 'list']];
+  const TABS = [['rates', 'Daily Rates', 'rate'], ['shops', 'Shops', 'shop'], ['enquiries', 'Enquiries', 'list'], ['plans', 'Plans & Rates', 'plans']];
 
   return (
     <main style={{ minHeight: '100dvh', background: '#f4f4f6', fontFamily: 'system-ui, sans-serif', color: '#111', paddingBottom: 24 }}>
@@ -427,18 +618,22 @@ export default function AdminPage() {
       </header>
 
       <div style={{ maxWidth: 640, margin: '0 auto', padding: 12 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5, marginBottom: 14 }}>
           {arr(TABS).map((t) => (
             <button key={t[0]} type="button" onClick={() => setTab(t[0])}
-              style={{ ...btnBase, flexDirection: 'column', gap: 3, minHeight: 56, background: tab === t[0] ? INK : '#fff', color: tab === t[0] ? GOLD : '#111', border: '1.5px solid ' + (tab === t[0] ? INK : '#CBD5E1'), fontSize: 12.5 }}>
+              style={{ ...btnBase, flexDirection: 'column', gap: 3, minHeight: 58, padding: '8px 2px', textAlign: 'center', lineHeight: 1.15, background: tab === t[0] ? INK : '#fff', color: tab === t[0] ? GOLD : '#111', border: '1.5px solid ' + (tab === t[0] ? INK : '#CBD5E1'), fontSize: 11.5 }}>
               <Icon name={t[2]} size={20} />{t[1]}
             </button>
           ))}
         </div>
-
         {tab === 'rates' ? <RatesTab onAuth={logout} /> : null}
-        {tab === 'shops' ? <ShopsTab onAuth={logout} /> : null}
+        {tab === 'shops' ? <ShopsTab onAuth={logout} plans={plans} /> : null}
         {tab === 'enquiries' ? <EnquiriesTab onAuth={logout} /> : null}
+        {tab === 'plans' ? (
+          <PlansTab plans={plans} onReload={loadPlans} onAuth={logout}
+            onSettings={(s) => setPlans((p) => ({ ...p, settings: s }))}
+            onRow={(r) => setPlans((p) => ({ ...p, rows: arr(p.rows).map((x) => (x.item_key === r.item_key ? { ...x, ...r } : x)) }))} />
+        ) : null}
       </div>
     </main>
   );
