@@ -26,7 +26,7 @@ const STUDIO_LIGHTS = {
 
 function tileFt(sizeLabel) {
   const k = mmKeyOf(sizeLabel);
-  const p = k ? k.split('x').map(Number) :;
+  const p = k ? k.split('x').map(Number) :[];
   return [(p[0] || 600) / 304.8, (p[1] || 1200) / 304.8];
 }
 
