@@ -14,6 +14,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const KEY_RE = /^[a-z0-9_]{2,60}$/;
 const ASCII_RE = /^[\x20-\x7E]*$/;
 const fails = new Map();
+const ROW = 'id,verify_status,is_live,verified_at,reject_reason,plan_expires_at,wallet_balance';
+const DEFAULT_SETTINGS = { id: 1, free_trial_days: 30, commission_enabled: true, commission_percent: 15, recharge_packs: '500,1000,2500,5000,10000' };
 
 function db() {
   return createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
@@ -59,7 +61,6 @@ async function signed(client, bucket, path) {
     return '';
   }
 }
-
 export async function GET(req) {
   if (!configured()) return json({ error: 'Admin is not configured. Set GOVIND_ADMIN_PIN and SUPABASE_SERVICE_ROLE_KEY.' }, 503);
   if (!tokenOk(req.headers.get('x-admin-token'))) return json({ error: 'Unauthorized' }, 401);
@@ -79,10 +80,19 @@ export async function GET(req) {
     return json({ rows: Array.isArray(data) ? data : [] });
   }
 
+  if (view === 'plans') {
+    const [s, p] = await Promise.all([
+      client.from('platform_settings').select('*').eq('id', 1).maybeSingle(),
+      client.from('category_plans').select('*').order('group_cat', { ascending: true }).order('sort_order', { ascending: true }),
+    ]);
+    if (p.error) return json({ error: p.error.message }, 500);
+    return json({ settings: (!s.error && s.data) || DEFAULT_SETTINGS, plans: Array.isArray(p.data) ? p.data : [] });
+  }
+
   if (view === 'shops') {
     const status = sp.get('status') || 'pending';
     let q = client.from('tile_factories')
-      .select('id,business_name,kind,category_focus,cluster,address,owner_phone,gstin,lat,lon,doc_gst_path,doc_site_photo_path,verify_status,verified_at,reject_reason,is_live,is_featured,created_at')
+      .select('id,business_name,kind,category_focus,cluster,address,owner_phone,gstin,lat,lon,doc_gst_path,doc_site_photo_path,verify_status,verified_at,reject_reason,is_live,is_featured,created_at,owner_email,sub_items,plan_tier,wallet_balance,plan_expires_at')
       .order('created_at', { ascending: false })
       .limit(100);
     if (status === 'pending') q = q.or('verify_status.eq.PENDING,verify_status.is.null');
@@ -188,16 +198,75 @@ export async function POST(req) {
     if (error) return json({ error: error.message }, error.code === 'PGRST116' ? 404 : 500);
     return json({ ok: true, row: data });
   }
+  if (b.action === 'save_settings') {
+    const days = Math.round(Number(b.free_trial_days));
+    const pct = Number(b.commission_percent);
+    if (!isFinite(days) || days < 0 || days > 365) return json({ error: 'Free trial days must be between 0 and 365.' }, 400);
+    if (!isFinite(pct) || pct < 0 || pct > 100) return json({ error: 'Commission percent must be between 0 and 100.' }, 400);
+    const packs = String(b.recharge_packs || '').split(',').map((x) => Math.round(Number(String(x).trim()))).filter((n) => isFinite(n) && n > 0 && n <= 10000000);
+    if (packs.length < 1 || packs.length > 8) return json({ error: 'Enter 1 to 8 recharge amounts separated by commas.' }, 400);
+    const { data, error } = await client.from('platform_settings')
+      .upsert({ id: 1, free_trial_days: days, commission_enabled: b.commission_enabled === true, commission_percent: Math.round(pct * 100) / 100, recharge_packs: packs.join(',') }, { onConflict: 'id' })
+      .select('*').single();
+    if (error) return json({ error: error.message }, 500);
+    return json({ ok: true, settings: data });
+  }
+
+  if (b.action === 'save_plan') {
+    const key = String(b.item_key || '');
+    const rent = Number(b.monthly_rent_inr);
+    if (!/^[A-Za-z0-9_]{2,60}$/.test(key)) return json({ error: 'Invalid plan item.' }, 400);
+    if (!isFinite(rent) || rent < 0 || rent > 10000000) return json({ error: 'Rent must be a number between 0 and 10000000.' }, 400);
+    const { data, error } = await client.from('category_plans')
+      .update({ monthly_rent_inr: Math.round(rent * 100) / 100 }).eq('item_key', key).select('*').single();
+    if (error) return json({ error: error.message }, error.code === 'PGRST116' ? 404 : 500);
+    return json({ ok: true, row: data });
+  }
 
   const id = String(b.id || '');
   if (!UUID_RE.test(id)) return json({ error: 'Invalid shop id.' }, 400);
 
   if (b.action === 'approve') {
-    const { data, error } = await client.from('tile_factories')
-      .update({ verify_status: 'VERIFIED', is_live: true, verified_at: new Date().toISOString(), reject_reason: null })
-      .eq('id', id).select('id,verify_status,is_live,verified_at,reject_reason').single();
+    const { data: cur, error: curErr } = await client.from('tile_factories').select('plan_expires_at').eq('id', id).maybeSingle();
+    if (curErr) return json({ error: curErr.message }, 500);
+    if (!cur) return json({ error: 'Shop not found.' }, 404);
+    const st = await client.from('platform_settings').select('free_trial_days').eq('id', 1).maybeSingle();
+    const days = !st.error && st.data && isFinite(Number(st.data.free_trial_days)) ? Number(st.data.free_trial_days) : 30;
+    const patch = { verify_status: 'VERIFIED', is_live: true, verified_at: new Date().toISOString(), reject_reason: null };
+    if (!cur.plan_expires_at) patch.plan_expires_at = new Date(Date.now() + days * 86400000).toISOString();
+    const { data, error } = await client.from('tile_factories').update(patch).eq('id', id).select(ROW).single();
     if (error) return json({ error: error.message }, 500);
     return json({ ok: true, row: data });
+  }
+
+  if (b.action === 'extend_plan') {
+    const add = Math.round(Number(b.days) || 30);
+    if (add < 1 || add > 366) return json({ error: 'Days must be between 1 and 366.' }, 400);
+    const { data: cur, error: curErr } = await client.from('tile_factories').select('plan_expires_at').eq('id', id).maybeSingle();
+    if (curErr) return json({ error: curErr.message }, 500);
+    if (!cur) return json({ error: 'Shop not found.' }, 404);
+    const base = Math.max(Date.now(), cur.plan_expires_at ? new Date(cur.plan_expires_at).getTime() : 0);
+    const { data, error } = await client.from('tile_factories')
+      .update({ plan_expires_at: new Date(base + add * 86400000).toISOString() }).eq('id', id).select(ROW).single();
+    if (error) return json({ error: error.message }, 500);
+    return json({ ok: true, row: data });
+  }
+
+  if (b.action === 'credit_wallet') {
+    const amt = Math.round(Number(b.amount) * 100) / 100;
+    if (!isFinite(amt) || amt <= 0 || amt > 10000000) return json({ error: 'Amount must be between 1 and 10000000.' }, 400);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data: cur, error: curErr } = await client.from('tile_factories').select('wallet_balance').eq('id', id).maybeSingle();
+      if (curErr) return json({ error: curErr.message }, 500);
+      if (!cur) return json({ error: 'Shop not found.' }, 404);
+      const old = Number(cur.wallet_balance) || 0;
+      const next = Math.round((old + amt) * 100) / 100;
+      const { data, error } = await client.from('tile_factories')
+        .update({ wallet_balance: next }).eq('id', id).eq('wallet_balance', old).select(ROW);
+      if (error) return json({ error: error.message }, 500);
+      if (Array.isArray(data) && data.length === 1) return json({ ok: true, row: data[0] });
+    }
+    return json({ error: 'Wallet changed at the same time. Please try again.' }, 409);
   }
 
   if (b.action === 'reject') {
@@ -205,7 +274,7 @@ export async function POST(req) {
     if (reason.length < 3) return json({ error: 'Please write a reason (at least 3 characters).' }, 400);
     const { data, error } = await client.from('tile_factories')
       .update({ verify_status: 'REJECTED', is_live: false, verified_at: null, reject_reason: reason })
-      .eq('id', id).select('id,verify_status,is_live,verified_at,reject_reason').single();
+      .eq('id', id).select(ROW).single();
     if (error) return json({ error: error.message }, 500);
     return json({ ok: true, row: data });
   }
@@ -217,7 +286,7 @@ export async function POST(req) {
       if (!cur || cur.verify_status !== 'VERIFIED') return json({ error: 'Only a verified shop can go live.' }, 400);
     }
     const { data, error } = await client.from('tile_factories')
-      .update({ is_live: live }).eq('id', id).select('id,verify_status,is_live,verified_at,reject_reason').single();
+      .update({ is_live: live }).eq('id', id).select(ROW).single();
     if (error) return json({ error: error.message }, 500);
     return json({ ok: true, row: data });
   }
