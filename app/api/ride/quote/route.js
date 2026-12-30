@@ -5,6 +5,8 @@ import { checkPickupZone } from '../../../../lib/ride/zoneCheck';
 export const dynamic = 'force-dynamic';
 
 const UA = process.env.GEO_USER_AGENT || 'GovindRider/1.0 (contact: support@govind.shop)';
+const HELPER_VEHICLES = ['EECO', 'CHHOTA_HATHI', 'BOLERO', 'TRUCK', 'MEDIUM_TRUCK'];
+const TRUCK_ONLY_VEHICLES = ['TRUCK', 'MEDIUM_TRUCK', 'HEAVY_TRUCK', 'CONTAINER'];
 const valid = (p) => Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
 const fail = (error, status, extra = {}) => Response.json({ error, ...extra }, { status });
 
@@ -51,9 +53,17 @@ export async function POST(request) {
   const stop = b.stop === true;
   const helper = b.helper === true;
   const exp = Date.now() + 5 * 60 * 1000;
-  const options = VEHICLE_IDS.filter((v) => km <= maxKmFor(v)).map((vehicle) => {
-    const f = computeFare(vehicle, km, stop, undefined, helper && ['EECO', 'CHHOTA_HATHI', 'BOLERO', 'TRUCK'].includes(vehicle));
-    return { vehicle, fare: f.total, breakdown: f.breakdown, quoteId: signQuote({ vehicle, km, fare: f.total, pickup, drop, stop, exp }) };
-  });
+  const disabled = (Array.isArray(zoneRes.disabledVehicles) ? zoneRes.disabledVehicles : []).map((v) => String(v).toUpperCase());
+  const zoneCity = String(zoneRes.city || '');
+  const zoneState = String(zoneRes.state || '');
+  const options = VEHICLE_IDS
+    .filter((v) => km <= maxKmFor(v))
+    .filter((v) => disabled.indexOf(v) < 0)
+    .filter((v) => !zoneRes.truckOnly || TRUCK_ONLY_VEHICLES.indexOf(v) >= 0)
+    .map((vehicle) => {
+      const f = computeFare(vehicle, km, stop, undefined, helper && HELPER_VEHICLES.includes(vehicle));
+      return { vehicle, fare: f.total, breakdown: f.breakdown, quoteId: signQuote({ vehicle, km, fare: f.total, pickup, drop, stop, exp, city: zoneCity, state: zoneState }) };
+    })
+    .filter((o) => Number.isFinite(o.fare) && o.fare > 0);
   return Response.json({ km, minutes, options, expiresAt: exp, coords: r.geometry.coordinates.map(([lng, lat]) => new Array(lat, lng)) });
 }
