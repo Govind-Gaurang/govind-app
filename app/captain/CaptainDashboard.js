@@ -9,6 +9,19 @@ const box = { background: '#fff', borderRadius: 16, padding: 14, border: '1px so
 const btn = (bg = '#0F172A', col = '#FACC15') => ({ width: '100%', padding: 13, borderRadius: 12, border: 0, background: bg, color: col, fontWeight: 800, fontSize: 14.5, marginTop: 8, cursor: 'pointer' });
 const fmtDate = (d) => new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(d);
 
+const GOODS_VEHICLES = ['eeco', 'chhota_hathi', 'bolero', 'truck', 'medium_truck', 'heavy_truck', 'container'];
+const isGoods = (v) => GOODS_VEHICLES.indexOf(String(v || '').toLowerCase()) >= 0;
+const kmBetween = (aLat, aLon, bLat, bLon) => {
+  const la1 = Number(aLat); const lo1 = Number(aLon); const la2 = Number(bLat); const lo2 = Number(bLon);
+  if (![la1, lo1, la2, lo2].every(Number.isFinite)) return null;
+  const R = Math.PI / 180;
+  const h = Math.sin(((la2 - la1) * R) / 2) ** 2 + Math.cos(la1 * R) * Math.cos(la2 * R) * Math.sin(((lo2 - lo1) * R) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+};
+const badge = (bg, col = '#fff') => ({ background: bg, color: col, padding: '6px 11px', borderRadius: 9, fontSize: 13, fontWeight: 900 });
+const cargoBox = { marginTop: 8, padding: 10, borderRadius: 10, background: '#FEF3C7', border: '2px solid #F59E0B', color: '#78350F', fontWeight: 800, fontSize: 13.5, lineHeight: 1.4, wordBreak: 'break-word' };
+const cargoTitle = { fontSize: 10.5, letterSpacing: 0.6, color: '#92400E', fontWeight: 900, marginBottom: 3 };
+
 const MONTH_RATES = { eeco: 999, chhota_hathi: 1199, bolero: 1699, medium_truck: 2199, heavy_truck: 2999, container: 3499 };
 
 const DASH_TXT = {
@@ -40,7 +53,6 @@ const DASH_TXT = {
     monthHint: '30-Day SaaS Platform Software Recharge valid for 30 days — 0% Commission, 100% of customer fare stays with you!'
   }
 };
-
 export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }) {
   const [tab, setTab] = useState('home');
   const [planData, setPlanData] = useState(null);
@@ -148,6 +160,7 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
       refreshOrders();
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
+
   const veh = driver?.vehicle_type || 'bike';
   const isCommercial = !!MONTH_RATES[veh];
   const fallbackPlans = isCommercial
@@ -164,10 +177,11 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
   const chosen = plans.find((p) => p.kind === selectedKind && !p.locked) || plans.find((p) => !p.locked) || plans[0];
   const activeFare = active ? Math.round((Number(active.fare_paise) + Number(active.tip_paise || 0)) / 100) : 0;
   const activeTip = active ? Math.round(Number(active.tip_paise || 0) / 100) : 0;
+  const activeGoods = active ? isGoods(active.vehicle || veh) : false;
+  const activePickKm = active && ['accepted', 'arrived'].includes(active.status) ? kmBetween(curLat, curLon, active.pickup_lat, active.pickup_lon) : null;
   const filteredOffers = goToActive && goToArea.trim()
     ? offers.filter((o) => String(o.drop_text || '').toLowerCase().includes(goToArea.trim().toLowerCase()))
     : offers;
-
   return (
     <div style={{ padding: '4px 0 64px' }}>
       {(err || gpsErr) && <p style={{ background: '#FEF2F2', color: '#B91C1C', padding: 10, borderRadius: 12, fontSize: 13 }}>{err || gpsErr}</p>}
@@ -203,7 +217,20 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
             <div style={{ ...box, border: '2px solid #16A34A', background: '#F0FDF4' }}>
               <b style={{ fontSize: 16, color: '#15803D' }}>Active Order ({active.status.toUpperCase()}) • ₹{activeFare}</b>
               {activeTip > 0 && <span style={{ marginLeft: 8, background: '#16A34A', color: '#fff', padding: '2px 8px', borderRadius: 99, fontSize: 11, fontWeight: 800 }}>🎁 +₹{activeTip} Tip</span>}
-              <p style={{ fontSize: 13, margin: '6px 0' }}><b>Pickup:</b> {active.pickup_text}<br /><b>Drop:</b> {active.drop_text}{active.stop_text ? <><br /><b>Details:</b> {active.stop_text}</> : null}</p>
+              {activeGoods && (
+                <div style={{ margin: '8px 0' }}>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {activePickKm != null && <span style={badge('#0F172A', '#FACC15')}>Pickup {activePickKm.toFixed(1)} km away</span>}
+                    <span style={badge('#1D4ED8')}>Trip {active.km} km</span>
+                    <span style={badge('#15803D')}>Net fare ₹{activeFare}</span>
+                  </div>
+                  <div style={cargoBox}>
+                    <div style={cargoTitle}>LOAD DETAILS (CARGO / TONNAGE / COMPANY)</div>
+                    {active.stop_text || 'No load details were given. Call the customer to confirm the load.'}
+                  </div>
+                </div>
+              )}
+              <p style={{ fontSize: 13, margin: '6px 0' }}><b>Pickup:</b> {active.pickup_text}<br /><b>Drop:</b> {active.drop_text}{active.stop_text && !activeGoods ? <><br /><b>Details:</b> {active.stop_text}</> : null}</p>
               {active.status === 'accepted' && <button type="button" disabled={busy} onClick={() => rideAction('arrived', active.id)} style={btn('#2563EB', '#fff')}>📍 Arrived at Pickup</button>}
               {['accepted', 'arrived'].includes(active.status) && (
                 <div style={{ marginTop: 10 }}>
@@ -222,17 +249,32 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
               const tipAmt = Math.round(Number(o.tip_paise || 0) / 100);
               const earn = Math.round((Number(o.fare_paise) + Number(o.tip_paise || 0)) / 100);
               const pickKm = o.pickup_km != null ? `${Number(o.pickup_km).toFixed(1)} km` : '0.5 km';
+              const goods = isGoods(o.vehicle || veh);
+              const pickKmReal = o.pickup_km != null ? `${Number(o.pickup_km).toFixed(1)} km` : '—';
               return (
-                <div key={o.id} style={{ ...box, border: '2px solid #FACC15', background: '#FFFDF5' }}>
+                <div key={o.id} style={{ ...box, border: goods ? '3px solid #0F172A' : '2px solid #FACC15', background: '#FFFDF5' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ background: '#F1F5F9', padding: '4px 10px', borderRadius: 99, fontSize: 12, fontWeight: 800 }}>🚚 {String(o.vehicle || veh).toUpperCase()}</span>
                     {tipAmt > 0 && <span style={{ background: '#16A34A', color: '#fff', padding: '3px 8px', borderRadius: 99, fontSize: 11, fontWeight: 800 }}>🎁 +₹{tipAmt} Tip</span>}
                   </div>
                   <div style={{ fontSize: 28, fontWeight: 900, margin: '6px 0' }}>₹{earn} <small style={{ fontSize: 14, color: '#64748B', fontWeight: 600 }}>(100% Direct Cash / UPI)</small></div>
+                  {goods && (
+                    <div>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <span style={badge('#0F172A', '#FACC15')}>Pickup {pickKmReal}</span>
+                        <span style={badge('#1D4ED8')}>Trip {o.km} km</span>
+                        <span style={badge('#15803D')}>Net fare ₹{earn}</span>
+                      </div>
+                      <div style={cargoBox}>
+                        <div style={cargoTitle}>LOAD DETAILS (CARGO / TONNAGE / COMPANY)</div>
+                        {o.stop_text || 'No load details were given. Call the customer to confirm the load.'}
+                      </div>
+                    </div>
+                  )}
                   <div style={{ fontSize: 13.5, margin: '6px 0', lineHeight: 1.4 }}>
                     <div><b>● {pickKm}</b> — <span style={{ color: '#475569' }}>{o.pickup_text}</span></div>
                     <div style={{ marginTop: 6 }}><b>▼ {o.km} km</b> — <span style={{ color: '#475569' }}>{o.drop_text}</span></div>
-                    {o.stop_text && <div style={{ marginTop: 6, color: '#1E3A8A', fontWeight: 700 }}>📦 {o.stop_text}</div>}
+                    {o.stop_text && !goods && <div style={{ marginTop: 6, color: '#1E3A8A', fontWeight: 700 }}>📦 {o.stop_text}</div>}
                   </div>
                   <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
                     <button type="button" disabled={busy} onClick={() => rideAction('decline', o.id)} style={{ width: 52, height: 48, borderRadius: 999, border: '1.5px solid #CBD5E1', background: '#F8FAFC', fontSize: 20, fontWeight: 900 }}>—</button>
@@ -306,3 +348,5 @@ export default function CaptainDashboard({ driver, gps, onRefresh, onEditSetup }
     </div>
   );
 }
+
+
