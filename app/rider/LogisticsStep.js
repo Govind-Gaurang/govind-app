@@ -9,6 +9,17 @@ const PARCEL_TYPES = ['Documents / Keys', 'Food / Tiffin', 'Box / Carton', 'Medi
 const box = { background: '#fff', borderRadius: 16, padding: 14, border: '1px solid #E2E8F0', marginBottom: 12 };
 const inp = { width: '100%', boxSizing: 'border-box', padding: 11, borderRadius: 10, border: '1.5px solid #CBD5E1', fontSize: 14, marginTop: 6 };
 
+function vehicleForTon(ton) {
+  const t = Number(ton);
+  if (!isFinite(t) || t <= 0) return '';
+  if (t <= 0.5) return 'EECO';
+  if (t <= 1) return 'CHHOTA_HATHI';
+  if (t <= 2) return 'BOLERO';
+  if (t <= 9) return 'MEDIUM_TRUCK';
+  if (t <= 28) return 'HEAVY_TRUCK';
+  return 'CONTAINER';
+}
+
 export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBooked }) {
   const [customPickup, setCustomPickup] = useState(null);
   const activePickup = customPickup || pickup;
@@ -33,6 +44,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
   const [agreed, setAgreed] = useState(false);
 
   const [goodsVeh, setGoodsVeh] = useState('CHHOTA_HATHI');
+  const [fromConstruction, setFromConstruction] = useState(false);
   const [quote, setQuote] = useState({ data: null, loading: false, error: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -40,6 +52,33 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
   const selectedGoods = GOODS_VEHICLES.find((x) => x.id === goodsVeh) || GOODS_VEHICLES[1];
   const isHeavy = mode === 'truck' && selectedGoods.heavy;
 
+  useEffect(() => {
+    if (mode !== 'truck') return;
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      setFromConstruction(String(sp.get('source') || '').toLowerCase() === 'construction');
+      const rawTon = String(sp.get('ton') || sp.get('tons') || '').replace(',', '.');
+      const ton = parseFloat(rawTon);
+      const hasTon = isFinite(ton) && ton > 0;
+      const cargo = String(sp.get('cargo') || sp.get('load') || sp.get('item') || '').trim().slice(0, 160);
+      const vehParam = String(sp.get('vehicle') || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+
+      let veh = '';
+      if (vehParam && GOODS_VEHICLES.some((v) => v.id === vehParam)) veh = vehParam;
+      else if (hasTon) {
+        const byWeight = vehicleForTon(ton);
+        if (GOODS_VEHICLES.some((v) => v.id === byWeight)) veh = byWeight;
+      }
+      if (veh) setGoodsVeh(veh);
+
+      if (hasTon) setTonWeight(String(Math.round(ton * 100) / 100));
+      if (cargo || hasTon) {
+        const tonText = hasTon ? Math.round(ton * 100) / 100 + ' Ton' : '';
+        const note = cargo && tonText && !/ton/i.test(cargo) ? cargo + ' - ' + tonText : cargo || tonText;
+        setGoodsNote(note);
+      }
+    } catch (e) {}
+  }, [mode]);
   useEffect(() => {
     if (!drop || activePickup.lat == null) return;
     const c = new AbortController();
@@ -104,7 +143,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
       const info = mode === 'parcel'
         ? `[PARCEL: ${parcelType}] To: ${receiverName.trim()} (${cleanPhone})${house ? ' • ' + house.trim() : ''}`
         : isHeavy
-        ? `[HEAVY CALL & DEAL • 15-MIN LOCK] Factory/Firm: ${companyName.trim()} | Weight: ${tonWeight.trim()} Ton | Load: ${goodsNote.trim() || 'Industrial/Export'} | Contact: ${receiverName.trim()} (${cleanPhone})`
+        ? `[HEAVY GOODS • DIRECT BOOKING] Factory/Firm: ${companyName.trim()} | Weight: ${tonWeight.trim()} Ton | Load: ${goodsNote.trim() || 'Industrial/Export'} | Contact: ${receiverName.trim()} (${cleanPhone})`
         : `[GOODS: ${goodsNote.trim() || 'Local Load'}${helper ? ' + 1 Helper' : ''}] Contact: ${receiverName.trim()} (${cleanPhone})${house ? ' • ' + house.trim() : ''}`;
 
       const d = await apiJson('/api/ride/book', {
@@ -115,7 +154,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
           payMode: 'UPI',
           pickupText: activePickup.text || 'Current Pickup',
           dropText,
-          stopText: info
+          stopText: (fromConstruction ? '[FROM TILES/CIVIL APP] ' : '') + info
         })
       }, 20000);
       if (!d?.ride) throw new Error('Booking failed. Please try again.');
@@ -142,7 +181,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
         <div style={{ fontSize: 12.5, color: '#475569', marginTop: 3 }}>
           {mode === 'parcel'
             ? 'Doorstep pickup & delivery up to 60 km • 0% Commission'
-            : 'Local Mini Vehicles (Instant Fare) + Heavy 16–42 Ton / Export Container (Direct Call & 15-Min Deal Lock)'}
+            : 'Instant fare and direct booking for every vehicle, from Eeco to Heavy 16–42 Ton and Export Container'}
         </div>
       </div>
 
@@ -212,7 +251,6 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <b style={{ fontSize: 16 }}>{vOpt ? inr(vOpt.fare) : '—'}</b>
-                    {v.heavy && <div style={{ fontSize: 10, color: '#2563EB', fontWeight: 700 }}>Est. • Call &amp; Deal</div>}
                   </div>
                 </button>
               );
@@ -224,11 +262,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
               <input type="checkbox" checked={helper} onChange={(e) => setHelper(e.target.checked)} />
               💪 Add 1 Loading / Unloading Helper (+₹200)
             </label>
-          ) : (
-            <div style={{ marginTop: 10, padding: 10, borderRadius: 10, background: '#EFF6FF', border: '1px solid #BFDBFE', fontSize: 12, color: '#1E3A8A' }}>
-              <b>🔒 Strict Heavy Load Process:</b> Verified Monthly-Pass Truck Owner will accept &amp; call you directly. Finalize rate on phone within <b>15 minutes</b> (otherwise order releases to next truck).
-            </div>
-          )}
+          ) : null}
         </div>
       )}
 
@@ -262,7 +296,6 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
           <input value={goodsNote} onChange={(e) => setGoodsNote(e.target.value)} placeholder="Material details (e.g., Ceramic Tiles, Pallets, Machinery) *" style={inp} />
         )}
       </div>
-
       <div style={{ ...box, background: '#F8FAFC' }}>
         <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12.5, color: '#334155', cursor: 'pointer', lineHeight: 1.4 }}>
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} style={{ marginTop: 3 }} />
@@ -275,19 +308,18 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
       </div>
 
       {quote.error && <p style={{ color: '#B91C1C', fontSize: 13 }}>{quote.error}</p>}
+      {drop && quote.data && !quote.loading && !opt && <p style={{ color: '#B91C1C', fontSize: 13 }}>This vehicle is not available for this trip right now ({quote.data.km} km). Please choose another vehicle or a nearer drop point.</p>}
       {err && <p style={{ color: '#B91C1C', fontSize: 13 }}>{err}</p>}
 
       {drop && (
         <>
           <button type="button" disabled={busy || quote.loading || !opt} onClick={submitBooking} style={{ width: '100%', padding: 15, borderRadius: 14, border: 0, background: '#FACC15', color: '#0F172A', fontWeight: 900, fontSize: 15.5, opacity: busy || quote.loading || !opt ? 0.6 : 1, cursor: 'pointer' }}>
             {quote.loading
-              ? 'Calculating Route & Estimate…'
+              ? 'Calculating Route & Fare…'
               : busy
               ? 'Connecting…'
               : opt
-              ? isHeavy
-                ? `Request Call & Deal (${selectedGoods.label}) • Est. ${inr(opt.fare)} (${quote.data.km} km)`
-                : `Book ${mode === 'parcel' ? '2-Wheeler Parcel' : selectedGoods.label} • ${inr(opt.fare)} (${quote.data.km} km)`
+              ? `Book ${mode === 'parcel' ? '2-Wheeler Parcel' : selectedGoods.label} • ${inr(opt.fare)} (${quote.data.km} km)`
               : 'Select Destination'}
           </button>
           <p style={{ fontSize: 11.5, color: '#64748B', textAlign: 'center', margin: '8px 0 0' }}>
