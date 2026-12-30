@@ -55,15 +55,25 @@ export default function RiderGovindPage() {
     };
     onResize();
     window.addEventListener('resize', onResize);
+
+    // Auto-fill bridge: links from the Govind construction app open the truck tab directly.
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const wanted = String(sp.get('tab') || '').toLowerCase();
+      const hasTruckParams = ['ton', 'tons', 'vehicle', 'cargo', 'load', 'item'].some((k) => sp.get(k));
+      if (wanted === 'truck' || hasTruckParams) setTab('truck');
+      else if (wanted === 'parcel') setTab('parcel');
+    } catch (e) {}
+
     apiJson('/api/ride/active').then((d) => {
       if (d?.ride && ACTIVE.includes(d.ride.status)) {
         setRide(d.ride);
+        setTab('ride');
         setStep('ride');
       }
     }).catch(() => {});
     return () => window.removeEventListener('resize', onResize);
   }, []);
-
   useEffect(() => {
     if (step !== 'fare' || pickup.lat == null) return;
     let off = false;
@@ -112,6 +122,14 @@ export default function RiderGovindPage() {
     return () => { clearTimeout(t); c.abort(); };
   }, [step, pickup.lat, pickup.lon, pickup.text, drop, hasStop]);
 
+  useEffect(() => {
+    const opts = quote.data?.options;
+    if (!Array.isArray(opts) || opts.length === 0) return;
+    if (opts.some((o) => o.vehicle === vehicle)) return;
+    const first = VEHICLES.find((v) => opts.some((o) => o.vehicle === v.id));
+    if (first) setVehicle(first.id);
+  }, [quote.data, vehicle]);
+
   const chooseDrop = useCallback((p) => {
     const text = p.area ? p.name + ', ' + p.area : p.name;
     setRecents(addRecent({ name: p.name, area: p.area || '', lat: p.lat, lon: p.lon }));
@@ -121,6 +139,7 @@ export default function RiderGovindPage() {
     setQuote(EMPTY_QUOTE);
     setStep('fare');
   }, [search]);
+
   async function bookNow() {
     const opt = quote.data?.options?.find((o) => o.vehicle === vehicle);
     if (booking || !opt) return;
@@ -180,7 +199,6 @@ export default function RiderGovindPage() {
     setTab('ride');
     setStep('home');
   }
-
   const favToggle = (p) => setRecents(toggleFav(p));
   const rp = ride?.pickup && Number.isFinite(ride.pickup.lat) ? { lat: ride.pickup.lat, lng: ride.pickup.lon } : null;
   const rd = ride?.drop && Number.isFinite(ride.drop.lat) ? { lat: ride.drop.lat, lng: ride.drop.lon } : null;
@@ -216,7 +234,6 @@ export default function RiderGovindPage() {
           </div>
         </header>
       )}
-
       {isDesktop && showHeader ? (
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'row' }}>
           <div style={{ width: 430, flexShrink: 0, background: '#fff', borderRight: '1px solid #E2E8F0', overflowY: 'auto', padding: 16 }}>
