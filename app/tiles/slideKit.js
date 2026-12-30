@@ -247,8 +247,8 @@ export function VehicleCard({ lang, tons }) {
         {v.lo} - {v.hi} {t.ton}{v.trips > 1 ? ' | ' + v.trips + ' ' + t.trips : ''}
       </div>
       <div style={{ fontSize: 13, margin: '2px 0 10px', color: '#475569' }}>{t.loadIs}: {Math.round(Number(tons) * 100) / 100} {t.ton}</div>
-      <a href="/rider" style={btnGold}><Icon name="truck" size={18} />{t.openRider}</a>
-    </div>
+            <a href={`/rider?tab=truck&ton=${Math.round(Number(tons) * 100) / 100}&source=construction`} style={btnGold}><Icon name="truck" size={18} />{t.openRider}</a>
+        </div>
   );
 }
 export function RateBoard({ lang, category }) {
