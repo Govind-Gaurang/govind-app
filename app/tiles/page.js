@@ -15,9 +15,9 @@ import { Icon, SlideGuard, TwoPager, arr } from './slideKit';
 
 const TAB_KEYS = ['tiles', 'civil', 'colour', 'furniture', 'profile'];
 const TAB_LABELS = {
-  en: { tiles: 'Tiles', civil: 'Civil', colour: 'Colour', furniture: 'Furniture', profile: 'Profile' },
-  gu: { tiles: 'ટાઇલ્સ', civil: 'સિવિલ', colour: 'કલર', furniture: 'ફર્નિચર', profile: 'પ્રોફાઇલ' },
-  hi: { tiles: 'टाइल्स', civil: 'सिविल', colour: 'कलर', furniture: 'फर्नीचर', profile: 'प्रोफ़ाइल' },
+  en: { tiles: 'Tiles', civil: 'Civil', colour: 'Colour', furniture: 'Furniture', profile: 'My Orders' },
+  gu: { tiles: 'ટાઇલ્સ', civil: 'સિવિલ', colour: 'કલર', furniture: 'ફર્નિચર', profile: 'મારા ઓર્ડર' },
+  hi: { tiles: 'टाइल्स', civil: 'सिविल', colour: 'कलर', furniture: 'फर्नीचर', profile: 'मेरे ऑर्डर' },
 };
 
 export default function TilesPage() {
@@ -69,6 +69,15 @@ export default function TilesPage() {
     );
   }, []);
 
+  useEffect(() => {
+    try {
+      const q = String(new URLSearchParams(window.location.search).get('tab') || '').toLowerCase();
+      if (q === 'orders' || q === 'profile') {
+        setTab('profile');
+        setVisited((v) => ({ ...v, profile: true }));
+      }
+    } catch (e) {}
+  }, []);
   const setL = (l) => {
     setLang(l);
     localStorage.setItem('tiles_lang', l);
@@ -79,6 +88,7 @@ export default function TilesPage() {
     setVisited((v) => ({ ...v, [key]: true }));
     if (key !== 'tiles') setSearchOpen(false);
   };
+
   const labels = TAB_LABELS[lang] || TAB_LABELS.en;
   const hasSlides = tab !== 'profile';
   const cur = slides[tab] || 0;
@@ -213,3 +223,5 @@ export default function TilesPage() {
     </div>
   );
 }
+
+
