@@ -9,6 +9,7 @@ const PARCEL_TYPES = ['Documents / Keys', 'Food / Tiffin', 'Box / Carton', 'Medi
 const box = { background: '#fff', borderRadius: 16, padding: 14, border: '1px solid #E2E8F0', marginBottom: 12 };
 const inp = { width: '100%', boxSizing: 'border-box', padding: 11, borderRadius: 10, border: '1.5px solid #CBD5E1', fontSize: 14, marginTop: 6 };
 
+// Weight (ton) -> vehicle id. Used for links coming from the Govind construction app.
 function vehicleForTon(ton) {
   const t = Number(ton);
   if (!isFinite(t) || t <= 0) return '';
@@ -45,18 +46,25 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
 
   const [goodsVeh, setGoodsVeh] = useState('CHHOTA_HATHI');
   const [fromConstruction, setFromConstruction] = useState(false);
+  const [orderId, setOrderId] = useState('');
+  const [bridgeMsg, setBridgeMsg] = useState('');
+  const [bridgeInfo, setBridgeInfo] = useState('');
+  const [geoPickupQuery, setGeoPickupQuery] = useState('');
+  const [geoPickupName, setGeoPickupName] = useState('');
   const [quote, setQuote] = useState({ data: null, loading: false, error: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
   const selectedGoods = GOODS_VEHICLES.find((x) => x.id === goodsVeh) || GOODS_VEHICLES[1];
   const isHeavy = mode === 'truck' && selectedGoods.heavy;
-
+  // Auto-fill from the Govind construction app: /rider?tab=truck&ton=2.5&cargo=Cement%2050%20bags
   useEffect(() => {
     if (mode !== 'truck') return;
     try {
       const sp = new URLSearchParams(window.location.search);
       setFromConstruction(String(sp.get('source') || '').toLowerCase() === 'construction');
+      const oid = String(sp.get('orderId') || '').trim();
+      setOrderId(/^[A-Za-z0-9-]{1,64}$/.test(oid) ? oid : '');
       const rawTon = String(sp.get('ton') || sp.get('tons') || '').replace(',', '.');
       const ton = parseFloat(rawTon);
       const hasTon = isFinite(ton) && ton > 0;
@@ -79,6 +87,119 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
       }
     } catch (e) {}
   }, [mode]);
+
+  // Factory -> buyer bridge: /rider?tab=truck&pickupName=...&pickupLat=...&pickupLon=...&dropGps=1
+  useEffect(() => {
+    if (mode !== 'truck') return undefined;
+    let dead = false;
+    let sp;
+    try { sp = new URLSearchParams(window.location.search); } catch (e) { return undefined; }
+
+    const pName = String(sp.get('pickupName') || '').trim().slice(0, 220);
+    const pLat = parseFloat(sp.get('pickupLat'));
+    const pLon = parseFloat(sp.get('pickupLon'));
+    const hasGeo = isFinite(pLat) && isFinite(pLon) && Math.abs(pLat) <= 90 && Math.abs(pLon) <= 180 && !(pLat === 0 && pLon === 0);
+    const wantDropGps = String(sp.get('dropGps') || '') === '1';
+    const fromApp = String(sp.get('source') || '').toLowerCase() === 'construction';
+
+    if (hasGeo) {
+      setCustomPickup({ lat: pLat, lon: pLon, text: pName || 'Factory / Showroom pickup' });
+      setBridgeInfo('Pickup is set to the factory.');
+    } else if (pName) {
+      setGeoPickupName(pName);
+      setGeoPickupQuery(pName);
+    }
+
+    if (fromApp) {
+      try {
+        const b = JSON.parse(localStorage.getItem('morbi_buyer') || '{}') || {};
+        const ph = String(b.phone || '').replace(/\D/g, '').slice(-10);
+        if (b.name) setReceiverName((cur) => cur || String(b.name));
+        if (ph.length === 10) setReceiverPhone((cur) => cur || ph);
+      } catch (e) {}
+    }
+
+    if (wantDropGps) {
+      const applyDrop = (lat, lon, label) => {
+        if (dead) return;
+        setDrop((cur) => cur || { lat, lon });
+        setDropText((cur) => cur || label);
+        setBridgeInfo((cur) => (cur ? cur + ' Drop is set to your live location.' : 'Drop is set to your live location.'));
+      };
+      const fromProfile = () => {
+        try {
+          const b = JSON.parse(localStorage.getItem('morbi_buyer') || '{}') || {};
+          const la = parseFloat(b.lat);
+          const lo = parseFloat(b.lon);
+          if (isFinite(la) && isFinite(lo)) {
+            applyDrop(la, lo, String(b.address || b.city || 'My saved location'));
+            return;
+          }
+        } catch (e) {}
+        if (!dead) setBridgeMsg('Allow location access, or search your drop address below.');
+      };
+      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          async ({ coords }) => {
+            const lat = Number(coords.latitude);
+            const lon = Number(coords.longitude);
+            let label = 'My live location';
+            try {
+              const r = await fetch('/api/geo/reverse?lat=' + lat.toFixed(5) + '&lon=' + lon.toFixed(5));
+              const j = await r.json();
+              const c = j.city || j.town || j.village || '';
+              if (c) label = c + ' - My live location';
+            } catch (e) {}
+            applyDrop(lat, lon, label);
+          },
+          () => fromProfile(),
+          { timeout: 10000, enableHighAccuracy: true }
+        );
+      } else {
+        fromProfile();
+      }
+    }
+    return () => { dead = true; };
+  }, [mode]);
+  // Pickup name without coordinates: look it up with the same place search used by the pickup box.
+  useEffect(() => {
+    if (!geoPickupQuery) return undefined;
+    pickupSearch.setText(geoPickupQuery);
+    const t = setTimeout(() => {
+      setGeoPickupQuery('');
+      setBridgeMsg('Could not find the factory on the map. Please type the pickup location.');
+    }, 12000);
+    return () => clearTimeout(t);
+  }, [geoPickupQuery]);
+
+  useEffect(() => {
+    if (!geoPickupQuery) return;
+    const list = Array.isArray(pickupSearch.suggestions) ? pickupSearch.suggestions : [];
+    const p = list.find((x) => x && x.lat != null && x.lon != null);
+    if (p && !pickupSearch.busy) {
+      setCustomPickup({ lat: p.lat, lon: p.lon, text: geoPickupName || p.name });
+      setGeoPickupQuery('');
+      setPickupEditing(false);
+      setBridgeInfo('Pickup is set to the factory.');
+      pickupSearch.reset('');
+    }
+  }, [pickupSearch.suggestions, pickupSearch.busy, geoPickupQuery, geoPickupName]);
+
+  function swapPoints() {
+    if (!drop || activePickup.lat == null) return;
+    const oldPickup = { lat: activePickup.lat, lon: activePickup.lon, text: activePickup.text || 'Current Pickup' };
+    const oldDrop = { lat: drop.lat, lon: drop.lon };
+    setCustomPickup({ lat: oldDrop.lat, lon: oldDrop.lon, text: dropText || 'Pickup Location' });
+    setDrop({ lat: oldPickup.lat, lon: oldPickup.lon });
+    setDropText(oldPickup.text);
+    setPickupEditing(false);
+    setSearching(false);
+    pickupSearch.reset('');
+    search.reset('');
+    setBridgeInfo('');
+    setBridgeMsg('');
+  }
+
   useEffect(() => {
     if (!drop || activePickup.lat == null) return;
     const c = new AbortController();
@@ -154,7 +275,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
           payMode: 'UPI',
           pickupText: activePickup.text || 'Current Pickup',
           dropText,
-          stopText: (fromConstruction ? '[FROM TILES/CIVIL APP] ' : '') + info
+          stopText: (fromConstruction ? '[FROM TILES/CIVIL APP] ' : '') + (orderId ? '[ORDER ' + orderId + '] ' : '') + info
         })
       }, 20000);
       if (!d?.ride) throw new Error('Booking failed. Please try again.');
@@ -190,6 +311,8 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
           <small style={{ fontWeight: 800, color: '#16A34A' }}>● PICKUP / LOADING POINT</small>
           <button type="button" onClick={() => { setCustomPickup(null); setPickupEditing(false); onLocate(); }} style={{ border: 0, background: 'none', color: '#2563EB', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>◎ Use GPS</button>
         </div>
+        {bridgeInfo ? <div style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: '#15803D' }}>{bridgeInfo}</div> : null}
+        {bridgeMsg ? <div style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: '#B45309' }}>{bridgeMsg}</div> : null}
         <input
           value={pickupEditing ? pickupQuery : (activePickup.text || 'Detecting location…')}
           onFocus={() => { setPickupEditing(true); setPickupQuery(activePickup.text || ''); pickupSearch.setText(''); }}
@@ -210,7 +333,21 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
           </div>
         )}
 
-        <hr style={{ border: 0, borderTop: '1px solid #E2E8F0', margin: '10px 0' }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '10px 0' }}>
+          <div style={{ flex: 1, borderTop: '1px solid #E2E8F0' }} />
+          <button
+            type="button"
+            onClick={swapPoints}
+            disabled={!drop || activePickup.lat == null}
+            aria-label="Swap pickup and drop"
+            title="Swap pickup and drop"
+            style={{ width: 52, height: 52, borderRadius: '50%', border: '2px solid #0F172A', background: drop ? '#FACC15' : '#F1F5F9', color: '#0F172A', fontWeight: 900, cursor: drop ? 'pointer' : 'default', opacity: drop ? 1 : 0.55, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', lineHeight: 1, padding: 0 }}
+          >
+            <span style={{ fontSize: 20 }}>⇅</span>
+            <span style={{ fontSize: 9.5 }}>Swap</span>
+          </button>
+          <div style={{ flex: 1, borderTop: '1px solid #E2E8F0' }} />
+        </div>
         <small style={{ fontWeight: 800, color: '#DC2626' }}>▼ DROP / UNLOADING DESTINATION</small>
         <input
           value={searching ? search.text : dropText}
@@ -296,6 +433,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
           <input value={goodsNote} onChange={(e) => setGoodsNote(e.target.value)} placeholder="Material details (e.g., Ceramic Tiles, Pallets, Machinery) *" style={inp} />
         )}
       </div>
+
       <div style={{ ...box, background: '#F8FAFC' }}>
         <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12.5, color: '#334155', cursor: 'pointer', lineHeight: 1.4 }}>
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} style={{ marginTop: 3 }} />
