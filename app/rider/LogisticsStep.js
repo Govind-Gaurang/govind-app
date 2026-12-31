@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import LiveMap from './LiveMap';
 import { apiJson, GOODS_VEHICLES, inr, QUICK_PLACES } from './geo';
 import { usePlaceSearch } from './hooks';
@@ -9,7 +9,6 @@ const PARCEL_TYPES = ['Documents / Keys', 'Food / Tiffin', 'Box / Carton', 'Medi
 const box = { background: '#fff', borderRadius: 16, padding: 14, border: '1px solid #E2E8F0', marginBottom: 12 };
 const inp = { width: '100%', boxSizing: 'border-box', padding: 11, borderRadius: 10, border: '1.5px solid #CBD5E1', fontSize: 14, marginTop: 6 };
 
-// Weight (ton) -> vehicle id. Used for links coming from the Govind construction app.
 function vehicleForTon(ton) {
   const t = Number(ton);
   if (!isFinite(t) || t <= 0) return '';
@@ -23,13 +22,16 @@ function vehicleForTon(ton) {
 
 export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBooked }) {
   const [customPickup, setCustomPickup] = useState(null);
-  const activePickup = customPickup || pickup;
+  const [pickupBlank, setPickupBlank] = useState(false);
+  const basePickup = customPickup || pickup;
+  const activePickup = pickupBlank ? { lat: null, lon: null, text: '' } : basePickup;
+  const pickupInputRef = useRef(null);
 
-  const pickupSearch = usePlaceSearch(activePickup.lat, activePickup.lon);
+  const pickupSearch = usePlaceSearch(basePickup.lat, basePickup.lon);
   const [pickupEditing, setPickupEditing] = useState(false);
   const [pickupQuery, setPickupQuery] = useState('');
 
-  const search = usePlaceSearch(activePickup.lat, activePickup.lon);
+  const search = usePlaceSearch(basePickup.lat, basePickup.lon);
   const [drop, setDrop] = useState(null);
   const [dropText, setDropText] = useState('');
   const [searching, setSearching] = useState(false);
@@ -57,7 +59,6 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
 
   const selectedGoods = GOODS_VEHICLES.find((x) => x.id === goodsVeh) || GOODS_VEHICLES[1];
   const isHeavy = mode === 'truck' && selectedGoods.heavy;
-  // Auto-fill from the Govind construction app: /rider?tab=truck&ton=2.5&cargo=Cement%2050%20bags
   useEffect(() => {
     if (mode !== 'truck') return;
     try {
@@ -88,7 +89,6 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
     } catch (e) {}
   }, [mode]);
 
-  // Factory -> buyer bridge: /rider?tab=truck&pickupName=...&pickupLat=...&pickupLon=...&dropGps=1
   useEffect(() => {
     if (mode !== 'truck') return undefined;
     let dead = false;
@@ -104,6 +104,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
 
     if (hasGeo) {
       setCustomPickup({ lat: pLat, lon: pLon, text: pName || 'Factory / Showroom pickup' });
+      setPickupBlank(false);
       setBridgeInfo('Pickup is set to the factory.');
     } else if (pName) {
       setGeoPickupName(pName);
@@ -161,7 +162,6 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
     }
     return () => { dead = true; };
   }, [mode]);
-  // Pickup name without coordinates: look it up with the same place search used by the pickup box.
   useEffect(() => {
     if (!geoPickupQuery) return undefined;
     pickupSearch.setText(geoPickupQuery);
@@ -178,6 +178,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
     const p = list.find((x) => x && x.lat != null && x.lon != null);
     if (p && !pickupSearch.busy) {
       setCustomPickup({ lat: p.lat, lon: p.lon, text: geoPickupName || p.name });
+      setPickupBlank(false);
       setGeoPickupQuery('');
       setPickupEditing(false);
       setBridgeInfo('Pickup is set to the factory.');
@@ -186,18 +187,44 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
   }, [pickupSearch.suggestions, pickupSearch.busy, geoPickupQuery, geoPickupName]);
 
   function swapPoints() {
-    if (!drop || activePickup.lat == null) return;
-    const oldPickup = { lat: activePickup.lat, lon: activePickup.lon, text: activePickup.text || 'Current Pickup' };
-    const oldDrop = { lat: drop.lat, lon: drop.lon };
-    setCustomPickup({ lat: oldDrop.lat, lon: oldDrop.lon, text: dropText || 'Pickup Location' });
-    setDrop({ lat: oldPickup.lat, lon: oldPickup.lon });
-    setDropText(oldPickup.text);
-    setPickupEditing(false);
-    setSearching(false);
-    pickupSearch.reset('');
-    search.reset('');
+    const hasPickup = activePickup.lat != null;
+    if (!hasPickup && !drop) return;
     setBridgeInfo('');
     setBridgeMsg('');
+    setSearching(false);
+    search.reset('');
+
+    if (hasPickup && drop) {
+      const oldPickup = { lat: activePickup.lat, lon: activePickup.lon, text: activePickup.text || 'Current Pickup' };
+      setCustomPickup({ lat: drop.lat, lon: drop.lon, text: dropText || 'Pickup Location' });
+      setPickupBlank(false);
+      setDrop({ lat: oldPickup.lat, lon: oldPickup.lon });
+      setDropText(oldPickup.text);
+      setPickupEditing(false);
+      pickupSearch.reset('');
+      return;
+    }
+
+    if (hasPickup) {
+      setDrop({ lat: activePickup.lat, lon: activePickup.lon });
+      setDropText(activePickup.text || 'Current Location');
+      setCustomPickup(null);
+      setPickupBlank(true);
+      setQuote({ data: null, loading: false, error: '' });
+      setPickupEditing(true);
+      setPickupQuery('');
+      pickupSearch.setText('');
+      setTimeout(() => { if (pickupInputRef.current) pickupInputRef.current.focus(); }, 60);
+      return;
+    }
+
+    setCustomPickup({ lat: drop.lat, lon: drop.lon, text: dropText || 'Pickup Location' });
+    setPickupBlank(false);
+    setPickupEditing(false);
+    pickupSearch.reset('');
+    setDrop(null);
+    setDropText('');
+    setQuote({ data: null, loading: false, error: '' });
   }
 
   useEffect(() => {
@@ -218,6 +245,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
   function pickPickupPlace(p) {
     const label = p.area ? `${p.name}, ${p.area}` : p.name;
     setCustomPickup({ lat: p.lat, lon: p.lon, text: label });
+    setPickupBlank(false);
     setPickupEditing(false);
     pickupSearch.reset('');
   }
@@ -243,7 +271,7 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
   const opt = quote.data?.options?.find((o) => o.vehicle === targetVeh);
 
   async function submitBooking() {
-    if (!opt || busy) return;
+    if (!opt || busy || activePickup.lat == null) return;
     const cleanPhone = receiverPhone.replace(/\D/g, '').slice(-10);
     if (!receiverName.trim() || cleanPhone.length !== 10) {
       return setErr('Please enter valid Contact Name and 10-digit Mobile Number.');
@@ -307,67 +335,73 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
       </div>
 
       <div style={box}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <small style={{ fontWeight: 800, color: '#16A34A' }}>● PICKUP / LOADING POINT</small>
-          <button type="button" onClick={() => { setCustomPickup(null); setPickupEditing(false); onLocate(); }} style={{ border: 0, background: 'none', color: '#2563EB', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>◎ Use GPS</button>
-        </div>
-        {bridgeInfo ? <div style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: '#15803D' }}>{bridgeInfo}</div> : null}
-        {bridgeMsg ? <div style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: '#B45309' }}>{bridgeMsg}</div> : null}
-        <input
-          value={pickupEditing ? pickupQuery : (activePickup.text || 'Detecting location…')}
-          onFocus={() => { setPickupEditing(true); setPickupQuery(activePickup.text || ''); pickupSearch.setText(''); }}
-          onChange={(e) => { setPickupEditing(true); setPickupQuery(e.target.value); pickupSearch.setText(e.target.value); }}
-          placeholder="Type pickup city, GIDC, or landmark…"
-          style={{ ...inp, fontWeight: 700 }}
-        />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 56px', columnGap: 8 }}>
+          <div style={{ gridColumn: 1, gridRow: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <small style={{ fontWeight: 800, color: '#16A34A' }}>● PICKUP / LOADING POINT</small>
+              <button type="button" onClick={() => { setCustomPickup(null); setPickupBlank(false); setPickupEditing(false); onLocate(); }} style={{ border: 0, background: 'none', color: '#2563EB', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>◎ Use GPS</button>
+            </div>
+            {bridgeInfo ? <div style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: '#15803D' }}>{bridgeInfo}</div> : null}
+            {bridgeMsg ? <div style={{ marginTop: 6, fontSize: 12, fontWeight: 700, color: '#B45309' }}>{bridgeMsg}</div> : null}
+            <input
+              ref={pickupInputRef}
+              value={pickupEditing ? pickupQuery : (activePickup.text || 'Detecting location…')}
+              onFocus={() => { setPickupEditing(true); setPickupQuery(activePickup.text || ''); pickupSearch.setText(''); }}
+              onChange={(e) => { setPickupEditing(true); setPickupQuery(e.target.value); pickupSearch.setText(e.target.value); }}
+              placeholder="Type pickup city, GIDC, or landmark…"
+              style={{ ...inp, fontWeight: 700 }}
+            />
 
-        {pickupEditing && (
-          <div style={{ marginTop: 8, maxHeight: 200, overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: 10 }}>
-            {pickupSearch.busy && <div style={{ padding: 10, fontSize: 12.5, color: '#64748B' }}>Searching Ola Maps…</div>}
-            {(pickupSearch.suggestions.length ? pickupSearch.suggestions : QUICK_PLACES).map((p, i) => (
-              <button key={i} type="button" onClick={() => pickPickupPlace(p)} style={{ width: '100%', textAlign: 'left', padding: '9px 12px', border: 0, borderBottom: '1px solid #F1F5F9', background: '#fff', cursor: 'pointer' }}>
-                <b style={{ fontSize: 13.5, display: 'block' }}>{p.name}</b>
-                <small style={{ color: '#64748B' }}>{p.area || p.label}</small>
-              </button>
-            ))}
+            {pickupEditing && (
+              <div style={{ marginTop: 8, maxHeight: 200, overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: 10 }}>
+                {pickupSearch.busy && <div style={{ padding: 10, fontSize: 12.5, color: '#64748B' }}>Searching Ola Maps…</div>}
+                {(pickupSearch.suggestions.length ? pickupSearch.suggestions : QUICK_PLACES).map((p, i) => (
+                  <button key={i} type="button" onClick={() => pickPickupPlace(p)} style={{ width: '100%', textAlign: 'left', padding: '9px 12px', border: 0, borderBottom: '1px solid #F1F5F9', background: '#fff', cursor: 'pointer' }}>
+                    <b style={{ fontSize: 13.5, display: 'block' }}>{p.name}</b>
+                    <small style={{ color: '#64748B' }}>{p.area || p.label}</small>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        )}
+          <div style={{ gridColumn: 1, gridRow: 2, minWidth: 0, marginTop: 10, paddingTop: 10, borderTop: '1px solid #E2E8F0' }}>
+            <small style={{ fontWeight: 800, color: '#DC2626' }}>▼ DROP / UNLOADING DESTINATION</small>
+            <input
+              value={searching ? search.text : dropText}
+              onFocus={() => { setSearching(true); search.setText(dropText); }}
+              onChange={(e) => { setSearching(true); search.setText(e.target.value); }}
+              placeholder={mode === 'parcel' ? 'Search receiver address or landmark…' : 'Search Morbi GIDC, Mundra Port, city, or address…'}
+              style={inp}
+            />
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '10px 0' }}>
-          <div style={{ flex: 1, borderTop: '1px solid #E2E8F0' }} />
-          <button
-            type="button"
-            onClick={swapPoints}
-            disabled={!drop || activePickup.lat == null}
-            aria-label="Swap pickup and drop"
-            title="Swap pickup and drop"
-            style={{ width: 52, height: 52, borderRadius: '50%', border: '2px solid #0F172A', background: drop ? '#FACC15' : '#F1F5F9', color: '#0F172A', fontWeight: 900, cursor: drop ? 'pointer' : 'default', opacity: drop ? 1 : 0.55, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', lineHeight: 1, padding: 0 }}
-          >
-            <span style={{ fontSize: 20 }}>⇅</span>
-            <span style={{ fontSize: 9.5 }}>Swap</span>
-          </button>
-          <div style={{ flex: 1, borderTop: '1px solid #E2E8F0' }} />
-        </div>
-        <small style={{ fontWeight: 800, color: '#DC2626' }}>▼ DROP / UNLOADING DESTINATION</small>
-        <input
-          value={searching ? search.text : dropText}
-          onFocus={() => { setSearching(true); search.setText(dropText); }}
-          onChange={(e) => { setSearching(true); search.setText(e.target.value); }}
-          placeholder={mode === 'parcel' ? 'Search receiver address or landmark…' : 'Search Morbi GIDC, Mundra Port, city, or address…'}
-          style={inp}
-        />
-
-        {searching && (
-          <div style={{ marginTop: 8, maxHeight: 210, overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: 10 }}>
-            {search.busy && <div style={{ padding: 10, fontSize: 12.5, color: '#64748B' }}>Searching Ola Maps…</div>}
-            {(search.suggestions.length ? search.suggestions : QUICK_PLACES).map((p, i) => (
-              <button key={i} type="button" onClick={() => pickPlace(p)} style={{ width: '100%', textAlign: 'left', padding: '9px 12px', border: 0, borderBottom: '1px solid #F1F5F9', background: '#fff', cursor: 'pointer' }}>
-                <b style={{ fontSize: 13.5, display: 'block' }}>{p.name}</b>
-                <small style={{ color: '#64748B' }}>{p.area || p.label}{p.km != null ? ` • ${p.km} km` : ''}</small>
-              </button>
-            ))}
+            {searching && (
+              <div style={{ marginTop: 8, maxHeight: 210, overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: 10 }}>
+                {search.busy && <div style={{ padding: 10, fontSize: 12.5, color: '#64748B' }}>Searching Ola Maps…</div>}
+                {(search.suggestions.length ? search.suggestions : QUICK_PLACES).map((p, i) => (
+                  <button key={i} type="button" onClick={() => pickPlace(p)} style={{ width: '100%', textAlign: 'left', padding: '9px 12px', border: 0, borderBottom: '1px solid #F1F5F9', background: '#fff', cursor: 'pointer' }}>
+                    <b style={{ fontSize: 13.5, display: 'block' }}>{p.name}</b>
+                    <small style={{ color: '#64748B' }}>{p.area || p.label}{p.km != null ? ` • ${p.km} km` : ''}</small>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        )}
+          <div style={{ gridColumn: 2, gridRow: '1 / span 2', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+            <div style={{ width: 0, flex: 1, borderLeft: '2px dotted #CBD5E1' }} />
+            <button
+              type="button"
+              onClick={swapPoints}
+              disabled={activePickup.lat == null && !drop}
+              aria-label="Swap pickup and drop"
+              title="Swap pickup and drop"
+              style={{ width: 50, height: 50, flexShrink: 0, borderRadius: '50%', border: '2px solid #0F172A', background: '#FACC15', color: '#0F172A', fontWeight: 900, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', lineHeight: 1, padding: 0, boxShadow: '0 2px 6px rgba(0,0,0,0.18)', opacity: activePickup.lat == null && !drop ? 0.5 : 1 }}
+            >
+              <span style={{ fontSize: 20 }}>⇅</span>
+              <span style={{ fontSize: 9.5 }}>Swap</span>
+            </button>
+            <div style={{ width: 0, flex: 1, borderLeft: '2px dotted #CBD5E1' }} />
+          </div>
+        </div>
       </div>
       {mode === 'truck' && (
         <div style={box}>
@@ -458,6 +492,8 @@ export default function LogisticsStep({ mode = 'parcel', pickup, onLocate, onBoo
               ? 'Connecting…'
               : opt
               ? `Book ${mode === 'parcel' ? '2-Wheeler Parcel' : selectedGoods.label} • ${inr(opt.fare)} (${quote.data.km} km)`
+              : activePickup.lat == null
+              ? 'Select Pickup Location'
               : 'Select Destination'}
           </button>
           <p style={{ fontSize: 11.5, color: '#64748B', textAlign: 'center', margin: '8px 0 0' }}>
