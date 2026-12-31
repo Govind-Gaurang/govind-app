@@ -1,0 +1,17 @@
+{
+  "id": "/captain",
+  "name": "Captain Govind — 0% Commission Driver",
+  "short_name": "Captain Govind",
+  "description": "Drive Bike, Auto, Cab, Mini Goods or Heavy Truck with 0% Ride Commission.",
+  "start_url": "/captain",
+  "scope": "/captain",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#16A34A",
+  "theme_color": "#0F172A",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
