@@ -429,11 +429,24 @@ export default function PartnerWizard({
             <button type="button" onClick={() => setTermsOpen(true)} style={{ border: 0, background: 'none', padding: 0, color: '#2563EB', fontWeight: 800, textDecoration: 'underline', cursor: 'pointer', textAlign: 'left' }}>{say(lang, 'terms')}</button>
           </label>
           {msg ? <p style={{ margin: '8px 0 0', color: bad ? '#B91C1C' : '#166534', fontSize: 13, fontWeight: 700 }}>{msg}</p> : null}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8, marginTop: 12 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8, marginTop: 12 }}>
             <button type="button" onClick={() => setStep(4)} style={btnLight}>{say(lang, 'back')}</button>
-            <button type="button" disabled={busy} onClick={handleSubmit} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>{busy ? say(lang, 'submitting') : say(lang, 'submit')}</button>
+            <button type="button" onClick={handleSubmit} style={btn}>{say(lang, 'submit')}</button>
           </div>
-        </div>
+          {isOwnerTest ? (
+            <button type="button" onClick={() => onComplete({
+              business_name: bizName.trim() || 'Govind Demo Studio', kind: bizKind, cluster: hubRoad,
+              address: address.trim() || '8A National Highway, Morbi', full_address: address.trim() || '8A National Highway, Morbi',
+              gstin: gstin || '24AABCU9603R1ZM', category_focus: category === 'TILES' ? segment : category,
+              plan_tier: category === 'TILES' ? tier : null, sub_items: category === 'TILES' ? [] : subs,
+              business_category: category, sub_category: subCategory, hub_road: hubRoad,
+              city: city || 'Morbi', state: stateName, owner_name: ownerName || 'Gaurang Chavda',
+              upi_id: upiId, terms_accepted: true,
+            })} style={{ marginTop: 10, width: '100%', padding: 12, borderRadius: 12, border: '1.5px dashed #16A34A', background: '#F0FDF4', color: '#15803D', fontWeight: 800, fontSize: 13.5, cursor: 'pointer' }}>
+              ⚡ Skip &amp; Open Dashboard →
+            </button>
+          ) : null}
+             </div>
       ) : null}
       <TermsModal open={termsOpen} onClose={() => setTermsOpen(false)} />
     </>
