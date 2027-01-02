@@ -27,6 +27,8 @@ const PATHS = {
   plans: ['M4 4h16v16H4z', 'M8 9h8', 'M8 13h8', 'M8 17h5'],
   ext: ['M14 4h6v6', 'M20 4l-9 9', 'M18 14v6H4V6h6'],
   wallet: ['M3 7h18v13H3z', 'M3 7l3-3h12l3 3', 'M16 13h2'],
+  shield: ['M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', 'M9 12l2 2 4-4'],
+  video: ['M3 6h13v12H3z', 'M16 10l5-3v10l-5-3'],
 };
 
 const GST_PORTAL = 'https://gst.gov.in';
@@ -100,13 +102,14 @@ function fmtTime(v) {
 }
 
 function phoneDigits(p) {
-  return String(p || '').replace(/\D/g, '').slice(-10);
+  return String(p || '').replace(/D/g, '').slice(-10);
 }
 
 function waUrl(phone, text) {
   const d = phoneDigits(phone);
   return d ? 'https://wa.me' + d + '?text=' + encodeURIComponent(text || '') : '';
 }
+
 function LoginView({ onLogin }) {
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
@@ -199,6 +202,7 @@ function RateRow({ row, onSaved, onAuth }) {
     </div>
   );
 }
+
 function RatesTab({ onAuth }) {
   const [cat, setCat] = useState('civil');
   const [rows, setRows] = useState([]);
@@ -403,6 +407,7 @@ function ShopsTab({ onAuth, plans }) {
     </div>
   );
 }
+
 function EnquiriesTab({ onAuth }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -496,6 +501,280 @@ function PlanRow({ row, onSaved, onAuth }) {
     </div>
   );
 }
+
+function PlatformFeeCard({ onAuth }) {
+  const [fee, setFee] = useState('0');
+  const [advance, setAdvance] = useState('20');
+  const [gst, setGst] = useState('18');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [bad, setBad] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const d = await api('/api/tiles/admin?view=tile_settings');
+      const s = d.settings || {};
+      setFee(String(s.platform_fee_inr === undefined || s.platform_fee_inr === null ? 0 : s.platform_fee_inr));
+      setAdvance(String(s.safepay_advance_pct === undefined || s.safepay_advance_pct === null ? 20 : s.safepay_advance_pct));
+      setGst(String(s.gst_percent === undefined || s.gst_percent === null ? 18 : s.gst_percent));
+    } catch (x) {
+      if (x.status === 401) { onAuth(); return; }
+      setBad(true);
+      setMsg(x.message);
+    }
+    setLoading(false);
+  }, [onAuth]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function save() {
+    setBusy(true);
+    setMsg('');
+    try {
+      const d = await api('/api/tiles/admin', {
+        method: 'POST',
+        body: { action: 'save_tile_settings', platform_fee_inr: fee, safepay_advance_pct: advance, gst_percent: gst },
+      });
+      const s = d.settings || {};
+      if (s.platform_fee_inr !== undefined) setFee(String(s.platform_fee_inr));
+      if (s.safepay_advance_pct !== undefined) setAdvance(String(s.safepay_advance_pct));
+      if (s.gst_percent !== undefined) setGst(String(s.gst_percent));
+      setBad(false);
+      setMsg('Saved');
+      setTimeout(() => setMsg(''), 2500);
+    } catch (x) {
+      if (x.status === 401) { onAuth(); return; }
+      setBad(true);
+      setMsg(x.message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div style={card}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <Icon name="wallet" size={20} color={INK} />
+        <b style={{ fontSize: 15.5 }}>Platform Fee</b>
+      </div>
+      <p style={{ margin: '0 0 10px', fontSize: 12.5, color: '#64748B' }}>
+        Buyer app and Safe-Pay use these values. Keep Platform Fee at 0 to hide the fee line.
+      </p>
+      {loading ? <div style={{ fontSize: 13, color: '#64748B' }}>Loading...</div> : null}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        <div>
+          <label style={lbl}>Platform Fee (INR)</label>
+          <input value={fee} onChange={(e) => setFee(e.target.value)} inputMode="decimal" style={inp} />
+        </div>
+        <div>
+          <label style={lbl}>Safe-Pay Advance (%)</label>
+          <input value={advance} onChange={(e) => setAdvance(e.target.value)} inputMode="decimal" style={inp} />
+        </div>
+        <div>
+          <label style={lbl}>GST (%)</label>
+          <input value={gst} onChange={(e) => setGst(e.target.value)} inputMode="decimal" style={inp} />
+        </div>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+        <button type="button" onClick={save} disabled={busy || loading} style={{ ...btnDark, opacity: busy || loading ? 0.6 : 1 }}>
+          <Icon name="check" size={16} />{busy ? 'Saving...' : 'Save Platform Fee'}
+        </button>
+        {msg ? <span style={{ fontSize: 13, fontWeight: 700, color: bad ? '#b91c1c' : '#166534' }}>{msg}</span> : null}
+      </div>
+    </div>
+  );
+}
+
+function EscrowPayoutsCard({ onAuth }) {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState('');
+  const [msg, setMsg] = useState('');
+  const [bad, setBad] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setMsg('');
+    try {
+      const d = await api('/api/tiles/admin?view=escrow_payouts');
+      setRows(arr(d.rows));
+      setBad(false);
+    } catch (x) {
+      if (x.status === 401) { onAuth(); return; }
+      setBad(true);
+      setMsg(x.message);
+      setRows([]);
+    }
+    setLoading(false);
+  }, [onAuth]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function release(row) {
+    const ok = typeof window === 'undefined' ? true : window.confirm('Release escrow payout of ' + inr(row.payout_inr || row.amount_inr) + ' for order ' + (row.order_code || row.id) + '?');
+    if (!ok) return;
+    setBusyId(String(row.id));
+    setMsg('');
+    try {
+      const d = await api('/api/tiles/admin', { method: 'POST', body: { action: 'release_payout', id: row.id } });
+      const updated = d.row || { ...row, status: 'RELEASED' };
+      setRows((rs) => arr(rs).map((r) => (r.id === row.id ? { ...r, ...updated } : r)));
+      setBad(false);
+      setMsg('Payout released');
+    } catch (x) {
+      if (x.status === 401) { onAuth(); return; }
+      setBad(true);
+      setMsg(x.message);
+    }
+    setBusyId('');
+  }
+
+  return (
+    <div style={card}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Icon name="shield" size={20} color={INK} />
+          <b style={{ fontSize: 15.5 }}>Govind Safe-Pay Escrow Payouts</b>
+        </div>
+        <button type="button" onClick={load} style={{ ...btnLight, minHeight: 34, padding: '5px 10px', fontSize: 12 }}><Icon name="refresh" size={14} />Refresh</button>
+      </div>
+      <p style={{ margin: '0 0 10px', fontSize: 12.5, color: '#64748B' }}>
+        Buyer advance is held by Govind. Release the balance to the factory after delivery is confirmed.
+      </p>
+      {loading ? <div style={{ fontSize: 13, color: '#64748B' }}>Loading...</div> : null}
+      {msg ? <div style={{ fontSize: 13, fontWeight: 700, color: bad ? '#b91c1c' : '#166534', marginBottom: 8 }}>{msg}</div> : null}
+      {!loading && !bad && arr(rows).length === 0 ? <div style={{ fontSize: 13, color: '#64748B' }}>No escrow payouts pending.</div> : null}
+      {arr(rows).map((r) => (
+        <div key={r.id} style={{ padding: 10, borderRadius: 10, background: '#f8fafc', border: '1px solid #e5e5ea', marginBottom: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
+            <b style={{ fontSize: 14 }}>{r.order_code || r.order_id || ('Order ' + r.id)}</b>
+            <span style={{ fontSize: 11.5, fontWeight: 900, color: r.status === 'RELEASED' ? '#166534' : '#92400e' }}>{r.status || 'PENDING'}</span>
+          </div>
+          <div style={{ fontSize: 12.5, color: '#475569', marginTop: 3 }}>
+            {[r.factory_name || r.shop_name, r.buyer_name ? 'Buyer: ' + r.buyer_name : '', r.created_at ? fmtTime(r.created_at) : ''].filter(Boolean).join(' | ')}
+          </div>
+          <div style={{ fontSize: 13, marginTop: 5 }}>
+            Payout: <b>{inr(r.payout_inr || r.amount_inr)}</b>
+            {r.advance_inr ? <span style={{ color: '#64748B' }}> | Advance held: {inr(r.advance_inr)}</span> : null}
+          </div>
+          {r.status !== 'RELEASED' ? (
+            <button type="button" onClick={() => release(r)} disabled={busyId === String(r.id)} style={{ ...btnGreen, marginTop: 8, opacity: busyId === String(r.id) ? 0.6 : 1 }}>
+              <Icon name="check" size={16} />{busyId === String(r.id) ? 'Releasing...' : 'Release Payout'}
+            </button>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DisputesCard({ onAuth }) {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState('');
+  const [msg, setMsg] = useState('');
+  const [bad, setBad] = useState(false);
+  const [notes, setNotes] = useState({});
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setMsg('');
+    try {
+      const d = await api('/api/tiles/admin?view=disputes');
+      setRows(arr(d.rows));
+      setBad(false);
+    } catch (x) {
+      if (x.status === 401) { onAuth(); return; }
+      setBad(true);
+      setMsg(x.message);
+      setRows([]);
+    }
+    setLoading(false);
+  }, [onAuth]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function resolve(row, decision) {
+    const ok = typeof window === 'undefined' ? true : window.confirm('Mark this dispute as ' + decision + '?');
+    if (!ok) return;
+    setBusyId(String(row.id));
+    setMsg('');
+    try {
+      const d = await api('/api/tiles/admin', {
+        method: 'POST',
+        body: { action: 'resolve_dispute', id: row.id, decision, note: notes[row.id] || '' },
+      });
+      const updated = d.row || { ...row, dispute_status: decision };
+      setRows((rs) => arr(rs).map((r) => (r.id === row.id ? { ...r, ...updated } : r)));
+      setBad(false);
+      setMsg('Dispute updated');
+    } catch (x) {
+      if (x.status === 401) { onAuth(); return; }
+      setBad(true);
+      setMsg(x.message);
+    }
+    setBusyId('');
+  }
+
+  return (
+    <div style={card}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Icon name="video" size={20} color={INK} />
+          <b style={{ fontSize: 15.5 }}>Unloading Video Dispute / Replacement Review</b>
+        </div>
+        <button type="button" onClick={load} style={{ ...btnLight, minHeight: 34, padding: '5px 10px', fontSize: 12 }}><Icon name="refresh" size={14} />Refresh</button>
+      </div>
+      <p style={{ margin: '0 0 10px', fontSize: 12.5, color: '#64748B' }}>
+        Buyer uploads an unloading video with the claim. Review the video, then approve replacement, approve refund, or reject.
+      </p>
+      {loading ? <div style={{ fontSize: 13, color: '#64748B' }}>Loading...</div> : null}
+      {msg ? <div style={{ fontSize: 13, fontWeight: 700, color: bad ? '#b91c1c' : '#166534', marginBottom: 8 }}>{msg}</div> : null}
+      {!loading && !bad && arr(rows).length === 0 ? <div style={{ fontSize: 13, color: '#64748B' }}>No disputes pending review.</div> : null}
+      {arr(rows).map((r) => {
+        const video = r.video_url || r.dispute_video_url || '';
+        const status = r.dispute_status || r.status || 'OPEN';
+        return (
+          <div key={r.id} style={{ padding: 10, borderRadius: 10, background: '#f8fafc', border: '1px solid #e5e5ea', marginBottom: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
+              <b style={{ fontSize: 14 }}>{r.order_code || r.order_id || ('Order ' + r.id)}</b>
+              <span style={{ fontSize: 11.5, fontWeight: 900, color: status === 'OPEN' ? '#92400e' : '#166534' }}>{status}</span>
+            </div>
+            <div style={{ fontSize: 12.5, color: '#475569', marginTop: 3 }}>
+              {[r.buyer_name, r.factory_name || r.shop_name, r.created_at ? fmtTime(r.created_at) : ''].filter(Boolean).join(' | ')}
+            </div>
+            {r.reason || r.dispute_reason ? <div style={{ fontSize: 13, marginTop: 5 }}>Reason: {r.reason || r.dispute_reason}</div> : null}
+            {video ? (
+              <div style={{ marginTop: 8 }}>
+                <video src={video} controls playsInline style={{ width: '100%', maxHeight: 220, borderRadius: 10, background: '#000', display: 'block' }} />
+                <a href={video} target="_blank" rel="noopener noreferrer" style={{ ...btnLight, marginTop: 6, minHeight: 36 }}><Icon name="ext" size={14} />Open Video</a>
+              </div>
+            ) : <div style={{ fontSize: 12.5, color: '#94A3B8', marginTop: 6 }}>No video uploaded</div>}
+            {status === 'OPEN' ? (
+              <div style={{ marginTop: 8 }}>
+                <label style={lbl}>Admin note (optional)</label>
+                <input
+                  value={notes[r.id] || ''}
+                  onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
+                  maxLength={250}
+                  placeholder="Example: Video shows 4 broken tiles"
+                  style={inp}
+                />
+                <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                  <button type="button" onClick={() => resolve(r, 'REPLACEMENT')} disabled={busyId === String(r.id)} style={{ ...btnGreen, opacity: busyId === String(r.id) ? 0.6 : 1 }}>Approve Replacement</button>
+                  <button type="button" onClick={() => resolve(r, 'REFUND')} disabled={busyId === String(r.id)} style={{ ...btnDark, opacity: busyId === String(r.id) ? 0.6 : 1 }}>Approve Refund</button>
+                  <button type="button" onClick={() => resolve(r, 'REJECTED')} disabled={busyId === String(r.id)} style={{ ...btnRed, opacity: busyId === String(r.id) ? 0.6 : 1 }}>Reject Claim</button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function PlansTab({ plans, onReload, onSettings, onRow, onAuth }) {
   const st = plans.settings || {};
   const [days, setDays] = useState('30');
@@ -539,6 +818,10 @@ function PlansTab({ plans, onReload, onSettings, onRow, onAuth }) {
       </div>
       {plans.loading ? <div style={{ ...card, fontSize: 13 }}>Loading...</div> : null}
       {plans.err ? <div style={{ ...card, fontSize: 13, color: '#b91c1c' }}>{plans.err} Run stepB_migration.sql in Supabase first.</div> : null}
+
+      <PlatformFeeCard onAuth={onAuth} />
+      <EscrowPayoutsCard onAuth={onAuth} />
+      <DisputesCard onAuth={onAuth} />
 
       <div style={card}>
         <div style={{ fontSize: 15, fontWeight: 900, marginBottom: 8 }}>Platform settings</div>
