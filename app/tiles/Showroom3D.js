@@ -52,6 +52,8 @@ import {
   X,
 } from 'lucide-react';
 
+THREE.ColorManagement.enabled = true;
+
 const GREET = {
   en: {
     text:
@@ -74,25 +76,25 @@ const LIGHTS = {
   daylight: {
     label: 'Daylight',
     bg: '#dfe6ec',
-    hemi: 0.95,
-    dir: 0.95,
-    spot: 12,
+    hemi: 1.0,
+    dir: 1.05,
+    spot: 13,
     color: '#ffffff',
   },
   warm: {
     label: 'Warm',
     bg: '#e8d8c2',
-    hemi: 0.85,
-    dir: 0.85,
-    spot: 11,
+    hemi: 0.9,
+    dir: 0.92,
+    spot: 12,
     color: '#ffd9a8',
   },
   spot: {
     label: 'Spot',
     bg: '#221d18',
-    hemi: 0.55,
-    dir: 1.15,
-    spot: 16,
+    hemi: 0.62,
+    dir: 1.2,
+    spot: 17,
     color: '#fff2d6',
   },
 };
@@ -281,18 +283,35 @@ export default function Showroom3D({
     const W = el.clientWidth || 360;
     const H = el.clientHeight || 480;
 
-    const ren = new THREE.WebGLRenderer({ antialias: true });
+    const ren = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+      alpha: false,
+      stencil: false,
+    });
+
     ren.setSize(W, H);
     ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    ren.outputColorSpace = THREE.SRGBColorSpace;
     ren.toneMapping = THREE.ACESFilmicToneMapping;
+    ren.toneMappingExposure = 1.08;
+    ren.domElement.style.imageRendering = 'auto';
     el.appendChild(ren.domElement);
 
     const scene = new THREE.Scene();
+    scene.background = new THREE.Color(LIGHTS.daylight.bg);
+
     const pmrem = new THREE.PMREMGenerator(ren);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-    const cam = new THREE.PerspectiveCamera(62, W / H, 0.1, 100);
+    const cam = new THREE.PerspectiveCamera(60, W / H, 0.1, 100);
     cam.position.set(0, 1.75, 17.5);
+
+    const clampCamera = () => {
+      cam.position.x = Math.max(-11.2, Math.min(11.2, cam.position.x));
+      cam.position.z = Math.max(-14.2, Math.min(13.8, cam.position.z));
+      cam.position.y = Math.max(1.45, Math.min(2.15, cam.position.y));
+    };
 
     const onResize = () => {
       const w = el.clientWidth;
@@ -310,11 +329,11 @@ export default function Showroom3D({
       ro.observe(el);
     }
 
-    const hemi = new THREE.HemisphereLight('#ffffff', '#c8c0b0', 0.95);
-    const dir = new THREE.DirectionalLight('#ffffff', 0.95);
+    const hemi = new THREE.HemisphereLight('#ffffff', '#c8c0b0', 1.0);
+    const dir = new THREE.DirectionalLight('#ffffff', 1.05);
     dir.position.set(4, 8, 6);
 
-    const rackSpot = new THREE.PointLight('#ffffff', 12, 14);
+    const rackSpot = new THREE.PointLight('#ffffff', 13, 15);
     rackSpot.position.set(4.2, 3.2, 0.5);
     scene.add(hemi, dir, rackSpot);
 
@@ -322,13 +341,14 @@ export default function Showroom3D({
       const L = LIGHTS[mode] || LIGHTS.daylight;
       hemi.intensity = L.hemi;
       dir.intensity = L.dir;
-      rackSpot.intensity = L.spot || 12;
+      rackSpot.intensity = L.spot || 13;
       dir.color.set(L.color);
       rackSpot.color.set(L.color);
       scene.background = new THREE.Color(L.bg);
     };
 
     api.current.applyLight(lightMode);
+    api.current.clampCamera = clampCamera;
 
     const { doorL, doorR, lady, chair } = buildShell(scene);
     const slabGroup = new THREE.Group();
@@ -386,7 +406,8 @@ export default function Showroom3D({
     let last = performance.now();
 
     api.current.zoom = (d) => {
-      cam.position.z = Math.max(5, Math.min(30, cam.position.z + d));
+      cam.position.z = Math.max(6, Math.min(13.5, cam.position.z + d));
+      clampCamera();
       manual = true;
     };
 
@@ -480,6 +501,10 @@ export default function Showroom3D({
         cam.position.z -= fx * sp;
       }
 
+      if (keys.w || keys.s || keys.a || keys.d) {
+        clampCamera();
+      }
+
       if (!manual && introT < 2.6) {
         const p = Math.min(1, introT / 2.3);
         const e = p * p * (3 - 2 * p);
@@ -487,6 +512,7 @@ export default function Showroom3D({
         cam.position.z = 17.5 - 16.2 * e;
       }
 
+      clampCamera();
       cam.rotation.set(pitch, yaw, 0, 'YXZ');
 
       doorK += ((introT < 2.4 ? 1 : 0) - doorK) * Math.min(1, dt * 4);
@@ -777,7 +803,6 @@ export default function Showroom3D({
         overflow: 'hidden',
       }}
     >
-      {/* Compact top bar */}
       <div
         style={{
           flexShrink: 0,
@@ -863,7 +888,6 @@ export default function Showroom3D({
         </button>
       </div>
 
-      {/* One compact filter bar instead of 3 stacked rows */}
       <div
         style={{
           flexShrink: 0,
@@ -1008,7 +1032,6 @@ export default function Showroom3D({
           My 3D House ({house.totals.rooms})
         </button>
 
-        {/* Zoom + 4-way arrows */}
         <div
           style={{
             position: 'absolute',
@@ -1237,9 +1260,6 @@ export default function Showroom3D({
                       border: '1px solid #000',
                       background: '#e5e7eb',
                       color: '#000',
-                      fontSize: 14,
-                      lineHeight: '18px',
-                      fontWeight: 700,
                       padding: 0,
                       cursor: 'pointer',
                     }}
