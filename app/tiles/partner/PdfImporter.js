@@ -4,20 +4,17 @@ import { supabase } from '../../../lib/supabase';
 import { SIZES, BODIES, FINISHES, deriveSpecs, shortSize, packingFor } from '../../../lib/tiles/specs';
 import { extractCatalog, arrangeConcepts } from '../../../lib/tiles/pdfExtract';
 
-const S = {
-  box: { background: '#fff', border: '1.5px solid #d4a84b', borderRadius: 14, padding: 14, marginTop: 12 },
-  in: { padding: '8px 9px', border: '1px solid #cfc8b8', borderRadius: 8, fontSize: 13, width: '100%', boxSizing: 'border-box' },
-  lb: { fontSize: 11, fontWeight: 700, color: '#5a5242', marginBottom: 3, display: 'block' },
-  btn: { background: '#14110c', color: '#d4a84b', border: 0, borderRadius: 10, padding: '11px 16px', fontWeight: 800, cursor: 'pointer', fontSize: 13.5 },
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(180px,1fr))', gap: 10, marginTop: 12 },
-};
+const Y = '#FFC400';
+const INK = '#111827';
+const AREAS = ['Floor', 'Wall', 'Floor & Wall'];
 
-const GRIDS = {
-  auto: null,
-  one: new Array(1, 1),
-  two: new Array(2, 1),
-  four: new Array(2, 2),
-  six: new Array(3, 2),
+const S = {
+  box: { background: '#fff', border: '1.5px solid #E5E7EB', borderRadius: 16, padding: 14, marginTop: 10 },
+  in: { padding: '9px 10px', border: '1.5px solid #CBD5E1', borderRadius: 10, fontSize: 13.5, width: '100%', boxSizing: 'border-box', background: '#fff', color: INK, fontWeight: 700 },
+  lb: { fontSize: 12, fontWeight: 900, color: '#000', marginBottom: 3, display: 'block' },
+  btn: { background: Y, color: INK, border: 0, borderRadius: 12, padding: '13px 16px', fontWeight: 900, cursor: 'pointer', fontSize: 14.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  btnDark: { background: INK, color: Y, border: 0, borderRadius: 12, padding: '12px 14px', fontWeight: 900, cursor: 'pointer', fontSize: 13.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(220px,1fr))', gap: 12, marginTop: 12 },
 };
 
 function findSize(re) {
@@ -40,72 +37,88 @@ function detectSizeFromText(txt) {
 function defaultSize() {
   return SIZES.find((x) => /600x1200/.test(x)) || SIZES[0];
 }
-
 export default function PdfImporter({ factoryId, onPublished }) {
   const firstSize = defaultSize();
   const firstPack = packingFor(firstSize);
-  const [file, setFile] = useState(null);
-  const [def, setDef] = useState({
-    size: firstSize, body: BODIES[1] || BODIES[0], finish: FINISHES[0], inr: '680', usd: '8.5',
-    shade: 'S1', stock: '500', layout: 'auto', pcs: String(firstPack.pcs_per_box), sqft: String(firstPack.sqft_per_box),
-  });
   const [tiles, setTiles] = useState([]);
-  const [verifiedLock, setVerifiedLock] = useState(false);
   const [prog, setProg] = useState('');
   const [busy, setBusy] = useState(false);
   const abort = useRef(null);
-  const set = (k, v) => setDef((d) => ({ ...d, [k]: v }));
 
-  function setDefSize(size) {
-    const p = packingFor(size);
-    setDef((d) => ({ ...d, size, pcs: String(p.pcs_per_box), sqft: String(p.sqft_per_box) }));
-  }
-
-  async function extract() {
+  async function handlePdf(file) {
     if (!file) return;
     setBusy(true);
-    setTiles([]);
-    setVerifiedLock(false);
     abort.current = new AbortController();
-    const grid = GRIDS[def.layout] || null;
     try {
       const res = await extractCatalog(file, {
-        grid,
+        grid: null,
         signal: abort.current.signal,
-        onProgress: (p, n) => setProg('Rendering & scanning page ' + p + '/' + n + '...'),
+        onProgress: (p, n) => setProg('Scanning page ' + p + ' of ' + n + '...'),
       });
       const list = Array.isArray(res) ? res : [];
-      setTiles(list.map((t) => {
+      const mapped = list.map((t, idx) => {
         const guessed = detectSizeFromText((t.name || '') + ' ' + (t.code || ''));
-        const size = guessed || def.size;
-        const pack = size === def.size ? { pcs_per_box: Number(def.pcs) || packingFor(size).pcs_per_box, sqft_per_box: Number(def.sqft) || packingFor(size).sqft_per_box } : packingFor(size);
+        const size = guessed || firstSize;
+        const pack = packingFor(size);
         return {
           ...t,
-          include: t.include === undefined ? true : t.include,
+          id: t.id || ('pdf-' + Date.now() + '-' + idx),
+          include: true,
+          done: false,
           size,
-          body: def.body,
-          finish: def.finish,
-          inr: def.inr,
-          shade: def.shade,
-          stock: def.stock,
-          pcs: String(pack.pcs_per_box),
-          sqft: String(pack.sqft_per_box),
-          confident: Boolean(t.code && (guessed || def.size)),
+          customSize: '',
+          body: BODIES[1] || BODIES[0],
+          finish: FINISHES[0],
+          area: 'Floor & Wall',
+          inr: '680',
+          shade: 'S1',
+          stock: '500',
+          pcs: String(pack.pcs_per_box || firstPack.pcs_per_box),
+          sqft: String(pack.sqft_per_box || firstPack.sqft_per_box),
         };
-      }));
-      setProg('Extracted ' + list.length + ' HD designs. Verify Size, Pieces/Box, Sq.Ft/Box, Shade, Stock and Rate on every card, then Lock and Publish.');
+      });
+      setTiles((prev) => [...prev, ...mapped]);
+      setProg('Extracted ' + mapped.length + ' tiles. Check details below each photo and press Done.');
     } catch (e) {
       setProg('Error: ' + (e && e.message ? e.message : e));
     }
     setBusy(false);
   }
 
+  function handlePhotos(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    const added = files.map((f, idx) => ({
+      id: 'cam-' + Date.now() + '-' + idx,
+      code: 'TILE-' + String(Math.floor(100 + Math.random() * 900)),
+      name: f.name.replace(/\.[^.]+$/, ''),
+      preview: URL.createObjectURL(f),
+      blob: f,
+      page: 'Photo',
+      include: true,
+      done: false,
+      size: firstSize,
+      customSize: '',
+      body: BODIES[1] || BODIES[0],
+      finish: FINISHES[0],
+      area: 'Floor & Wall',
+      inr: '680',
+      shade: 'S1',
+      stock: '500',
+      pcs: String(firstPack.pcs_per_box),
+      sqft: String(firstPack.sqft_per_box),
+    }));
+    setTiles((prev) => [...prev, ...added]);
+    setProg('Added ' + added.length + ' tile photo(s). Fill size, pieces/box & price below.');
+  }
+
   const upd = (id, patch) => setTiles((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   const updSize = (id, size) => {
+    if (size === 'OTHER') { upd(id, { size: 'OTHER' }); return; }
     const p = packingFor(size);
-    upd(id, { size, pcs: String(p.pcs_per_box), sqft: String(p.sqft_per_box) });
+    upd(id, { size, customSize: '', pcs: String(p.pcs_per_box), sqft: String(p.sqft_per_box) });
   };
-  const setAll = (val) => setTiles((ts) => ts.map((t) => ({ ...t, include: val })));
+
   async function insertSku(row) {
     let res = await supabase.from('tile_skus').insert(row);
     if (res.error && /pcs_per_box|sqft_per_box/i.test(String(res.error.message || ''))) {
@@ -116,207 +129,183 @@ export default function PdfImporter({ factoryId, onPublished }) {
     }
     return res;
   }
-
   async function publish() {
     const chosen = tiles.filter((t) => t.include);
     if (!chosen.length) return;
-    if (!verifiedLock) {
-      setProg('Please tick "All Sizes, Pieces/Box & Rates Verified" before publishing.');
-      return;
-    }
-    const bad = chosen.filter((t) => !(Number(t.pcs) > 0) || !(Number(t.sqft) > 0));
-    if (bad.length) {
-      setProg('Pieces/Box and Sq.Ft/Box must be filled for every selected tile (' + bad.length + ' missing).');
-      return;
-    }
     setBusy(true);
     try {
       const stamp = Date.now();
       const made = [];
       for (let i = 0; i < chosen.length; i++) {
         const t = chosen[i];
-        setProg('Locking & publishing ' + (i + 1) + '/' + chosen.length + '...');
-        const spec = deriveSpecs(t.body, t.size);
-        const path = factoryId + '/' + stamp + '/' + t.code + '-' + i + '.jpg';
-        const up = await supabase.storage.from('tile-media').upload(path, t.blob, { contentType: 'image/jpeg' });
+        const finalSize = t.size === 'OTHER' ? (t.customSize.trim() || 'Custom Size') : t.size;
+        setProg('Publishing ' + (i + 1) + ' of ' + chosen.length + '...');
+        const spec = deriveSpecs(t.body, finalSize);
+        const path = factoryId + '/' + stamp + '/' + (t.code || 'T') + '-' + i + '.jpg';
+        const up = await supabase.storage.from('tile-media').upload(path, t.blob, { contentType: t.blob.type || 'image/jpeg' });
         if (up.error) throw up.error;
         const url = supabase.storage.from('tile-media').getPublicUrl(path).data.publicUrl;
 
-        const sizeKey = shortSize(t.size);
+        const sizeKey = shortSize(finalSize);
         const { data: prod, error: e1 } = await supabase.from('tile_products').insert({
           factory_id: factoryId,
-          name: t.name,
-          design_code: t.code,
+          name: (t.name || t.code || 'Tile') + ' (' + t.area + ')',
+          design_code: t.code || ('T-' + (i + 1)),
           size_code: sizeKey,
-          size_label: t.size,
+          size_label: finalSize,
           body_type: t.body,
           finish: t.finish,
           thickness_mm: spec.thickness,
           grade: t.shade || spec.grade,
           water_absorption: spec.water,
-          random_faces: t.faces !== undefined && t.faces !== null ? t.faces : spec.faces,
+          random_faces: t.faces ?? spec.faces,
           verified: true,
         }).select().single();
         if (e1) throw e1;
 
-        const inrVal = Number(t.inr) || Number(def.inr) || 650;
-        const usdVal = Number(def.usd) || Number((inrVal / 84.5).toFixed(2));
-        const stockVal = Number(t.stock) || Number(def.stock) || 500;
+        const inrVal = Number(t.inr) || 680;
         const e2 = (await insertSku({
           product_id: prod.id,
-          sku_code: t.code + '-' + sizeKey.replace(/\s+/g, '') + '-' + (t.shade || 'S1'),
+          sku_code: (t.code || 'T') + '-' + sizeKey.replace(/\s+/g, '') + '-' + (t.shade || 'S1'),
           price_per_box_inr: inrVal,
           price_inr: inrVal,
-          price_usd: usdVal,
-          stock_boxes: stockVal,
-          pcs_per_box: Number(t.pcs),
-          sqft_per_box: Number(t.sqft),
+          price_usd: Number((inrVal / 84.5).toFixed(2)),
+          stock_boxes: Number(t.stock) || 500,
+          pcs_per_box: Number(t.pcs) || 2,
+          sqft_per_box: Number(t.sqft) || 15.5,
         })).error;
         if (e2) throw e2;
 
         const { error: e3 } = await supabase.from('tile_media').insert({
-          product_id: prod.id,
-          image_url: url,
-          url,
-          kind: 'CLEAN_CUT',
-          face_index: 0,
-          sort: 0,
-          sort_order: 0,
+          product_id: prod.id, image_url: url, url, kind: 'CLEAN_CUT', face_index: 0, sort: 0, sort_order: 0,
         });
         if (e3) throw e3;
         made.push({ ...t, productId: prod.id, sizeKey });
       }
 
       const bySize = {};
-      made.forEach((m) => {
-        if (!bySize[m.sizeKey]) bySize[m.sizeKey] = [];
-        bySize[m.sizeKey].push(m);
-      });
-
-      let totalPanels = 0;
+      made.forEach((m) => { if (!bySize[m.sizeKey]) bySize[m.sizeKey] = []; bySize[m.sizeKey].push(m); });
       for (const rackSize of Object.keys(bySize)) {
         let { data: rack } = await supabase.from('tile_racks').select('id').eq('factory_id', factoryId).eq('size_key', rackSize).maybeSingle();
         if (!rack) {
           const r = await supabase.from('tile_racks').insert({ factory_id: factoryId, size_key: rackSize, title: rackSize + ' Rack' }).select().single();
-          if (r.error) throw r.error;
-          rack = r.data;
+          if (!r.error) rack = r.data;
         }
-        const sets = arrangeConcepts(bySize[rackSize]);
-        totalPanels += sets.length;
-        for (let s = 0; s < sets.length; s++) {
-          const { data: panel, error: e4 } = await supabase.from('tile_rack_panels')
-            .insert({ rack_id: rack.id, panel_no: (Date.now() % 10000) + s + 1, concept: 'LIGHT/HIGHLIGHTER/DARK/FLOOR' }).select().single();
-          if (e4) throw e4;
-          const rows = Object.entries(sets[s]).map(([role, t], k) => ({ panel_id: panel.id, product_id: t.productId, role, sort: k }));
-          const { error: e5 } = await supabase.from('tile_rack_panel_items').insert(rows);
-          if (e5) throw e5;
+        if (rack) {
+          const sets = arrangeConcepts(bySize[rackSize]);
+          for (let s = 0; s < sets.length; s++) {
+            const { data: panel } = await supabase.from('tile_rack_panels').insert({ rack_id: rack.id, panel_no: (Date.now() % 10000) + s + 1, concept: 'LIGHT/HIGHLIGHTER/DARK/FLOOR' }).select().single();
+            if (panel) {
+              const rows = Object.entries(sets[s]).map(([role, item], k) => ({ panel_id: panel.id, product_id: item.productId, role, sort: k }));
+              await supabase.from('tile_rack_panel_items').insert(rows);
+            }
+          }
         }
       }
 
-      setProg('LOCKED & LIVE. Published ' + made.length + ' HD tiles into ' + totalPanels + ' 3D showroom panels and the catalog.');
+      setProg('LIVE! Published ' + made.length + ' tiles to Catalog & 3D Showroom. Add more PDF or Photos anytime.');
       setTiles([]);
-      setVerifiedLock(false);
       if (onPublished) onPublished();
     } catch (e) {
       setProg('Publish failed: ' + ((e && e.message) || e));
     }
     setBusy(false);
   }
-  const Sel = ({ label, k, opts }) => (
-    <div>
-      <label style={S.lb}>{label}</label>
-      <select style={S.in} value={def[k]} onChange={(e) => set(k, e.target.value)}>
-        {(Array.isArray(opts) ? opts : []).map((o) => <option key={o}>{o}</option>)}
-      </select>
-    </div>
-  );
-
   const includedCount = tiles.filter((t) => t.include).length;
 
   return (
     <div style={S.box}>
-      <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>Smart PDF Catalog Extractor + Rate &amp; Stock Lock</h3>
-      <p style={{ color: '#6b6354', fontSize: 12, margin: '0 0 10px' }}>Upload factory PDF (20-100 pages). Every tile photo is extracted in HD. Check Size, Pieces/Box, Sq.Ft/Box, Shade, Stock and Rate on each card, then Lock to publish to Slide 1 (Catalog) and the 3D Showroom racks.</p>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        <div>
-          <label style={S.lb}>Default Size</label>
-          <select style={S.in} value={def.size} onChange={(e) => setDefSize(e.target.value)}>
-            {SIZES.map((o) => <option key={o}>{o}</option>)}
-          </select>
+      <h3 style={{ margin: '0 0 4px', fontSize: 17, fontWeight: 900, color: '#000' }}>Catalog &amp; Tiles Upload</h3>
+      <p style={{ color: '#4B5563', fontSize: 12.5, margin: '0 0 12px' }}>Upload full PDF catalog, part PDFs, or take direct photos from Camera / Gallery.</p>
+
+      <div style={{ display: 'grid', gap: 8 }}>
+        <label style={{ ...S.btn, width: '100%', boxSizing: 'border-box' }}>
+          <span>Upload PDF Catalog (Full or Parts)</span>
+          <input type="file" accept="application/pdf" style={{ display: 'none' }} disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; handlePdf(f); }} />
+        </label>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <label style={S.btnDark}>
+            <span>Camera</span>
+            <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} disabled={busy} onChange={(e) => { handlePhotos(e.target.files); e.target.value = ''; }} />
+          </label>
+          <label style={S.btnDark}>
+            <span>Gallery</span>
+            <input type="file" accept="image/*" multiple style={{ display: 'none' }} disabled={busy} onChange={(e) => { handlePhotos(e.target.files); e.target.value = ''; }} />
+          </label>
         </div>
-        <Sel label="Body Type" k="body" opts={BODIES} />
-        <Sel label="Default Finish" k="finish" opts={FINISHES} />
-        <div>
-          <label style={S.lb}>Tiles per page</label>
-          <select style={S.in} value={def.layout} onChange={(e) => set('layout', e.target.value)}>
-            <option value="auto">Auto-detect</option>
-            <option value="one">1 per page</option>
-            <option value="two">2 (side by side)</option>
-            <option value="four">4 (2x2)</option>
-            <option value="six">6 (3x2)</option>
-          </select>
-        </div>
-        <div><label style={S.lb}>Default Rate / Box (INR)</label><input style={S.in} type="number" value={def.inr} onChange={(e) => set('inr', e.target.value)} /></div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-          <div><label style={S.lb}>Shade</label><input style={S.in} value={def.shade} onChange={(e) => set('shade', e.target.value)} placeholder="S1" /></div>
-          <div><label style={S.lb}>Stock (Box)</label><input style={S.in} type="number" value={def.stock} onChange={(e) => set('stock', e.target.value)} /></div>
-        </div>
-        <div><label style={S.lb}>Default Pieces / Box</label><input style={S.in} type="number" value={def.pcs} onChange={(e) => set('pcs', e.target.value)} /></div>
-        <div><label style={S.lb}>Default Sq.Ft / Box</label><input style={S.in} type="number" step="0.01" value={def.sqft} onChange={(e) => set('sqft', e.target.value)} /></div>
       </div>
 
-      <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-        <input type="file" accept="application/pdf" onChange={(e) => setFile((e.target.files && e.target.files[0]) || null)} />
-        <button type="button" style={{ ...S.btn, opacity: busy || !file ? 0.5 : 1 }} disabled={busy || !file} onClick={extract}>Extract HD Tiles</button>
-        {busy && <button type="button" style={{ ...S.btn, background: '#64748b', color: '#fff' }} onClick={() => { if (abort.current) abort.current.abort(); }}>Stop</button>}
-      </div>
-      {prog && <p style={{ fontSize: 12.5, fontWeight: 700, color: '#8a5a12', margin: '8px 0 0' }}>{prog}</p>}
+      {busy && <button type="button" style={{ ...S.btnDark, width: '100%', marginTop: 8, background: '#DC2626', color: '#fff' }} onClick={() => abort.current?.abort()}>Stop Scanning</button>}
+      {prog && <p style={{ fontSize: 12.5, fontWeight: 800, color: '#111827', background: '#FEF9C3', padding: 9, borderRadius: 10, margin: '10px 0 0' }}>{prog}</p>}
 
       {tiles.length > 0 && (
         <>
-          <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-            <button type="button" style={{ ...S.btn, padding: '8px 12px', fontSize: 12.5 }} onClick={() => setAll(true)}>Select All</button>
-            <button type="button" style={{ ...S.btn, padding: '8px 12px', fontSize: 12.5, background: '#64748b', color: '#fff' }} onClick={() => setAll(false)}>Unselect All</button>
-            <span style={{ fontSize: 12.5, fontWeight: 700 }}>{includedCount} of {tiles.length} selected</span>
-          </div>
-
           <div style={S.grid}>
-            {tiles.map((t) => (
-              <div key={t.id} style={{ border: t.include ? (t.confident ? '2px solid #16a34a' : '2px solid #eab308') : '1px solid #ddd', borderRadius: 10, padding: 8, opacity: t.include ? 1 : 0.45, background: '#fafafa' }}>
-                <img src={t.preview} alt={t.code} style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 6 }} />
-                <input style={{ ...S.in, marginTop: 5, fontWeight: 700 }} placeholder="Design Code" value={t.code || ''} onChange={(e) => upd(t.id, { code: e.target.value })} />
-                <input style={{ ...S.in, marginTop: 4 }} placeholder="Design Name" value={t.name || ''} onChange={(e) => upd(t.id, { name: e.target.value })} />
-                <select style={{ ...S.in, marginTop: 4 }} value={t.size} onChange={(e) => updSize(t.id, e.target.value)}>
-                  {SIZES.map((sz) => <option key={sz}>{sz}</option>)}
-                </select>
-                <select style={{ ...S.in, marginTop: 4 }} value={t.finish} onChange={(e) => upd(t.id, { finish: e.target.value })}>
-                  {FINISHES.map((f) => <option key={f}>{f}</option>)}
-                </select>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, marginTop: 4 }}>
-                  <div><span style={{ fontSize: 10, color: '#6b6354' }}>Pieces / Box</span><input style={S.in} type="number" value={t.pcs} onChange={(e) => upd(t.id, { pcs: e.target.value })} /></div>
-                  <div><span style={{ fontSize: 10, color: '#6b6354' }}>Sq.Ft / Box</span><input style={S.in} type="number" step="0.01" value={t.sqft} onChange={(e) => upd(t.id, { sqft: e.target.value })} /></div>
+            {tiles.map((t, idx) => (
+              <div key={t.id} style={{ border: t.done ? '2.5px solid #16A34A' : '2px solid #111827', borderRadius: 14, padding: 10, background: t.done ? '#F0FDF4' : '#fff', opacity: t.include ? 1 : 0.45 }}>
+                <div style={{ position: 'relative' }}>
+                  <img src={t.preview} alt={t.code} style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 10 }} />
+                  <span style={{ position: 'absolute', bottom: 8, left: 8, background: '#111827', color: '#fff', fontWeight: 900, fontSize: 12, padding: '3px 8px', borderRadius: 6 }}>
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, marginTop: 4 }}>
-                  <div><span style={{ fontSize: 10, color: '#6b6354' }}>Rate / Box (INR)</span><input style={S.in} type="number" value={t.inr} onChange={(e) => upd(t.id, { inr: e.target.value })} /></div>
-                  <div><span style={{ fontSize: 10, color: '#6b6354' }}>Ready Stock (Box)</span><input style={S.in} type="number" value={t.stock} onChange={(e) => upd(t.id, { stock: e.target.value })} /></div>
+
+                <div style={{ marginTop: 8 }}>
+                  <span style={S.lb}>Design Name / Code</span>
+                  <input style={S.in} value={t.code || ''} onChange={(e) => upd(t.id, { code: e.target.value, name: e.target.value })} />
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 5 }}>
-                  <div><span style={{ fontSize: 10, color: '#6b6354' }}>Shade</span><input style={{ ...S.in, width: 60, padding: '4px 6px' }} placeholder="S1" value={t.shade || ''} onChange={(e) => upd(t.id, { shade: e.target.value })} /></div>
-                  <label style={{ fontSize: 11.5, fontWeight: 700 }}>
-                    <input type="checkbox" checked={!!t.include} onChange={(e) => upd(t.id, { include: e.target.checked })} /> P.{t.page}
-                  </label>
+
+                <div style={{ marginTop: 6 }}>
+                  <span style={S.lb}>Tiles Size</span>
+                  <select style={S.in} value={t.size} onChange={(e) => updSize(t.id, e.target.value)}>
+                    {SIZES.map((sz) => <option key={sz} value={sz}>{sz}</option>)}
+                    <option value="OTHER">Other (Custom Size)</option>
+                  </select>
+                  {t.size === 'OTHER' && (
+                    <input style={{ ...S.in, marginTop: 5 }} placeholder="Enter size e.g. 900x1800 mm" value={t.customSize} onChange={(e) => upd(t.id, { customSize: e.target.value })} />
+                  )}
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
+                  <div>
+                    <span style={S.lb}>Pcs / Box</span>
+                    <input style={S.in} type="number" value={t.pcs} onChange={(e) => upd(t.id, { pcs: e.target.value })} />
+                  </div>
+                  <div>
+                    <span style={S.lb}>Box Price (₹)</span>
+                    <input style={S.in} type="number" value={t.inr} onChange={(e) => upd(t.id, { inr: e.target.value })} />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
+                  <div>
+                    <span style={S.lb}>Type / Finish</span>
+                    <select style={S.in} value={t.finish} onChange={(e) => upd(t.id, { finish: e.target.value })}>
+                      {FINISHES.map((f) => <option key={f} value={f}>{f}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <span style={S.lb}>Floor / Wall</span>
+                    <select style={S.in} value={t.area} onChange={(e) => upd(t.id, { area: e.target.value })}>
+                      {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 8 }}>
+                  <button type="button" onClick={() => upd(t.id, { done: !t.done, include: true })} style={{ padding: '9px 6px', borderRadius: 10, border: 0, background: t.done ? '#16A34A' : INK, color: '#fff', fontWeight: 900, fontSize: 12.5, cursor: 'pointer' }}>
+                    {t.done ? 'Done ✓ (Edit)' : 'Done ✓'}
+                  </button>
+                  <button type="button" onClick={() => upd(t.id, { include: !t.include })} style={{ padding: '9px 6px', borderRadius: 10, border: '1.5px solid #CBD5E1', background: '#fff', color: '#DC2626', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>
+                    {t.include ? 'Skip' : 'Include'}
+                  </button>
                 </div>
               </div>
             ))}
           </div>
 
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, padding: 10, background: '#fef9c3', border: '1px solid #eab308', borderRadius: 10, fontSize: 12.5, fontWeight: 800, color: '#713f12' }}>
-            <input type="checkbox" checked={verifiedLock} onChange={(e) => setVerifiedLock(e.target.checked)} />
-            All Sizes, Pieces/Box &amp; Rates Verified - Lock &amp; Publish
-          </label>
-
-          <button type="button" style={{ ...S.btn, width: '100%', marginTop: 10, background: verifiedLock ? '#E23744' : '#94a3b8', color: '#fff' }} disabled={busy || !verifiedLock || !includedCount} onClick={publish}>
-            Lock &amp; Publish {includedCount} Tiles to Catalog and 3D Showroom
+          <button type="button" style={{ ...S.btn, width: '100%', marginTop: 14, background: '#16A34A', color: '#fff', fontSize: 15.5 }} disabled={busy || !includedCount} onClick={publish}>
+            Publish {includedCount} Tiles to Catalog &amp; 3D Showroom
           </button>
         </>
       )}
