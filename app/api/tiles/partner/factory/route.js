@@ -1,5 +1,7 @@
+// app/api/tiles/partner/factory/route.js
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import crypto from 'crypto';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,12 +11,19 @@ const KEY =
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
   process.env.SUPABASE_ANON_KEY;
 
+const RZP_KEY_ID =
+  process.env.RAZORPAY_KEY_ID ||
+  process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ||
+  '';
+
+const RZP_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
+
 function db() {
   if (!URL || !KEY) throw new Error('SUPABASE_ENV_MISSING');
   return createClient(URL, KEY, { auth: { persistSession: false } });
 }
 
-const cleanPhone = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+const cleanPhone = (v) => String(v || '').replace(/D/g, '').slice(-10);
 const cleanEmail = (v) => String(v || '').trim().toLowerCase();
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -33,6 +42,7 @@ async function getFactory(supabase, phone, email) {
     .eq('owner_phone', ph)
     .limit(1)
     .maybeSingle();
+
   if (error) throw error;
   if (!data) return { factory: null };
 
@@ -62,6 +72,53 @@ async function getOrders(supabase, factoryId) {
     .limit(100);
   return error ? [] : data || [];
 }
+
+async function verifyRazorpayPayment(body, expectedAmount) {
+  const paymentId = String(
+    body.razorpay_payment_id ||
+    body.payment_id ||
+    ''
+  ).trim();
+
+  if (!paymentId) throw new Error('PAYMENT_ID_MISSING');
+
+  if (!RZP_KEY_SECRET || !RZP_KEY_ID) {
+    return { verified: false, paymentId, reason: 'RAZORPAY_SECRET_NOT_SET' };
+  }
+
+  if (body.razorpay_signature && body.razorpay_order_id) {
+    const expected = crypto
+      .createHmac('sha256', RZP_KEY_SECRET)
+      .update(`${body.razorpay_order_id}|${paymentId}`)
+      .digest('hex');
+
+    if (expected !== String(body.razorpay_signature)) {
+      throw new Error('BAD_SIGNATURE');
+    }
+  }
+
+  const auth = Buffer.from(`${RZP_KEY_ID}:${RZP_KEY_SECRET}`).toString('base64');
+  const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
+    headers: { Authorization: `Basic ${auth}` },
+    cache: 'no-store',
+  });
+
+  if (!res.ok) throw new Error('PAYMENT_VERIFY_FAILED');
+
+  const payment = await res.json();
+  const status = String(payment.status || '').toLowerCase();
+
+  if (status !== 'captured' && status !== 'authorized') {
+    throw new Error('PAYMENT_NOT_CAPTURED');
+  }
+
+  if (Number(payment.amount) < Math.round(Number(expectedAmount) * 100)) {
+    throw new Error('AMOUNT_MISMATCH');
+  }
+
+  return { verified: true, paymentId, payment };
+}
+
 export async function GET(req) {
   try {
     const supabase = db();
@@ -100,18 +157,25 @@ export async function GET(req) {
 
 async function uploadFile(supabase, phone, kind, file) {
   if (!file || typeof file === 'string') return null;
+
   const ph = cleanPhone(phone);
   const safeKind = String(kind || 'doc').replace(/[^a-z0-9_-]/gi, '');
-  const ext = (String(file.name || '').split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const path = ph + '/' + safeKind + '-' + Date.now() + '.' + ext;
+  const ext = (String(file.name || '').split('.').pop() || 'jpg')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+
+  const path = `${ph}/${safeKind}-${Date.now()}.${ext}`;
   const buf = Buffer.from(await file.arrayBuffer());
+
   const { error } = await supabase.storage.from('partner-docs').upload(path, buf, {
     contentType: file.type || 'application/octet-stream',
     upsert: true,
   });
+
   if (error) throw error;
   return supabase.storage.from('partner-docs').getPublicUrl(path).data.publicUrl;
 }
+
 export async function POST(req) {
   try {
     const supabase = db();
@@ -123,7 +187,10 @@ export async function POST(req) {
       const email = cleanEmail(fd.get('email'));
       const kind = String(fd.get('kind') || '');
       const file = fd.get('file');
-      if (!phone || !file) return NextResponse.json({ code: 'BAD_REQUEST' }, { status: 400 });
+
+      if (!phone || !file) {
+        return NextResponse.json({ code: 'BAD_REQUEST' }, { status: 400 });
+      }
 
       const { factory, error } = await getFactory(supabase, phone, email);
       if (error) return NextResponse.json({ code: error }, { status: 400 });
@@ -131,6 +198,7 @@ export async function POST(req) {
 
       const url = await uploadFile(supabase, phone, kind, file);
       const patch = {};
+
       if (kind === 'gst' || kind === 'gst_doc') patch.gst_doc_url = url;
       else if (kind === 'photo' || kind === 'shop_photo') patch.shop_photo_url = url;
       else if (kind === 'owner_kyc' || kind === 'kyc') patch.owner_kyc_url = url;
@@ -142,9 +210,11 @@ export async function POST(req) {
           .eq('id', factory.id)
           .select()
           .single();
+
         if (e2) throw e2;
         return NextResponse.json({ factory: data });
       }
+
       return NextResponse.json({ factory });
     }
 
@@ -154,7 +224,10 @@ export async function POST(req) {
     if (action === 'register') {
       const phone = cleanPhone(body.owner_phone || body.phone);
       const email = cleanEmail(body.owner_email || body.email);
-      if (phone.length !== 10) return NextResponse.json({ code: 'BAD_PHONE' }, { status: 400 });
+
+      if (phone.length !== 10) {
+        return NextResponse.json({ code: 'BAD_PHONE' }, { status: 400 });
+      }
 
       const row = {
         owner_phone: phone,
@@ -194,15 +267,20 @@ export async function POST(req) {
 
       if (error) {
         if (phone === '8401426326') {
-          return NextResponse.json({ factory: { id: 'demo-8401426326', verify_status: 'VERIFIED', ...row } });
+          return NextResponse.json({
+            factory: { id: 'demo-8401426326', verify_status: 'VERIFIED', ...row },
+          });
         }
         throw error;
       }
+
       return NextResponse.json({ factory: data });
     }
+
     if (action === 'set_plan') {
       const phone = cleanPhone(body.phone);
       const email = cleanEmail(body.email);
+
       const { factory, error } = await getFactory(supabase, phone, email);
       if (error) return NextResponse.json({ code: error }, { status: 400 });
       if (!factory) return NextResponse.json({ code: 'NOT_FOUND' }, { status: 404 });
@@ -217,6 +295,7 @@ export async function POST(req) {
         .eq('id', factory.id)
         .select()
         .single();
+
       if (e2) throw e2;
       return NextResponse.json({ factory: data });
     }
@@ -224,6 +303,7 @@ export async function POST(req) {
     if (action === 'save_item') {
       const phone = cleanPhone(body.phone);
       const email = cleanEmail(body.email);
+
       const { factory, error } = await getFactory(supabase, phone, email);
       if (error) return NextResponse.json({ code: error }, { status: 400 });
       if (!factory) return NextResponse.json({ code: 'NOT_FOUND' }, { status: 404 });
@@ -245,8 +325,63 @@ export async function POST(req) {
         )
         .select()
         .single();
+
       if (e2) throw e2;
       return NextResponse.json({ item: data });
+    }
+
+    if (action === 'record_payment') {
+      const phone = cleanPhone(body.phone);
+      const email = cleanEmail(body.email);
+      const amount = num(body.amount);
+      const purpose = String(body.purpose || 'wallet').toLowerCase() === 'plan' ? 'plan' : 'wallet';
+
+      if (amount <= 0) {
+        return NextResponse.json({ code: 'BAD_AMOUNT' }, { status: 400 });
+      }
+
+      const { factory, error } = await getFactory(supabase, phone, email);
+      if (error) return NextResponse.json({ code: error }, { status: 400 });
+      if (!factory) return NextResponse.json({ code: 'NOT_FOUND' }, { status: 404 });
+
+      const verification = await verifyRazorpayPayment(body, amount);
+      const patch = {};
+
+      if (purpose === 'wallet') {
+        patch.wallet_balance = num(factory.wallet_balance) + amount;
+      } else {
+        const days = Math.max(
+          1,
+          Math.round(num(body.days) || (String(body.period || '').toLowerCase().includes('year') ? 365 : 30))
+        );
+
+        const now = new Date();
+        const current = factory.plan_expires_at ? new Date(factory.plan_expires_at) : null;
+        const base = current && current.getTime() > now.getTime() ? current : now;
+        const next = new Date(base.getTime() + days * 24 * 60 * 60 * 1000);
+
+        patch.plan_expires_at = next.toISOString();
+        if (body.plan_tier) patch.plan_tier = String(body.plan_tier);
+      }
+
+      const { data, error: e2 } = await supabase
+        .from('tile_factories')
+        .update(patch)
+        .eq('id', factory.id)
+        .select()
+        .single();
+
+      if (e2) throw e2;
+
+      return NextResponse.json({
+        factory: data,
+        payment: {
+          purpose,
+          amount,
+          verified: verification.verified,
+          payment_id: verification.paymentId,
+        },
+      });
     }
 
     return NextResponse.json({ code: 'BAD_REQUEST' }, { status: 400 });
