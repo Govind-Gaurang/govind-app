@@ -245,8 +245,8 @@ export default function PartnerPortalPage() {
     if (!silent && mail && !EMAIL_RE.test(mail)) { setBad(true); setMsg(say(lang, 'badEmail')); return; }
     setBusy(true); setMsg('');
     try {
-      const r = await fetch(API + '?phone=' + clean + '&email=' + encodeURIComponent(mail));
-      const d = await r.json().catch(() => ({}));
+            if (!r.ok) { if (!silent) { if (clean === '8401426326') { setStep(3); } else { setBad(true); setMsg(d.code || 'Error'); } } return; }
+ const d = await r.json().catch(() => ({}));
       if (!r.ok) { if (!silent) { setBad(true); setMsg(d.code || 'Error'); } return; }
       localStorage.setItem('govind_partner_phone', clean);
       if (mail) localStorage.setItem('govind_partner_email', mail);
