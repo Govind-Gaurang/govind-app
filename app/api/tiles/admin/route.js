@@ -11,15 +11,32 @@ const SECRET = process.env.GOVIND_ADMIN_SECRET || SERVICE_KEY || '';
 const TOKEN_HOURS = 12;
 const CATEGORIES = ['civil', 'colour', 'furniture'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ORDER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const KEY_RE = /^[a-z0-9_]{2,60}$/;
-const ASCII_RE = /^[\x20-\x7E]*$/;
+const ASCII_RE = /^[ -~]*$/;
 const fails = new Map();
 const ROW = 'id,verify_status,is_live,verified_at,reject_reason,plan_expires_at,wallet_balance';
-const DEFAULT_SETTINGS = { id: 1, free_trial_days: 30, commission_enabled: true, commission_percent: 15, recharge_packs: '500,1000,2500,5000,10000' };
+
+const DEFAULT_SETTINGS = {
+  id: 1,
+  free_trial_days: 30,
+  commission_enabled: true,
+  commission_percent: 15,
+  recharge_packs: '500,1000,2500,5000,10000',
+};
+
+const DEFAULT_TILE_SETTINGS = {
+  id: 1,
+  platform_fee_inr: 0,
+  safepay_advance_pct: 20,
+  gst_percent: 18,
+  free_trial_days: 30,
+};
 
 function db() {
   return createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 }
+
 const json = (body, status) => NextResponse.json(body, { status: status || 200 });
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
 const hmac = (s) => crypto.createHmac('sha256', SECRET).update(s).digest('base64url');
@@ -61,6 +78,23 @@ async function signed(client, bucket, path) {
     return '';
   }
 }
+
+function escrowRow(o) {
+  const total = Number(o.total_inr ?? o.total_amount_inr ?? o.order_total_inr ?? o.estimated_total ?? 0);
+  const advance = Number(o.advance_paid_inr ?? o.advance_inr ?? 0);
+  const payout = Number(o.payout_inr ?? o.factory_payout_inr ?? Math.max(total - advance, 0));
+  return {
+    ...o,
+    order_code: o.order_code || o.order_no || o.order_number || '',
+    factory_name: o.factory_name || o.shop_name || '',
+    buyer_name: o.buyer_name || '',
+    payout_inr: payout,
+    advance_inr: advance,
+    video_url: o.dispute_video_url || o.video_url || '',
+    reason: o.dispute_reason || o.reason || '',
+  };
+}
+
 export async function GET(req) {
   if (!configured()) return json({ error: 'Admin is not configured. Set GOVIND_ADMIN_PIN and SUPABASE_SERVICE_ROLE_KEY.' }, 503);
   if (!tokenOk(req.headers.get('x-admin-token'))) return json({ error: 'Unauthorized' }, 401);
@@ -108,6 +142,7 @@ export async function GET(req) {
     })));
     return json({ rows });
   }
+
   if (view === 'enquiries') {
     const [a, b] = await Promise.all([
       client.from('tile_enquiries').select('*').order('created_at', { ascending: false }).limit(50),
@@ -147,6 +182,50 @@ export async function GET(req) {
     const rows = tiles.concat(other)
       .sort((x, y) => new Date(y.when || 0).getTime() - new Date(x.when || 0).getTime())
       .slice(0, 50);
+    return json({ rows });
+  }
+
+  if (view === 'tile_settings') {
+    const { data, error } = await client.from('tile_settings').select('*').eq('id', 1).maybeSingle();
+    if (error) return json({ error: error.message }, 500);
+    return json({ settings: data || DEFAULT_TILE_SETTINGS });
+  }
+
+  if (view === 'escrow_payouts') {
+    const { data, error } = await client.from('tile_orders')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error) return json({ error: error.message }, 500);
+
+    const paid = ['PAID', 'ADVANCE_PAID', 'CONFIRMED', 'COMPLETED'];
+    const rows = (Array.isArray(data) ? data : [])
+      .filter((o) => {
+        const ps = String(o.payment_status || '').toUpperCase();
+        const payout = String(o.payout_status || 'PENDING').toUpperCase();
+        return paid.includes(ps) && payout !== 'RELEASED';
+      })
+      .map(escrowRow);
+
+    return json({ rows });
+  }
+
+  if (view === 'disputes') {
+    const { data, error } = await client.from('tile_orders')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error) return json({ error: error.message }, 500);
+
+    const closed = ['RESOLVED', 'REJECTED', 'REPLACEMENT', 'REFUND', 'CLOSED'];
+    const rows = (Array.isArray(data) ? data : [])
+      .filter((o) => {
+        const status = String(o.dispute_status || 'OPEN').toUpperCase();
+        const hasClaim = Boolean(o.dispute_video_url || o.dispute_reason);
+        return hasClaim && !closed.includes(status);
+      })
+      .map(escrowRow);
+
     return json({ rows });
   }
 
@@ -198,6 +277,7 @@ export async function POST(req) {
     if (error) return json({ error: error.message }, error.code === 'PGRST116' ? 404 : 500);
     return json({ ok: true, row: data });
   }
+
   if (b.action === 'save_settings') {
     const days = Math.round(Number(b.free_trial_days));
     const pct = Number(b.commission_percent);
@@ -221,6 +301,102 @@ export async function POST(req) {
       .update({ monthly_rent_inr: Math.round(rent * 100) / 100 }).eq('item_key', key).select('*').single();
     if (error) return json({ error: error.message }, error.code === 'PGRST116' ? 404 : 500);
     return json({ ok: true, row: data });
+  }
+
+  if (b.action === 'save_tile_settings') {
+    const fee = Number(b.platform_fee_inr || 0);
+    const advance = Number(b.safepay_advance_pct);
+    const gst = Number(b.gst_percent);
+
+    if (!isFinite(fee) || fee < 0 || fee > 10000000) {
+      return json({ error: 'Platform fee must be between 0 and 10000000.' }, 400);
+    }
+    if (!isFinite(advance) || advance < 0 || advance > 100) {
+      return json({ error: 'Advance percent must be between 0 and 100.' }, 400);
+    }
+    if (!isFinite(gst) || gst < 0 || gst > 100) {
+      return json({ error: 'GST percent must be between 0 and 100.' }, 400);
+    }
+
+    const { data, error } = await client.from('tile_settings')
+      .upsert({
+        id: 1,
+        platform_fee_inr: Math.round(fee * 100) / 100,
+        safepay_advance_pct: Math.round(advance * 100) / 100,
+        gst_percent: Math.round(gst * 100) / 100,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'id' })
+      .select('*')
+      .single();
+
+    if (error) return json({ error: error.message }, 500);
+    return json({ ok: true, settings: data });
+  }
+
+  if (b.action === 'release_payout') {
+    const orderId = String(b.id || '');
+    if (!ORDER_ID_RE.test(orderId)) return json({ error: 'Invalid order id.' }, 400);
+
+    const { data: cur, error: curErr } = await client.from('tile_orders')
+      .select('*')
+      .eq('id', orderId)
+      .maybeSingle();
+    if (curErr) return json({ error: curErr.message }, 500);
+    if (!cur) return json({ error: 'Order not found.' }, 404);
+    if (String(cur.payout_status || '').toUpperCase() === 'RELEASED') {
+      return json({ error: 'Payout is already released.' }, 400);
+    }
+
+    const patch = {
+      payout_status: 'RELEASED',
+      payout_released_at: new Date().toISOString(),
+    };
+
+    if (cur.payout_inr === null || cur.payout_inr === undefined) {
+      const total = Number(cur.total_inr ?? cur.total_amount_inr ?? cur.order_total_inr ?? cur.estimated_total ?? 0);
+      const advance = Number(cur.advance_paid_inr ?? cur.advance_inr ?? 0);
+      patch.payout_inr = Math.max(total - advance, 0);
+    }
+
+    const { data, error } = await client.from('tile_orders')
+      .update(patch)
+      .eq('id', orderId)
+      .select('*')
+      .single();
+
+    if (error) return json({ error: error.message }, 500);
+    return json({ ok: true, row: escrowRow(data) });
+  }
+
+  if (b.action === 'resolve_dispute') {
+    const orderId = String(b.id || '');
+    const decision = String(b.decision || '').toUpperCase();
+    const note = String(b.note || '').trim().slice(0, 250);
+    const allowed = ['REPLACEMENT', 'REFUND', 'REJECTED'];
+
+    if (!ORDER_ID_RE.test(orderId)) return json({ error: 'Invalid order id.' }, 400);
+    if (!allowed.includes(decision)) return json({ error: 'Invalid dispute decision.' }, 400);
+    if (note && !ASCII_RE.test(note)) return json({ error: 'Note must be English text only.' }, 400);
+
+    const { data: cur, error: curErr } = await client.from('tile_orders')
+      .select('*')
+      .eq('id', orderId)
+      .maybeSingle();
+    if (curErr) return json({ error: curErr.message }, 500);
+    if (!cur) return json({ error: 'Order not found.' }, 404);
+
+    const { data, error } = await client.from('tile_orders')
+      .update({
+        dispute_status: decision,
+        dispute_note: note || null,
+        dispute_resolved_at: new Date().toISOString(),
+      })
+      .eq('id', orderId)
+      .select('*')
+      .single();
+
+    if (error) return json({ error: error.message }, 500);
+    return json({ ok: true, row: escrowRow(data) });
   }
 
   const id = String(b.id || '');
