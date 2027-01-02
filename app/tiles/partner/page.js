@@ -14,6 +14,7 @@ import PartnerWizard, { TermsModal, card, inp, btn, btnDark, btnLight, miniLb } 
 
 const API = '/api/tiles/partner/factory';
 const GOVIND_WA = process.env.NEXT_PUBLIC_GOVIND_WHATSAPP || '';
+const RZP_KEY = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '';
 const NL = String.fromCharCode(10);
 const mini = { padding: 6, marginTop: 1, width: '100%', boxSizing: 'border-box', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 12.5 };
 
@@ -35,13 +36,30 @@ function VerifyBadge({ factory, lang }) {
   const m = map[s] || map.PENDING;
   return <div style={{ padding: 11, marginBottom: 10, borderRadius: 12, background: m[0], border: '1.5px solid ' + m[1], color: m[2], fontSize: 12.5, fontWeight: 800 }}>{m[3]}{s === 'REJECTED' && factory.reject_reason ? ' — ' + factory.reject_reason : ''}</div>;
 }
-
 function PlanWalletCard({ factory, lang, settings, phone }) {
   const st = settings || {};
   const exp = factory.plan_expires_at ? new Date(factory.plan_expires_at) : null;
   const expired = exp && exp.getTime() < Date.now();
   const packs = String(st.recharge_packs || '500,1000,2500,5000,10000').split(',').map((x) => Number(String(x).trim())).filter((n) => n > 0);
   const wa = (amount, text) => GOVIND_WA ? waLink(GOVIND_WA, ['Govind Partner ' + text, 'Shop: ' + factory.business_name, 'Phone: +91' + phone, 'Amount: INR ' + amount].join(NL)) : '';
+
+  function payRazorpay(amount, label) {
+    if (!RZP_KEY || typeof window === 'undefined' || !window.Razorpay) {
+      if (GOVIND_WA) window.open(wa(amount, label), '_blank');
+      return;
+    }
+    const rzp = new window.Razorpay({
+      key: RZP_KEY,
+      amount: Number(amount) * 100,
+      currency: 'INR',
+      name: 'GOVIND ENTERPRISE',
+      description: label + ' — ' + factory.business_name,
+      prefill: { contact: '+91' + phone, email: factory.owner_email || '' },
+      theme: { color: '#111827' },
+    });
+    rzp.open();
+  }
+
   return (
     <div style={card}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
@@ -53,16 +71,19 @@ function PlanWalletCard({ factory, lang, settings, phone }) {
           {exp ? (expired ? 'Plan expired on ' : 'Valid till ') + exp.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : say(lang, 'pending')}
         </div>
       </div>
-      {GOVIND_WA ? (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <a href={wa(0, 'Plan Renewal')} target="_blank" rel="noreferrer" style={{ ...btnDark, width: 'auto', padding: '9px 14px' }}>{say(lang, 'renew')}</a>
-          {packs.map((amt) => <a key={amt} href={wa(amt, 'Wallet Recharge')} target="_blank" rel="noreferrer" style={{ ...btnLight, width: 'auto', padding: '9px 14px' }}>INR {amt}</a>)}
-        </div>
-      ) : null}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        {packs.map((amt) => (
+          <button key={amt} type="button" onClick={() => payRazorpay(amt, 'Wallet Recharge')} style={{ ...btnDark, width: 'auto', padding: '9px 14px' }}>
+            Pay INR {amt}
+          </button>
+        ))}
+        {GOVIND_WA ? (
+          <a href={wa(0, 'Plan Renewal')} target="_blank" rel="noreferrer" style={{ ...btnLight, width: 'auto', padding: '9px 14px' }}>{say(lang, 'renew')}</a>
+        ) : null}
+      </div>
     </div>
   );
 }
-
 function ItemRateCard({ itemKey, label, saved, phone, email, lang, onSaved }) {
   const [brand, setBrand] = useState((saved && saved.brand_name) || '');
   const [rate, setRate] = useState(saved && saved.rate_inr != null ? String(saved.rate_inr) : '');
@@ -173,6 +194,7 @@ export default function PartnerPortalPage() {
   const [orders, setOrders] = useState([]);
   const [shopItems, setShopItems] = useState({});
   const [newItemKey, setNewItemKey] = useState('CEMENT_OPC');
+  const [plans, setPlans] = useState([]);
   const [settings, setSettings] = useState({ free_trial_days: 30, commission_enabled: true, commission_percent: 15, recharge_packs: '500,1000,2500,5000,10000' });
   const [tab, setTab] = useState('pdf');
   const [savingId, setSavingId] = useState('');
@@ -186,7 +208,10 @@ export default function PartnerPortalPage() {
     }).catch(() => {});
     const l = localStorage.getItem('partner_lang');
     if (l) setLang(l);
-    fetch(API + '?view=plans').then((r) => r.json()).then((d) => { if (d.settings) setSettings(d.settings); }).catch(() => {});
+    fetch(API + '?view=plans').then((r) => r.json()).then((d) => {
+      if (Array.isArray(d.plans)) setPlans(d.plans);
+      if (d.settings) setSettings(d.settings);
+    }).catch(() => {});
     supabase.from('tile_factories').select('*').order('business_name').limit(200).then(({ data }) => { if (Array.isArray(data)) setAllFactories(data); });
     const sp = localStorage.getItem('govind_partner_phone') || '';
     const se = localStorage.getItem('govind_partner_email') || '';
@@ -303,7 +328,7 @@ export default function PartnerPortalPage() {
           lang={lang} pickLang={pickLang} step={step} setStep={setStep} phone={phone} setPhone={setPhone} email={email} setEmail={setEmail}
           onLogin={() => loadFactory(phone, email, false)}
           onGoogle={() => supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + '/tiles/partner' } })}
-          allFactories={allFactories}
+          allFactories={allFactories} plans={plans} settings={settings}
           onAdminPick={async (id) => { const f = allFactories.find((x) => String(x.id) === id); if (f) { setFactory(f); await loadExtras(f); } }}
           busy={busy} msg={msg} setMsg={setMsg} bad={bad} setBad={setBad}
           onComplete={completeWizard} termsOpen={termsOpen} setTermsOpen={setTermsOpen}
