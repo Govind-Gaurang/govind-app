@@ -110,6 +110,13 @@ export default function PdfImporter({ factoryId, onPublished }) {
   const [busy, setBusy] = useState(false);
   const abort = useRef(null);
 
+  function clearAll() {
+    try { abort.current?.abort(); } catch {}
+    setTiles([]);
+    setProg('');
+    setBusy(false);
+  }
+
   async function handlePdf(file) {
     if (!file) return;
     if (file.type && file.type !== 'application/pdf') {
@@ -277,8 +284,7 @@ export default function PdfImporter({ factoryId, onPublished }) {
 
         const spec = deriveSpecs(t.body, finalSize);
         const code = String(t.code || `T-${i + 1}`).trim();
-        const path =
-          `${factoryId}/${stamp}/${safeName(code)}-${i}.jpg`;
+        const path = `${factoryId}/${stamp}/${safeName(code)}-${i}.jpg`;
 
         const up = await supabase.storage
           .from('tile-media')
@@ -290,7 +296,6 @@ export default function PdfImporter({ factoryId, onPublished }) {
         if (up.error) throw up.error;
 
         const url = supabase.storage.from('tile-media').getPublicUrl(path).data.publicUrl;
-
         const sizeKey = shortSize(finalSize);
 
         const payload = {
@@ -428,12 +433,36 @@ export default function PdfImporter({ factoryId, onPublished }) {
 
   return (
     <div style={S.box}>
-      <h3 style={{ margin: '0 0 4px', fontSize: 17, fontWeight: 900, color: '#000' }}>
-        Catalog &amp; Tiles Upload
-      </h3>
-      <p style={{ color: '#4B5563', fontSize: 12.5, margin: '0 0 12px' }}>
-        Upload a full PDF catalog, part PDFs, or take direct photos from Camera / Gallery.
-      </p>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+        <div>
+          <h3 style={{ margin: '0 0 4px', fontSize: 17, fontWeight: 900, color: '#000' }}>
+            Catalog &amp; Tiles Upload
+          </h3>
+          <p style={{ color: '#4B5563', fontSize: 12.5, margin: '0 0 12px' }}>
+            Upload a full PDF catalog, part PDFs, or take direct photos from Camera / Gallery.
+          </p>
+        </div>
+
+        {tiles.length > 0 && (
+          <button
+            type="button"
+            onClick={clearAll}
+            style={{
+              flexShrink: 0,
+              padding: '8px 12px',
+              borderRadius: 10,
+              border: '1.5px solid #DC2626',
+              background: '#FEF2F2',
+              color: '#B91C1C',
+              fontSize: 12,
+              fontWeight: 900,
+              cursor: 'pointer',
+            }}
+          >
+            Clear All
+          </button>
+        )}
+      </div>
 
       <div style={{ display: 'grid', gap: 8 }}>
         <label style={{ ...S.btn, width: '100%', boxSizing: 'border-box' }}>
