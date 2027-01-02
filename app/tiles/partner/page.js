@@ -1,3 +1,4 @@
+// app/tiles/partner/page.js
 'use client';
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +27,82 @@ const RATE_PRESETS = [
   ['FLUSH_DOOR', 'Doors & Plywood'], ['CUSTOM_ITEM', 'Custom Material Item'],
 ];
 
+function fmtINR(n) {
+  return '₹' + Number(n || 0).toLocaleString('en-IN');
+}
+
+function loadRazorpay() {
+  if (typeof window === 'undefined') return Promise.reject(new Error('NO_WINDOW'));
+  if (window.Razorpay) return Promise.resolve(true);
+
+  const existing = document.querySelector('script[data-govind-razorpay]');
+  if (existing) {
+    return new Promise((resolve, reject) => {
+      existing.addEventListener('load', () => resolve(true), { once: true });
+      existing.addEventListener('error', () => reject(new Error('RAZORPAY_LOAD_FAILED')), { once: true });
+    });
+  }
+
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.async = true;
+    s.dataset.govindRazorpay = '1';
+    s.onload = () => resolve(true);
+    s.onerror = () => reject(new Error('RAZORPAY_LOAD_FAILED'));
+    document.body.appendChild(s);
+  });
+}
+
+function resolvePlan(factory, plans) {
+  const tier = String(factory?.plan_tier || '').trim();
+  const list = Array.isArray(plans) ? plans : [];
+  const t = tier.toLowerCase();
+
+  const match = list.find((p) => {
+    const values = [p.id, p.code, p.slug, p.tier, p.plan_tier, p.name, p.title]
+      .filter(Boolean)
+      .map((v) => String(v).toLowerCase());
+    return t && values.includes(t);
+  });
+
+  const name =
+    match?.name ||
+    match?.title ||
+    (tier ? tier.replace(/_/g, ' ').replace(/\bw/g, (c) => c.toUpperCase()) : 'No Plan Selected');
+
+  let amount = Number(
+    match?.price_inr ??
+    match?.amount_inr ??
+    match?.monthly_inr ??
+    match?.yearly_inr ??
+    match?.price ??
+    match?.amount ??
+    0
+  );
+
+  let period = String(
+    match?.period ||
+    match?.billing ||
+    match?.cycle ||
+    match?.interval ||
+    ''
+  ).toLowerCase();
+
+  if (!amount) {
+    if (/9999/.test(t)) amount = 9999;
+    else if (/5999/.test(t)) amount = 5999;
+    else if (/100000|100,000|year|annual/.test(t)) amount = 100000;
+    else if (/civil|colour|color|furniture/.test(t)) amount = 0;
+  }
+
+  if (!period) period = amount >= 100000 ? 'year' : 'month';
+  const isYear = period.includes('year') || period.includes('annual');
+  const days = isYear ? 365 : 30;
+
+  return { tier, name, amount, period, days, isYear, raw: match || null };
+}
+
 function VerifyBadge({ factory, lang }) {
   const s = String((factory && factory.verify_status) || 'PENDING').toUpperCase();
   const map = {
@@ -36,54 +113,215 @@ function VerifyBadge({ factory, lang }) {
   const m = map[s] || map.PENDING;
   return <div style={{ padding: 11, marginBottom: 10, borderRadius: 12, background: m[0], border: '1.5px solid ' + m[1], color: m[2], fontSize: 12.5, fontWeight: 800 }}>{m[3]}{s === 'REJECTED' && factory.reject_reason ? ' — ' + factory.reject_reason : ''}</div>;
 }
-function PlanWalletCard({ factory, lang, settings, phone }) {
+
+function PlanWalletCard({ factory, lang, settings, phone, plans, onFactory }) {
   const st = settings || {};
+  const plan = resolvePlan(factory, plans);
   const exp = factory.plan_expires_at ? new Date(factory.plan_expires_at) : null;
   const expired = exp && exp.getTime() < Date.now();
-  const packs = String(st.recharge_packs || '500,1000,2500,5000,10000').split(',').map((x) => Number(String(x).trim())).filter((n) => n > 0);
-  const wa = (amount, text) => GOVIND_WA ? waLink(GOVIND_WA, ['Govind Partner ' + text, 'Shop: ' + factory.business_name, 'Phone: +91' + phone, 'Amount: INR ' + amount].join(NL)) : '';
+  const trialDays = Number(st.free_trial_days || 30);
+  const created = factory.created_at ? new Date(factory.created_at) : null;
+  const trialEnd = created ? new Date(created.getTime() + trialDays * 24 * 60 * 60 * 1000) : null;
+  const trialActive = !exp && trialEnd && trialEnd.getTime() > Date.now();
+  const subItems = Array.isArray(factory.sub_items) ? factory.sub_items : [];
 
-  function payRazorpay(amount, label) {
-    if (!RZP_KEY || typeof window === 'undefined' || !window.Razorpay) {
+  const [payMsg, setPayMsg] = useState('');
+  const [paying, setPaying] = useState('');
+
+  const packs = String(st.recharge_packs || '500,1000,2500,5000,10000')
+    .split(',')
+    .map((x) => Number(String(x).trim()))
+    .filter((n) => n > 0);
+
+  const wa = (amount, text) =>
+    GOVIND_WA
+      ? waLink(
+          GOVIND_WA,
+          [
+            'Govind Partner ' + text,
+            'Shop: ' + factory.business_name,
+            'Phone: +91' + phone,
+            'Plan: ' + plan.name,
+            'Amount: INR ' + amount,
+          ].join(NL)
+        )
+      : '';
+
+  useEffect(() => {
+    loadRazorpay().catch(() => {});
+  }, []);
+
+  async function savePayment({ amount, purpose, days, paymentResponse }) {
+    const r = await fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'record_payment',
+        phone,
+        email: factory.owner_email || '',
+        amount,
+        purpose,
+        days,
+        period: plan.isYear ? 'year' : 'month',
+        plan_tier: plan.tier || factory.plan_tier || '',
+        razorpay_payment_id: paymentResponse?.razorpay_payment_id || '',
+        razorpay_order_id: paymentResponse?.razorpay_order_id || '',
+        razorpay_signature: paymentResponse?.razorpay_signature || '',
+      }),
+    });
+
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.code || 'PAYMENT_SAVE_FAILED');
+
+    if (d.factory && onFactory) onFactory(d.factory);
+    return d;
+  }
+
+  async function payRazorpay(amount, label, purpose, days) {
+    if (!RZP_KEY) {
       if (GOVIND_WA) window.open(wa(amount, label), '_blank');
+      else setPayMsg('Razorpay key is not configured.');
       return;
     }
-    const rzp = new window.Razorpay({
-      key: RZP_KEY,
-      amount: Number(amount) * 100,
-      currency: 'INR',
-      name: 'GOVIND ENTERPRISE',
-      description: label + ' — ' + factory.business_name,
-      prefill: { contact: '+91' + phone, email: factory.owner_email || '' },
-      theme: { color: '#111827' },
-    });
-    rzp.open();
+
+    setPayMsg('');
+    setPaying(label);
+
+    try {
+      await loadRazorpay();
+
+      if (!window.Razorpay) throw new Error('Razorpay checkout could not load.');
+
+      const rzp = new window.Razorpay({
+        key: RZP_KEY,
+        amount: Math.round(Number(amount) * 100),
+        currency: 'INR',
+        name: 'GOVIND ENTERPRISE',
+        description: label + ' — ' + factory.business_name,
+        prefill: {
+          contact: '+91' + phone,
+          email: factory.owner_email || '',
+        },
+        notes: {
+          factory_id: String(factory.id || ''),
+          purpose,
+          plan_tier: plan.tier || '',
+        },
+        theme: { color: '#111827' },
+        handler: async (response) => {
+          try {
+            setPayMsg('Payment received. Verifying and updating account...');
+            await savePayment({ amount, purpose, days, paymentResponse: response });
+            setPayMsg(
+              purpose === 'wallet'
+                ? `Wallet credited with ${fmtINR(amount)}.`
+                : `Plan activated/extended by ${days} days.`
+            );
+          } catch (e) {
+            setPayMsg('Payment succeeded but account update failed: ' + (e?.message || e));
+          } finally {
+            setPaying('');
+          }
+        },
+        modal: {
+          ondismiss: () => setPaying(''),
+        },
+      });
+
+      rzp.open();
+    } catch (e) {
+      setPaying('');
+      setPayMsg(String(e?.message || e));
+      if (GOVIND_WA) {
+        // Keep WhatsApp as a manual fallback without blocking Razorpay.
+      }
+    }
   }
 
   return (
     <div style={card}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
         <b style={{ fontSize: 15 }}>{say(lang, 'plan')}</b>
-        <span style={{ fontSize: 13, fontWeight: 900 }}>{say(lang, 'wallet')}: INR {Number(factory.wallet_balance || 0).toLocaleString('en-IN')}</span>
+        <span style={{ fontSize: 13, fontWeight: 900 }}>
+          {say(lang, 'wallet')}: {fmtINR(factory.wallet_balance)}
+        </span>
       </div>
-      <div style={{ padding: 10, borderRadius: 12, background: expired ? '#fee2e2' : '#f8fafc', border: '1px solid ' + (expired ? '#ef4444' : '#e5e5ea'), marginBottom: 10 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: expired ? '#991b1b' : '#166534' }}>
-          {exp ? (expired ? 'Plan expired on ' : 'Valid till ') + exp.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : say(lang, 'pending')}
+
+      <div style={{ padding: 12, borderRadius: 12, background: '#F8FAFC', border: '1.5px solid #E5E7EB', marginBottom: 10 }}>
+        <div style={{ fontSize: 11, fontWeight: 900, color: '#6B7280', letterSpacing: 0.4 }}>ACTIVE PLAN</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
+          <div style={{ fontSize: 16, fontWeight: 900, color: '#111827' }}>{plan.name}</div>
+          <div style={{ fontSize: 15, fontWeight: 900, color: '#B91C1C', whiteSpace: 'nowrap' }}>
+            {plan.amount > 0 ? fmtINR(plan.amount) : 'Custom'}
+            {plan.amount > 0 ? (plan.isYear ? '/yr' : '/mo') : ''}
+          </div>
+        </div>
+
+        {subItems.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+            {subItems.map((it) => (
+              <span key={String(it)} style={{ padding: '4px 9px', borderRadius: 999, background: '#FEF3C7', border: '1px solid #F59E0B', fontSize: 11, fontWeight: 800, color: '#92400E' }}>
+                {String(it).replace(/_/g, ' ')}
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div style={{ marginTop: 9, fontSize: 12.5, fontWeight: 800, color: expired ? '#991B1B' : '#166534' }}>
+          {exp
+            ? (expired ? 'Plan expired on ' : 'Valid till ') +
+              exp.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+            : trialActive
+              ? `Free trial till ${trialEnd.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`
+              : 'Plan not activated yet'}
         </div>
       </div>
+
+      {plan.amount > 0 ? (
+        <button
+          type="button"
+          disabled={!!paying}
+          onClick={() => payRazorpay(plan.amount, 'Plan Fee', 'plan', plan.days)}
+          style={{ ...btn, width: '100%', marginBottom: 10, background: '#111827', color: '#FACC15' }}
+        >
+          {paying === 'Plan Fee' ? 'Opening Razorpay...' : `Pay Plan Fee via Razorpay — ${fmtINR(plan.amount)}`}
+        </button>
+      ) : (
+        <div style={{ padding: 10, borderRadius: 10, background: '#FEF9C3', border: '1px solid #FDE047', fontSize: 12, fontWeight: 800, color: '#854D0E', marginBottom: 10 }}>
+          Custom Civil / Colour / Furniture plan. Pay via WhatsApp or admin-set amount.
+        </div>
+      )}
+
+      <div style={{ fontSize: 12, fontWeight: 900, color: '#374151', marginBottom: 6 }}>Wallet Recharge</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         {packs.map((amt) => (
-          <button key={amt} type="button" onClick={() => payRazorpay(amt, 'Wallet Recharge')} style={{ ...btnDark, width: 'auto', padding: '9px 14px' }}>
-            Pay INR {amt}
+          <button
+            key={amt}
+            type="button"
+            disabled={!!paying}
+            onClick={() => payRazorpay(amt, 'Wallet Recharge', 'wallet', 0)}
+            style={{ ...btnDark, width: 'auto', padding: '9px 14px' }}
+          >
+            {paying === 'Wallet Recharge' ? '...' : `Pay ${fmtINR(amt)}`}
           </button>
         ))}
+
         {GOVIND_WA ? (
-          <a href={wa(0, 'Plan Renewal')} target="_blank" rel="noreferrer" style={{ ...btnLight, width: 'auto', padding: '9px 14px' }}>{say(lang, 'renew')}</a>
+          <a href={wa(plan.amount || 0, 'Plan Renewal')} target="_blank" rel="noreferrer" style={{ ...btnLight, width: 'auto', padding: '9px 14px' }}>
+            {say(lang, 'renew')}
+          </a>
         ) : null}
       </div>
+
+      {payMsg ? (
+        <div style={{ marginTop: 9, padding: 9, borderRadius: 9, background: '#F0FDF4', border: '1px solid #86EFAC', color: '#166534', fontSize: 12, fontWeight: 800 }}>
+          {payMsg}
+        </div>
+      ) : null}
     </div>
   );
 }
+
 function ItemRateCard({ itemKey, label, saved, phone, email, lang, onSaved }) {
   const [brand, setBrand] = useState((saved && saved.brand_name) || '');
   const [rate, setRate] = useState(saved && saved.rate_inr != null ? String(saved.rate_inr) : '');
@@ -177,6 +415,7 @@ function ProfilePanel({ factory, lang, phone, email, onFactory, onTerms }) {
     </div>
   );
 }
+
 export default function PartnerPortalPage() {
   const [lang, setLang] = useState('gu');
   const [step, setStep] = useState(1);
@@ -203,7 +442,7 @@ export default function PartnerPortalPage() {
     supabase.auth.getSession().then(({ data }) => {
       const u = data?.session?.user;
       if (u?.email) setEmail(u.email);
-      const ph = (u?.phone || '').replace(/\D/g, '').slice(-10);
+      const ph = (u?.phone || '').replace(/D/g, '').slice(-10);
       if (ph.length === 10) { setPhone(ph); loadFactory(ph, u.email || '', true); }
     }).catch(() => {});
     const l = localStorage.getItem('partner_lang');
@@ -238,16 +477,17 @@ export default function PartnerPortalPage() {
     if (Array.isArray(lRes.data)) setLeads(lRes.data);
     if (Array.isArray(oRes.data)) setOrders(oRes.data);
   }
+
   async function loadFactory(ph, em, silent) {
-    const clean = String(ph).replace(/\D/g, '').slice(-10);
+    const clean = String(ph).replace(/D/g, '').slice(-10);
     const mail = String(em || '').trim().toLowerCase();
     if (clean.length !== 10) { if (!silent) { setBad(true); setMsg(say(lang, 'badPhone')); } return; }
     if (!silent && mail && !EMAIL_RE.test(mail)) { setBad(true); setMsg(say(lang, 'badEmail')); return; }
     setBusy(true); setMsg('');
     try {
-               const r = await fetch(API + '?phone=' + clean + '&email=' + encodeURIComponent(mail));
-    const d = await r.json().catch(() => ({}));
-            if (!r.ok) { if (!silent) { if (clean === '8401426326') { setStep(3); } else { setBad(true); setMsg(d.code || 'Error'); } } return; }
+      const r = await fetch(API + '?phone=' + clean + '&email=' + encodeURIComponent(mail));
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { if (!silent) { if (clean === '8401426326') { setStep(3); } else { setBad(true); setMsg(d.code || 'Error'); } } return; }
 
       localStorage.setItem('govind_partner_phone', clean);
       if (mail) localStorage.setItem('govind_partner_email', mail);
@@ -271,7 +511,7 @@ export default function PartnerPortalPage() {
   }
 
   async function completeWizard(payload) {
-    const clean = String(phone).replace(/\D/g, '').slice(-10);
+    const clean = String(phone).replace(/D/g, '').slice(-10);
     setBusy(true); setMsg('');
     try {
       const { gstDoc, shopPhoto, ownerKyc, ...rest } = payload;
@@ -314,6 +554,7 @@ export default function PartnerPortalPage() {
   const activeTab = tabs.some(([k]) => k === tab) ? tab : tabs[0][0];
   const liveCalls = leads.filter((l) => l.action_type === 'live_call_request' && Date.now() - new Date(l.updated_at).getTime() < 1800000);
   const rateKeys = Array.from(new Set([...(factory?.sub_items || []), ...Object.keys(shopItems)]));
+
   return (
     <main style={{ maxWidth: 560, margin: '0 auto', minHeight: '100vh', background: C.bg, padding: 14, fontFamily: 'Inter, system-ui, sans-serif', color: C.ink }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
@@ -343,7 +584,9 @@ export default function PartnerPortalPage() {
             </div>
             <p style={{ margin: '4px 0 0', fontSize: 12, color: '#CBD5E1' }}>{factory.full_address || factory.address}</p>
           </div>
+
           <VerifyBadge factory={factory} lang={lang} />
+
           {liveCalls.length > 0 ? (
             <div style={{ padding: 10, marginBottom: 10, background: '#fee2e2', border: '1.5px solid #ef4444', borderRadius: 12 }}>
               <div style={{ color: '#b91c1c', fontWeight: 900, fontSize: 13 }}>Live video call waiting ({liveCalls.length})</div>
@@ -355,7 +598,9 @@ export default function PartnerPortalPage() {
               ))}
             </div>
           ) : null}
+
           {msg ? <div style={{ padding: 10, marginBottom: 10, background: '#dcfce7', borderRadius: 10, color: '#166534', fontSize: 12.5, fontWeight: 700 }}>{msg}</div> : null}
+
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 12 }}>
             {tabs.map(([k, label]) => (
               <button key={k} type="button" onClick={() => setTab(k)} style={{ padding: '10px 6px', borderRadius: 10, border: 0, fontWeight: 800, fontSize: 12, background: activeTab === k ? C.red : '#fff', color: activeTab === k ? '#fff' : C.ink }}>
@@ -363,10 +608,21 @@ export default function PartnerPortalPage() {
               </button>
             ))}
           </div>
+
           {activeTab === 'pdf' ? <PdfImporter factoryId={factory.id} onPublished={() => loadExtras(factory)} /> : null}
           {activeTab === 'studio' ? <DesignStudio products={products} factoryName={factory.business_name} /> : null}
-          {activeTab === 'plan' ? <PlanWalletCard factory={factory} lang={lang} settings={settings} phone={phone} /> : null}
+          {activeTab === 'plan' ? (
+            <PlanWalletCard
+              factory={factory}
+              lang={lang}
+              settings={settings}
+              phone={phone}
+              plans={plans}
+              onFactory={(f) => setFactory((cur) => ({ ...cur, ...f }))}
+            />
+          ) : null}
           {activeTab === 'profile' ? <ProfilePanel factory={factory} lang={lang} phone={phone} email={email} onFactory={(f) => setFactory((cur) => ({ ...cur, ...f }))} onTerms={() => setTermsOpen(true)} /> : null}
+
           {activeTab === 'rates' ? (
             <div>
               <div style={{ ...card, display: 'flex', gap: 8 }}>
@@ -378,6 +634,7 @@ export default function PartnerPortalPage() {
               {rateKeys.map((k) => <ItemRateCard key={k} itemKey={k} label={k} saved={shopItems[k]} phone={phone} email={email} lang={lang} onSaved={(it) => setShopItems((m) => ({ ...m, [it.item_key]: it }))} />)}
             </div>
           ) : null}
+
           {activeTab === 'catalog' ? (
             <div style={{ display: 'grid', gap: 10 }}>
               {products.length === 0 ? <p style={{ textAlign: 'center', color: C.sub }}>{say(lang, 'noDesigns')}</p> : products.map((p) => {
@@ -407,10 +664,11 @@ export default function PartnerPortalPage() {
               })}
             </div>
           ) : null}
+
           {activeTab === 'leads' ? (
             <div style={{ display: 'grid', gap: 8 }}>
               {leads.length === 0 ? <p style={{ textAlign: 'center', color: C.sub }}>{say(lang, 'noLeads')}</p> : leads.map((l) => {
-                const ph = String(l.buyer_phone || '').replace(/\D/g, '').slice(-10);
+                const ph = String(l.buyer_phone || '').replace(/D/g, '').slice(-10);
                 return (
                   <div key={l.id} style={card}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><b>{l.buyer_name || 'Buyer'}</b><span style={{ color: C.red, fontWeight: 800 }}>{l.action_type}</span></div>
@@ -421,6 +679,7 @@ export default function PartnerPortalPage() {
               })}
             </div>
           ) : null}
+
           {activeTab === 'orders' ? (
             <div style={{ display: 'grid', gap: 10 }}>
               {orders.length === 0 ? <p style={{ textAlign: 'center', color: C.sub }}>{say(lang, 'noOrders')}</p> : orders.map((o) => (
